@@ -33,6 +33,24 @@ export function firstMoves(game) {
   return openingCache.get(game.id);
 }
 
+/**
+ * Ce que les vrais adversaires ont joué dans chaque position de début de partie.
+ * @returns {Promise<Map<string, string[]>>} position : coups en SAN, répétés autant de fois qu'ils ont été joués
+ */
+export async function repliesFaced(games) {
+  const replies = new Map();
+  for (const [i, game] of games.entries()) {
+    if (i % 10 === 9) await new Promise((resolve) => setTimeout(resolve)); // laisse l'écran réagir
+    for (const move of firstMoves(game)) {
+      if (move.color === game.side) continue;
+      const key = positionKey(move.before);
+      if (!replies.has(key)) replies.set(key, []);
+      replies.get(key).push(move.san);
+    }
+  }
+  return replies;
+}
+
 /** Ouverture du répertoire qui correspond à une partie, ou null. */
 export function openingOf(game, moves = firstMoves(game)) {
   const text = moves

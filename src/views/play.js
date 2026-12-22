@@ -4,18 +4,24 @@ import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
 import { fromUci, START_FEN } from '../chess/analysis.js';
 import { search } from '../chess/engine.js';
-import { hintMove, LEVELS, opponentMove } from '../chess/opponent.js';
+import { positionKey } from '../chess/openings.js';
+import { adjust, EXERCISE_LEVEL, hintMove, levelFor, MAX_LEVEL, opponentMove } from '../chess/opponent.js';
+import { repliesFaced } from '../chess/repertoire.js';
+import { ratings } from '../chess/trends.js';
 import { USERNAME } from '../config.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
-import { byDate, state, trainingGames } from '../state.js';
+import { recentGames } from '../insights.js';
+import { byDate, games, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
+const COUNTED_PLIES = 20; // une partie plus courte, sauf mat, ne change pas le niveau
+const FAMILIAR = 0.85; // part des premiers coups repris des vrais adversaires
 
 /**
  * Partie en cours, ou null :
@@ -23,13 +29,31 @@ const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantan�
  *   book      coups de l'ouverture suivie, en SAN, ou null
  *   result    { outcome, reason } une fois finie
  *   exercise  { id, target: 'win'|'draw', hold } pour un exercice : objectif à atteindre, ou null
+ *   isHelped  un coup a été annulé ou un indice demandé
+ *   previous  réglage d'avant la fin de partie, pour revenir en arrière si l'on annule le dernier coup
  *   saved     partie enregistrée, prête à être analysée
  */
 let table = null;
-let level = 1;
+let strength = null; // { level, auto, losses } une fois réglé, sinon déduit du classement
+let faced = null; // coups des vrais adversaires, voir repliesFaced()
 let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 let note = '';
 let arrow = null;
+
+/** Niveau équivalent au classement blitz de l'utilisateur, ou null s'il est inconnu. */
+function ownLevel() {
+  const blitz = ratings([...games.values()]).find(({ pace }) => /blitz/i.test(pace));
+  return blitz ? levelFor(blitz.current) : null;
+}
+
+/** Réglage actuel. Au départ : un cran au-dessus de l'utilisateur, pour que ce soit un peu dur. */
+const currentStrength = () =>
+  strength || { level: Math.min(MAX_LEVEL, (ownLevel() ?? 7) + 1), auto: true, losses: 0 };
+
+function setStrength(change) {
+  strength = { ...currentStrength(), ...change };
+  storage.set('force', strength);
+}
 
 const isMyTurn = () => table && !table.result && table.chess.turn() === table.side;
 
@@ -42,21 +66,30 @@ function createTable({
   book = null,
   name = '',
   exercise = null,
+  isHelped = false,
   ucis = [],
 }) {
   const chess = new Chess(fen);
   for (const uci of ucis) chess.move(fromUci(uci));
-  return { chess, start: fen, side, level: chosen, book, name, exercise, result: null, saved: null };
+  return {
+    chess,
+    start: fen,
+    side,
+    level: chosen ?? (exercise ? EXERCISE_LEVEL : currentStrength().level),
+    book,
+    name,
+    exercise,
+    isHelped,
+    result: null,
+    saved: null,
+    previous: null,
+  };
 }
 
-/** Commence une partie et ouvre l'écran de jeu. Le dernier niveau choisi sert par défaut. */
+/** Commence une partie et ouvre l'écran de jeu. Sans niveau imposé, le réglage de l'utilisateur sert. */
 export function startTraining(options) {
   stopBackground();
-  if (options.level == null || !options.exercise) {
-    level = options.level ?? level;
-    storage.set('niveau', level);
-  }
-  table = createTable({ ...options, level: options.level ?? level });
+  table = createTable(options);
   clearHints();
   save();
   // Depuis une leçon ou une partie, le bouton retour doit y ramener.
@@ -72,7 +105,7 @@ export async function openPlay() {
     const stored = await storage.get('jeu');
     if (stored && !table) {
       try {
-        table = createTable(stored);
+        table = createTable({ ...stored, level: stored.force });
         opponentTurn();
       } catch {
         table = null; // sauvegarde illisible : on repart de l'écran de réglage
@@ -83,7 +116,7 @@ export async function openPlay() {
 }
 
 function save() {
-  const { chess, start, side, level: current, book, name, exercise, result } = table || {};
+  const { chess, start, side, level, book, name, exercise, isHelped, result } = table || {};
   const ongoing = table && !result;
   storage.set(
     'jeu',
@@ -91,10 +124,11 @@ function save() {
       ? {
           fen: start,
           side,
-          level: current,
+          force: level,
           book,
           name,
           exercise,
+          isHelped,
           ucis: chess.history({ verbose: true }).map((m) => m.lan),
         }
       : null,
@@ -118,6 +152,16 @@ function bookMove() {
   return follows ? book[history.length] : undefined;
 }
 
+/** Début de partie joué comme un vrai adversaire de l'utilisateur, ou undefined hors de ces positions. */
+async function familiarMove() {
+  const { chess, start, exercise } = table;
+  if (start !== START_FEN || exercise || Math.random() > FAMILIAR) return undefined;
+  const fen = chess.fen();
+  faced ||= repliesFaced(recentGames());
+  const moves = (await faced).get(positionKey(fen)) || [];
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 async function opponentTurn() {
   if (checkEnd() || isMyTurn()) return;
   const my = ++token;
@@ -125,7 +169,8 @@ async function opponentTurn() {
   draw();
   try {
     const pause = new Promise((resolve) => setTimeout(resolve, MIN_THINKING));
-    const move = bookMove() || fromUci(await opponentMove(chess.fen(), LEVELS[table.level]));
+    const move =
+      bookMove() || (await familiarMove()) || fromUci(await opponentMove(chess.fen(), table.level));
     await pause;
     if (my !== token) return;
     chess.move(move);
@@ -171,7 +216,9 @@ async function checkHold() {
 function undo() {
   const { chess, side } = table;
   clearHints();
-  table.result = table.saved = null;
+  if (table.previous) setStrength(table.previous); // la partie n'est plus finie
+  table.result = table.saved = table.previous = null;
+  table.isHelped = true;
   if (chess.turn() === side) chess.undo(); // la réponse de l'ordinateur
   chess.undo();
   save();
@@ -184,6 +231,8 @@ async function showHint() {
   const { chess } = table;
   const expected = bookMove();
   $('pHint').disabled = true;
+  table.isHelped = true;
+  save();
   try {
     const move = expected ? new Chess(chess.fen()).move(expected) : fromUci(await hintMove(chess.fen()));
     if (my !== token) return;
@@ -217,6 +266,7 @@ function finish(outcome, reason) {
   if (table.chess.history().length > 1) table.saved = toGame(outcome, reason);
   if (table.saved) saveTrainingGame(table.saved);
   const { exercise } = table;
+  if (!exercise) note = adjustLevel(outcome, reason);
   if (exercise) {
     const isReached = outcome === 'win' || (exercise.target === 'draw' && outcome === 'draw');
     recordReview(exercise.id, isReached);
@@ -228,10 +278,25 @@ function finish(outcome, reason) {
   draw();
 }
 
+/** Fait suivre le niveau, et dit ce qui change pour la prochaine partie. */
+function adjustLevel(outcome, reason) {
+  const { chess, start, isHelped } = table;
+  const before = { ...currentStrength(), level: table.level };
+  const counts = start === START_FEN && (reason === 'mat' || chess.history().length >= COUNTED_PLIES);
+  if (!before.auto || !counts) return '';
+  const after = adjust(before, outcome, isHelped);
+  table.previous = before;
+  setStrength(after);
+  if (after.level > before.level) return `Bien joué ! La prochaine partie sera au niveau ${after.level}.`;
+  if (after.level < before.level) return `Deux défaites de suite : je redescends au niveau ${after.level}.`;
+  if (outcome === 'win' && isHelped) return 'Gagné, mais avec de l’aide : le niveau ne change pas.';
+  return outcome === 'win' ? 'Bravo, tu bats le niveau maximum !' : '';
+}
+
 /** Donne à la partie la même forme qu'une partie chess.com, pour l'analyser avec le même écran. */
 function toGame(outcome, reason) {
   const { chess, side, name } = table;
-  const computer = `Ordinateur (${LEVELS[table.level].name.toLowerCase()})`;
+  const computer = `Ordinateur (niveau ${table.level})`;
   const [white, black] = side === 'w' ? [USERNAME, computer] : [computer, USERNAME];
   const whiteWins = (outcome === 'win') === (side === 'w');
   chess.setHeader('White', white);
@@ -270,8 +335,48 @@ const input = createMoveInput($('pBoard'), {
 function show() {
   $('setup').hidden = Boolean(table);
   $('table').hidden = !table;
-  if (!table) drawHistory();
+  if (!table) {
+    drawHistory();
+    drawSetup();
+  }
   draw();
+}
+
+/** Niveau par rapport à celui de l'utilisateur, estimé d'après son classement blitz. */
+function describeLevel(level) {
+  const own = ownLevel();
+  if (own == null) return '';
+  const gap = level - own;
+  if (gap <= -3) return 'Bien plus facile que tes adversaires';
+  if (gap < 0) return 'Un peu plus facile que tes adversaires';
+  if (!gap) return 'Comme tes adversaires en blitz';
+  if (gap <= 2) return 'Un peu plus dur que tes adversaires';
+  return gap < 7 ? 'Plus dur que tes adversaires' : 'Très dur';
+}
+
+const stepper = (level) => `
+  <button data-step="-1" aria-label="Baisser le niveau"${level === 1 ? ' disabled' : ''}>−</button>
+  <span><strong>Niveau ${level} sur ${MAX_LEVEL}</strong><small>${describeLevel(level)}</small></span>
+  <button data-step="1" aria-label="Augmenter le niveau"${level === MAX_LEVEL ? ' disabled' : ''}>+</button>`;
+
+function drawSetup() {
+  const { level, auto } = currentStrength();
+  $('sLevel').innerHTML = stepper(level);
+  $('sAuto').setAttribute('aria-checked', auto);
+}
+
+/** Change le niveau, tout de suite si une partie est en cours. */
+function changeLevel(event) {
+  const step = +event.target.closest('button')?.dataset.step;
+  if (!step) return;
+  const level = (table?.level ?? currentStrength().level) + step;
+  setStrength({ level, losses: 0 });
+  if (table) {
+    table.level = level;
+    table.previous = null;
+    save();
+    draw();
+  } else drawSetup();
 }
 
 function statusText() {
@@ -294,7 +399,7 @@ function draw() {
   $('pState').textContent = statusText();
   $('pNote').textContent = note;
   $('pNote').hidden = !note;
-  $('pInfo').textContent = [LEVELS[table.level].name, name].filter(Boolean).join(', ');
+  $('pInfo').textContent = [`Ordinateur niveau ${table.level}`, name].filter(Boolean).join(', ');
   $('pMoves').innerHTML = history
     .map((move, i) => {
       const number = move.before.split(' ')[5];
@@ -307,6 +412,8 @@ function draw() {
   $('pResign').hidden = Boolean(result);
   $('pReview').hidden = !saved;
   $('pAgain').hidden = !result || !table.exercise;
+  $('pLevel').hidden = Boolean(table.exercise);
+  $('pLevel').innerHTML = stepper(table.level);
 }
 
 function drawHistory() {
@@ -333,25 +440,32 @@ function resign() {
 }
 
 export async function initPlayView() {
-  $('sLevel').innerHTML = LEVELS.map(({ name }, i) => `<button data-i="${i}">${name}</button>`).join('');
-  for (const id of ['sLevel', 'sSide']) {
-    $(id).onclick = (event) => {
-      const button = event.target.closest('button');
-      if (button) pressOnly($(id), button);
-    };
-  }
-  const chosen = (id) => +$(id).querySelector('[aria-pressed=true]').dataset.i;
+  $('sSide').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (button) pressOnly($('sSide'), button);
+  };
+  $('sLevel').onclick = $('pLevel').onclick = changeLevel;
+  $('sAuto').onclick = () => {
+    setStrength({ auto: !currentStrength().auto });
+    drawSetup();
+  };
+  on('games', () => {
+    faced = null; // de nouvelles parties : de nouveaux débuts à imiter
+    if (state.view === 'play' && !table) drawSetup();
+  });
   $('sGo').onclick = () => {
-    const side = ['w', 'b', Math.random() < 0.5 ? 'w' : 'b'][chosen('sSide')];
-    startTraining({ side, level: chosen('sLevel') });
+    const side = ['w', 'b', Math.random() < 0.5 ? 'w' : 'b'][
+      +$('sSide').querySelector('[aria-pressed=true]').dataset.i
+    ];
+    startTraining({ side });
   };
   $('oRows').onclick = openRow;
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;
   $('pResign').onclick = resign;
   $('pAgain').onclick = () => {
-    const { start, side, level: current, name, exercise } = table;
-    startTraining({ fen: start, side, level: current, name, exercise });
+    const { start, side, level, name, exercise } = table;
+    startTraining({ fen: start, side, level, name, exercise });
   };
   $('pReview').onclick = () => (location.hash = `g-${table.saved.id}`);
   $('pNew').onclick = () => {
@@ -361,6 +475,6 @@ export async function initPlayView() {
     show();
   };
 
-  level = (await storage.get('niveau')) ?? level;
-  pressOnly($('sLevel'), $('sLevel').children[level]);
+  strength = (await storage.get('force')) || null;
+  drawSetup();
 }

@@ -10,7 +10,7 @@ import { state } from '../state.js';
 import { startTraining } from './play.js';
 
 const PAGE = 12;
-const LEVEL = 2; // moyen : l'adversaire se défend sans être injouable
+const LEVEL = 15; // moyen : l'adversaire se défend sans être injouable
 let shown = PAGE;
 
 const REASON = { mat: 'mat', abandon: 'abandon', temps: 'temps écoulé', départ: 'départ' };

@@ -5,6 +5,7 @@ import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
 import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { LESSONS } from '../chess/themes.js';
+import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, moveChips, stepButtons, esc, plural } from '../dom.js';
 import { insights, openingsToLearn } from '../insights.js';
@@ -262,7 +263,7 @@ export async function drawLesson(id) {
           fen: play.fen,
           side: play.side,
           name: play.goal,
-          level: 3,
+          level: EXERCISE_LEVEL,
           exercise: {
             id: `lecon/${id}`,
             target: play.target || (play.hold ? 'draw' : 'win'),

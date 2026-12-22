@@ -7,7 +7,8 @@
 //   an/<partie>    { evs }        analyse Stockfish
 //   ordi/<partie>  partie jouée contre l'ordinateur
 //   jeu            partie en cours contre l'ordinateur
-//   niveau         dernier niveau choisi
+//   niveau         ancien réglage du niveau (0 à 4), plus utilisé
+//   force          niveau de l'ordinateur : { level, auto, losses }, voir chess/opponent.js
 //   conseil        dernier groupe d'erreurs conseillé
 //   rev/<exercice> révision espacée, voir progress.js
 //   activite       exercices par jour, voir activity.js

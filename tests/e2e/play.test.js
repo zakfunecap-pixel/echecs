@@ -16,6 +16,9 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   const app = await openApp();
   const { page } = app;
   await page.click('[data-tab=jouer]');
+  await app.waitText('#sLevel', /Niveau 8/); // sans classement blitz connu
+  await page.click('#sLevel [data-step="1"]');
+  await app.waitText('#sLevel', /Niveau 9/);
   await page.click('#sGo');
   await app.tap('#pBoard', 'e2', 'e4');
   await page.clock.runFor(600);
@@ -28,6 +31,9 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   await page.reload();
   await app.waitText('#pMoves', /^1\.\s*e4/);
   assert.equal(await app.text('#pMoves'), moves);
+  await app.waitText('#pInfo', /niveau 9/);
+  await page.click('#pLevel [data-step="1"]'); // plus dur en pleine partie
+  await app.waitText('#pInfo', /niveau 10/);
   await page.click('#pUndo');
   assert.equal(await app.text('#pMoves'), '');
 
@@ -53,5 +59,25 @@ test('promotion au choix, puis mat reconnu', async () => {
   await page.click('#pBoard [data-p=q]');
   await app.waitText('#pState', /Gagné : mat/);
   assert.match(await app.text('#pMoves'), /a8 \(dame\)/);
+  await app.close();
+});
+
+test('une victoire fait monter le niveau, l’annuler le fait redescendre', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await app.waitText('#info', /vérifié/);
+  await store(app, 'jeu', {
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    side: 'w',
+    force: 9,
+    ucis: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6'],
+  });
+  await app.go('jouer');
+  await app.tap('#pBoard', 'h5', 'f7');
+  await app.waitText('#pNote', /prochaine partie sera au niveau 10/);
+  await page.click('#pUndo');
+  await page.click('#pNew');
+  await app.waitText('#sLevel', /Niveau 9/);
+  assert.deepEqual(app.errors, []);
   await app.close();
 });

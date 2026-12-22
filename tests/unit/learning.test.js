@@ -4,7 +4,7 @@ import { parseGame } from '../../src/chess/analysis.js';
 import { facedOpenings, facedPositions } from '../../src/chess/defence.js';
 import { explainLine } from '../../src/chess/lines.js';
 import { adviceFor } from '../../src/chess/mistakes.js';
-import { pickMove } from '../../src/chess/opponent.js';
+import { adjust, levelFor, pickMove } from '../../src/chess/opponent.js';
 import { chooseOpenings, openingOf, openingResults } from '../../src/chess/repertoire.js';
 import { planAgainst, scout } from '../../src/chess/scouting.js';
 import { USERNAME } from '../../src/config.js';
@@ -75,9 +75,9 @@ test('l’ordinateur le plus fort joue toujours le meilleur coup', () => {
     { move: 'a', cp: 50 },
     { move: 'b', cp: -300 },
   ];
-  assert.equal(pickMove(moves, 0, 0.99), 'a');
-  assert.equal(pickMove(moves, 1000, 0.99), 'b');
-  assert.equal(pickMove(moves, 10, 0.99), 'a');
+  assert.equal(pickMove(moves, 0.1, 0.99), 'a');
+  assert.equal(pickMove(moves, 100, 0.99), 'b');
+  assert.equal(pickMove(moves, 3, 0.99), 'a');
 });
 
 test('ne donne pas de conseil contre un adversaire sans assez de parties', () => {
@@ -135,4 +135,14 @@ test('compte les parties d’un ami seulement là où l’utilisateur joue parei
   );
   const seen = positions.find(({ text }) => text === 'd4 e6 e3 b6');
   assert.deepEqual([seen.count, seen.elsewhere], [0, 1]);
+});
+
+test('le niveau monte après une victoire, descend après deux défaites de suite', () => {
+  let strength = { level: 7, auto: true, losses: 0 };
+  const play = (outcome, isHelped) => (strength = adjust(strength, outcome, isHelped)).level;
+  assert.deepEqual([play('win'), play('loss'), play('loss'), play('loss')], [8, 8, 7, 7]);
+  assert.equal(play('win', true), 7, 'une victoire aidée ne compte pas');
+  assert.equal(adjust({ level: 20, auto: true, losses: 0 }, 'win').level, 20);
+  assert.equal(adjust({ level: 5, auto: false, losses: 0 }, 'win').level, 5);
+  assert.ok(levelFor(600) < levelFor(850) && levelFor(850) < levelFor(1200));
 });
