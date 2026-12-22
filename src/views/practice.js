@@ -73,12 +73,12 @@ function startItem() {
     isBad: false,
     follow: null,
     guided: kind === 'line' && !reviewOf(item().id).tries,
+    title: 'À toi de jouer',
+    text: item().prompt || '',
   });
   if (kind === 'line') continueLine();
   else if (kind === 'judge') askJudgement();
   else {
-    session.title = 'À toi de jouer';
-    session.text = item().prompt;
     draw();
     analysisOf(fen).catch(() => {}); // prend de l'avance sur la réponse
   }
