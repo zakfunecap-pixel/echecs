@@ -3,11 +3,12 @@ import { readPaste, toGame, plies, review, line, fr, label, score, pov, win } fr
 import { analyse } from './engine.js';
 import { stats, MIN } from './stats.js';
 import { POURQUOI, CONTRE_D4, NOMS } from './bilan.js';
+import { setupPlay } from './play.js';
 import { kv, loadMonth, toRefresh } from './history.js';
 
 const ME = 'Smarter_93', $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const games = new Map(), saved = new Map();
+const games = new Map(), ordi = new Map(), saved = new Map();
 let filter = 'all', shown = 60, db = null, sample = null, cur = null, loadState = 'load';
 const HOSTED = !window.claude; // hors de claude.ai, l'appli lit chess.com elle-même
 let sync = '';
@@ -23,7 +24,7 @@ fetch('pieces.svg').then(r => r.text()).then(t => {
 function drawList() {
   const all = [...games.values()].sort((a, b) => b.end - a.end), l = all.filter(g => filter === 'all' || g.outcome === filter);
   $('info').textContent = all.length ? `${l.length} partie${l.length > 1 ? 's' : ''}${sync ? '. ' + sync : ''}` : sync ? sync : loadState === 'load' ? 'Chargement de tes parties…' : loadState === 'err' ? 'Tes parties n\'ont pas pu être chargées. Vérifie ta connexion, puis rouvre l\'appli.' : 'Aucune partie pour l\'instant. Touche « Ajouter » pour importer celles du mois.';
-  $('rows').innerHTML = l.slice(0, shown).map(g => `<button class="row" data-id="${esc(g.id)}"><span class="res ${g.outcome}">${RES[g.outcome]}</span><span><strong>${esc(g.opp)} ${g.oppElo ? '(' + esc(g.oppElo) + ')' : ''}</strong><small>${esc(g.opening || 'Ouverture inconnue')}</small></span><span class="r">${g.end ? new Date(g.end).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}<br>${esc(g.tc)}</span></button>`).join('');
+  $('rows').innerHTML = rowsHtml(l.slice(0, shown));
   $('more').hidden = l.length <= shown;
 }
 $('rows').onclick = e => { const b = e.target.closest('.row'); if (b) location.hash = 'g-' + b.dataset.id; };
@@ -32,22 +33,24 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('back').onclick = () => { location.hash = cur ? from : ''; };
 
 // ---------- Partie ----------
-let listScroll = 0, from = '', prevHash = '', wantPly = null;
+const rowsHtml = l => l.map(g => `<button class="row" data-id="${esc(g.id)}"><span class="res ${g.outcome}">${RES[g.outcome]}</span><span><strong>${esc(g.opp)} ${g.oppElo ? '(' + esc(g.oppElo) + ')' : ''}</strong><small>${esc(g.opening || 'Ouverture inconnue')}</small></span><span class="r">${g.end ? new Date(g.end).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}<br>${esc(g.tc)}</span></button>`).join('');
+let bg = { stop: true }, listScroll = 0, from = '', prevHash = '', wantPly = null;
 function route() {
-  const errors = location.hash === '#erreurs'; $('errors').hidden = !errors;
-  const id = (location.hash.match(/^#g-([\w-]+)$/) || [])[1], g = id && games.get(id);
+  const errors = location.hash === '#erreurs', playing = location.hash === '#jouer'; $('errors').hidden = !errors; $('play').hidden = !playing;
+  const id = (location.hash.match(/^#g-([\w-]+)$/) || [])[1], g = id && (games.get(id) || ordi.get(id));
   if (g && cur?.g.id === id) return;
   if (cur) cur.stop = true;
   if (!g) {
-    cur = null; $('list').hidden = errors; $('game').hidden = $('nav').hidden = true; $('back').hidden = !errors; $('add').hidden = errors; $('title').textContent = errors ? 'Mes erreurs' : 'Mes parties';
+    cur = null; $('list').hidden = errors || playing; $('game').hidden = $('nav').hidden = true; $('back').hidden = !errors && !playing; $('add').hidden = $('goPlay').hidden = errors || playing; $('title').textContent = errors ? 'Mes erreurs' : playing ? 'Jouer' : 'Mes parties';
+    if (playing) { scrollTo(0, 0); drawOrdi(); play.resume(); return; }
     if (errors) { scrollTo(0, 0); drawErrors(); } else { drawList(); scrollTo(0, listScroll); drawErrors(); }
     background(); return;
   }
   if (!$('list').hidden) listScroll = scrollY;
-  from = $('list').hidden && prevHash === '#erreurs' ? 'erreurs' : '';
+  from = { '#erreurs': 'erreurs', '#jouer': 'jouer' }[prevHash] || (ordi.has(id) ? 'jouer' : '');
   const ps = plies(g);
   const c = cur = { g, ps, ply: ps.length, evs: null, rv: null, ln: null, stop: false };
-  $('list').hidden = $('add').hidden = $('errors').hidden = true; $('game').hidden = $('nav').hidden = $('back').hidden = false;
+  $('list').hidden = $('add').hidden = $('goPlay').hidden = $('errors').hidden = true; $('game').hidden = $('nav').hidden = $('back').hidden = false;
   $('title').textContent = `${RES[g.outcome]} contre ${g.opp}`;
   $('link').hidden = !/^https:\/\/www\.chess\.com\//.test(g.url); if (!$('link').hidden) $('link').href = g.url;
   $('why').innerHTML = $('errs').innerHTML = ''; $('curve').hidden = true; scrollTo(0, 0);
@@ -57,7 +60,7 @@ function route() {
   drawMoves(); draw();
 }
 function positions(ps) {
-  const fens = [new Chess().fen(), ...ps.map(p => p.after)], f = new Chess(fens.at(-1));
+  const fens = [ps[0]?.before || new Chess().fen(), ...ps.map(p => p.after)], f = new Chess(fens.at(-1));
   return { fens, end: f.isCheckmate() ? { mate: f.turn() === 'w' ? -1 : 1 } : f.isStalemate() || f.isInsufficientMaterial() ? { cp: 0 } : null };
 }
 async function start(c) {
@@ -110,7 +113,7 @@ function board(fen, hl, bad, arrow, el = $('board'), flip = cur.g.side === 'b') 
   let h = '';
   for (let i = 0; i < 64; i++) {
     const k = flip ? 63 - i : i, x = k % 8, y = k >> 3, name = 'abcdefgh'[x] + (8 - y);
-    h += `<div class="${(x + y) % 2 ? 'd' : ''}${hl?.includes(name) ? ' hl' + (bad ? ' bad' : '') : ''}">${i % 8 ? '' : `<em class="k">${8 - y}</em>`}${i > 55 ? `<em class="f">${'abcdefgh'[x]}</em>` : ''}${sq[k] ? use(sq[k]) : ''}</div>`;
+    h += `<div data-s="${name}" class="${(x + y) % 2 ? 'd' : ''}${hl?.includes(name) ? ' hl' + (bad ? ' bad' : '') : ''}">${i % 8 ? '' : `<em class="k">${8 - y}</em>`}${i > 55 ? `<em class="f">${'abcdefgh'[x]}</em>` : ''}${sq[k] ? use(sq[k]) : ''}</div>`;
   }
   if (arrow) {
     const P = s => { let x = s.charCodeAt(0) - 97, y = 8 - s[1]; if (flip) { x = 7 - x; y = 7 - y; } return [x + .5, y + .5]; };
@@ -132,13 +135,14 @@ function draw() {
     $('quit').onclick = () => { c.ln = null; draw(); };
   } else {
     const bad = rv && m && /mistake|blunder/.test(m.kind);
-    board(m ? m.after : new Chess().fen(), m && [m.from, m.to], bad);
+    board(m ? m.after : ps[0]?.before || new Chess().fen(), m && [m.from, m.to], bad);
     if (!m) $('verdict').innerHTML = '<h2>Position de départ</h2>';
     else if (!rv) $('verdict').innerHTML = `<h2>${esc(label(m))}</h2>`;
     else {
       const [t, k] = KIND[m.kind], has = m.text && evs[m.i].pv.length;
-      $('verdict').innerHTML = `<h2>${esc(label(m))} <span class="${k}">${t}</span></h2><p>${esc(m.text || (evs[m.i].best === m.uci ? 'C\'est le coup choisi par le moteur.' : 'Rien à redire.'))}</p>${has ? `<div class="two"><button id="bBest">Meilleur coup</button>${evs[m.i + 1].pv.length ? '<button id="bPun">La punition</button>' : ''}</div>` : ''}`;
+      $('verdict').innerHTML = `<h2>${esc(label(m))} <span class="${k}">${t}</span></h2><p>${esc(m.text || (evs[m.i].best === m.uci ? 'C\'est le coup choisi par le moteur.' : 'Rien à redire.'))}</p>${has ? `<div class="two"><button id="bBest">Meilleur coup</button>${evs[m.i + 1].pv.length ? '<button id="bPun">La punition</button>' : ''}${m.mine ? '<button id="bRe" class="wide">Rejouer cette position contre l\'ordinateur</button>' : ''}</div>` : ''}`;
       if (has) $('bBest').onclick = () => { c.ln = { name: 'Le meilleur coup', fen: m.before, ln: line(m.before, evs[m.i].pv), k: 0 }; draw(); };
+      if ($('bRe')) $('bRe').onclick = () => { play.begin({ fen: m.before, side: g.side, name: `position du coup ${m.n} contre ${g.opp}` }); location.hash = 'jouer'; };
       if ($('bPun')) $('bPun').onclick = () => { c.ln = { name: 'La punition', fen: m.after, ln: line(m.after, evs[m.i + 1].pv), k: 0 }; draw(); };
     }
   }
@@ -150,7 +154,7 @@ function draw() {
 }
 function drawMoves() {
   const { ps, rv } = cur; let h = '';
-  ps.forEach((p, i) => { if (p.color === 'w') h += `<span>${p.n}.</span>`; const k = rv?.mv[i].kind; h += `<button data-i="${i + 1}">${esc(fr(p.san))}${k && KIND[k][1] !== 'good' ? ` <span class="${KIND[k][1]}">${{ inacc: '?!', mistake: '?', blunder: '??' }[k]}</span>` : ''}</button>`; });
+  ps.forEach((p, i) => { if (p.color === 'w') h += `<span>${p.n}.</span>`; else if (!i) h += `<span>${p.n}.</span><span></span>`; const k = rv?.mv[i].kind; h += `<button data-i="${i + 1}">${esc(fr(p.san))}${k && KIND[k][1] !== 'good' ? ` <span class="${KIND[k][1]}">${{ inacc: '?!', mistake: '?', blunder: '??' }[k]}</span>` : ''}</button>`; });
   $('moves').innerHTML = h;
 }
 $('moves').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); };
@@ -173,8 +177,14 @@ function nav(n) {
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) nav(b.dataset.n); };
 addEventListener('keydown', e => { if (e.target.closest('textarea,select')) return; if (e.key === 'ArrowLeft') nav('prev'); if (e.key === 'ArrowRight') nav('next'); });
 
+// ---------- Jouer ----------
+const drawOrdi = () => { const l = [...ordi.values()].sort((a, b) => b.end - a.end).slice(0, 30); $('oTitle').hidden = !l.length; $('oRows').innerHTML = rowsHtml(l); };
+const play = setupPlay({ $, esc, board, me: ME, stopBackground: () => { bg.stop = true; }, onEnd: g => { ordi.set(g.id, g); kv.set('ordi/' + g.id, g); drawOrdi(); } });
+$('goPlay').onclick = () => { location.hash = 'jouer'; };
+$('oRows').onclick = $('rows').onclick;
+
 // ---------- Mes erreurs ----------
-let bg = { stop: true }, seq = 0;
+let seq = 0;
 const pct = (n, t) => Math.round(100 * n / Math.max(1, t));
 async function drawErrors() {
   const my = ++seq, before = HOSTED ? await kv.get('conseil') : local.get('conseil');
@@ -196,26 +206,26 @@ $('tip').onclick = () => { location.hash = 'erreurs'; };
 $('bilan').onclick = e => { const b = e.target.closest('.er'); if (b) { wantPly = +b.dataset.ply; location.hash = 'g-' + b.dataset.id; } };
 function drawLearn(a) {
   const L = [['Avec les blancs', a.blancs, false], ['Avec les noirs, contre e4', a.noirs, true], ['Avec les noirs, contre d4', CONTRE_D4, true]];
-  $('learn').innerHTML = `<h2>À apprendre</h2><p>${esc(POURQUOI[a.groupe])} C'est un conseil d'entraînement, pas une garantie de résultat.</p><div class="les">${L.map(([t, [n]], i) => `<article data-i="${i}"><small>${t}</small><h3>${esc(n)}</h3><div class="bd" role="img" aria-label="Échiquier : ${esc(n)}"></div><p class="mv"></p><div class="two"><button data-s="-1">Coup précédent</button><button data-s="1" class="main">Coup suivant</button></div></article>`).join('')}</div>`;
-  L.forEach(([, [, san], flip], i) => {
+  $('learn').innerHTML = `<h2>À apprendre</h2><p>${esc(POURQUOI[a.groupe])} C'est un conseil d'entraînement, pas une garantie de résultat.</p><div class="les">${L.map(([t, [n]], i) => `<article data-i="${i}"><small>${t}</small><h3>${esc(n)}</h3><div class="bd" role="img" aria-label="Échiquier : ${esc(n)}"></div><p class="mv"></p><div class="two"><button data-s="-1">Coup précédent</button><button data-s="1" class="main">Coup suivant</button><button data-go class="wide">Jouer cette ouverture contre l'ordinateur</button></div></article>`).join('')}</div>`;
+  L.forEach(([, [nom, san], flip], i) => {
     const el = $('learn').querySelector(`[data-i="${i}"]`), g = new Chess(), ms = san.split(' ').map(x => g.move(x)); let k = 0;
     const show = () => {
       const m = ms[k - 1]; board(m ? m.after : new Chess().fen(), m && [m.from, m.to], false, ms[k], el.querySelector('.bd'), flip);
       el.querySelector('.mv').innerHTML = ms.map((x, j) => (j % 2 ? '' : `${j / 2 + 1}. `) + (j === k - 1 ? `<strong>${esc(fr(x.san))}</strong>` : esc(fr(x.san)))).join(' ');
       const [p, n] = el.querySelectorAll('button'); p.disabled = !k; n.disabled = k === ms.length;
     };
-    el.onclick = e => { const b = e.target.closest('button'); if (b) { k = Math.max(0, Math.min(ms.length, k + +b.dataset.s)); show(); } };
+    el.onclick = e => { const b = e.target.closest('button'); if (b && 'go' in b.dataset) { play.begin({ side: flip ? 'b' : 'w', book: san.split(' '), name: nom }); location.hash = 'jouer'; } else if (b) { k = Math.max(0, Math.min(ms.length, k + +b.dataset.s)); show(); } };
     show();
   });
 }
 // Analyse en arrière-plan des parties de blitz récentes, interrompue dès qu'une partie est ouverte.
 async function background() {
-  if (!bg.stop || !games.size) return; const me = bg = { stop: false };
+  if (!bg.stop || !games.size || !$('play').hidden) return; const me = bg = { stop: false };
   try {
     for (;;) {
       const { todo } = await stats(games, saved); const g = todo[0];
-      if (!g || me.stop || cur) break;
-      const { fens, end } = positions(plies(g)), evs = await analyse(fens, end, () => {}, () => me.stop || !!cur || document.hidden);
+      if (!g || me.stop || cur || !$('play').hidden) break;
+      const { fens, end } = positions(plies(g)), evs = await analyse(fens, end, () => {}, () => me.stop || !!cur || !$('play').hidden || document.hidden);
       if (!evs) break;
       keep(g.id, { evs }); if (!cur) await drawErrors();
     }
@@ -266,12 +276,13 @@ async function refresh() {
     const n = games.size; for (const m of await toRefresh()) (await loadMonth(ME, m)).forEach(put);
     const k = games.size - n; sync = k ? `${k} nouvelle${k > 1 ? 's' : ''}` : 'À jour';
   } catch (e) { sync = e.message; }
-  if (!cur) route();
+  if (!cur && $('play').hidden) route();
 }
 async function bootHosted() {
   document.body.classList.add('hosted');
   for (const [id, a] of await kv.all('an/')) saved.set(id, a);
   for (const [, m] of await kv.all('mois/')) m.pgns.forEach(put);
+  for (const [id, g] of await kv.all('ordi/')) ordi.set(id, g);
   loadState = 'ok'; route(); refresh();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // l'appli rouverte depuis l'écran d'accueil
 }

@@ -12,20 +12,32 @@ function boot() {
       if (data === 'uciok') w.postMessage('isready');
       else if (data === 'readyok') { clearTimeout(t); ok(); }
       else if (waiting) {
-        if (data.startsWith('info') && data.includes(' pv ') && !/bound/.test(data)) waiting.last = data;
-        if (data.startsWith('bestmove')) { const x = waiting; waiting = null; x.ok([x.last, data.split(' ')[1]]); }
+        if (data.startsWith('info') && data.includes(' pv ') && !/bound/.test(data)) { waiting.last = data; const k = data.match(/ multipv (\d+)/); if (k) waiting.lines[k[1] - 1] = data; }
+        if (data.startsWith('bestmove')) { const x = waiting; waiting = null; x.ok([x.last, data.split(' ')[1], x.lines]); }
       }
     };
     w.postMessage('uci');
   });
 }
-async function evalFen(fen) {
+async function ask(fen, multi, go) {
   await boot();
-  const [info, best] = await new Promise((ok, ko) => { waiting = { ok, ko, last: '' }; w.postMessage('position fen ' + fen); w.postMessage('go depth 16 movetime 450'); });
+  return new Promise((ok, ko) => { waiting = { ok, ko, last: '', lines: [] }; w.postMessage('setoption name MultiPV value ' + multi); w.postMessage('position fen ' + fen); w.postMessage('go ' + go); });
+}
+async function evalFen(fen) {
+  const [info, best] = await ask(fen, 1, 'depth 16 movetime 450');
   const s = fen.split(' ')[1] === 'w' ? 1 : -1, m = info.match(/score (cp|mate) (-?\d+)/) || [0, 'cp', 0];
   return { [m[1]]: m[2] * s, best, pv: (info.split(' pv ')[1] || best).trim().split(' ').slice(0, 10) };
 }
 let queue = Promise.resolve();
+// Meilleurs coups d'une position, du point de vue du camp au trait : [{ move, cp | mate }]
+export function search(fen, { depth, movetime, multi }) {
+  const p = queue.then(async () => {
+    const [, best, lines] = await ask(fen, multi, `depth ${depth} movetime ${movetime}`);
+    const l = lines.filter(Boolean).map(x => { const m = x.match(/score (cp|mate) (-?\d+)/); return { move: x.split(' pv ')[1].split(' ')[0], [m[1]]: +m[2] }; });
+    return l.length ? l : [{ move: best, cp: 0 }];
+  });
+  queue = p.catch(() => {}); return p;
+}
 // Rend les évaluations (point de vue des blancs) de toutes les positions, ou null si l'analyse est interrompue.
 export function analyse(fens, end, onStep, stopped) {
   const run = async () => {

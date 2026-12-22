@@ -51,7 +51,7 @@ export function plies(game) {
   const h = c.history({ verbose: true });
   const clk = [...game.pgn.matchAll(/%clk\s+(\d+):(\d+):([\d.]+)/g)].map(m => +m[1] * 3600 + +m[2] * 60 + +m[3]);
   return h.map((m, i) => ({ san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to, before: m.before, after: m.after, color: m.color,
-    n: Math.floor(i / 2) + 1, clock: clk.length === h.length ? clk[i] : null,
+    n: +m.before.split(' ')[5], clock: clk.length === h.length ? clk[i] : null,
     spent: clk.length === h.length && i > 1 ? Math.max(0, clk[i - 2] - clk[i] + game.inc) : null }));
 }
 
@@ -83,7 +83,7 @@ export function review(game, ps, evs) {
   const mv = ps.map((p, i) => {
     const a = evs[i], b = evs[i + 1], w0 = pov(a, p.color), w1 = pov(b, p.color), drop = Math.max(0, w0 - w1), best = a.best === p.uci;
     const kind = best || drop < 2 ? 'best' : drop < 5 ? 'ok' : drop < 10 ? 'inacc' : drop < 20 ? 'mistake' : 'blunder';
-    const phase = i < 20 ? 'ouverture' : heavy(p.before) <= 26 ? 'finale' : 'milieu de jeu';
+    const phase = p.n <= 10 ? 'ouverture' : heavy(p.before) <= 26 ? 'finale' : 'milieu de jeu';
     return { ...p, i, w0, w1, drop, kind, phase, mine: p.color === game.side, acc: Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669)) };
   });
   for (const m of mv) if (/inacc|mistake|blunder/.test(m.kind)) m.text = explain(m, evs);

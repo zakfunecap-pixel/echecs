@@ -10,9 +10,9 @@
 <link rel="icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="Échecs">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css"></head>
+<link rel="stylesheet" href="style.css?v=3"></head>
 <body>
-<header id="top"><button id="back" class="ico" aria-label="Retour aux parties" hidden>‹</button><h1 id="title">Mes parties</h1><button id="add" class="soft">Ajouter</button></header>
+<header id="top"><button id="back" class="ico" aria-label="Retour aux parties" hidden>‹</button><h1 id="title">Mes parties</h1><button id="goPlay">Jouer</button><button id="add" class="soft">Ajouter</button></header>
 <main>
 <section id="list">
   <div id="tabs" role="group" aria-label="Filtrer"><button data-f="all" aria-pressed="true">Toutes</button><button data-f="loss" aria-pressed="false">Défaites</button><button data-f="win" aria-pressed="false">Victoires</button><button data-f="draw" aria-pressed="false">Nulles</button></div>
@@ -23,6 +23,22 @@
   <p class="fine">Analyse : Stockfish 18 (GPLv3), calculée sur ton téléphone. Pièces : Cburnett, CC BY-SA 3.0.</p>
 </section>
 <section id="errors" hidden><p id="todo" role="status" hidden></p><div id="bilan"><p>Calcul du bilan…</p></div><div id="learn"></div></section>
+<section id="play" hidden>
+  <div id="setup"><h2>Contre l'ordinateur</h2>
+    <h3>Ta couleur</h3><div id="sSide" class="seg"><button data-i="0" aria-pressed="true">Blancs</button><button data-i="1" aria-pressed="false">Noirs</button><button data-i="2" aria-pressed="false">Au hasard</button></div>
+    <h3>Niveau</h3><div id="sLevel" class="seg"></div>
+    <button id="sGo" class="main big">Commencer</button>
+    <p>Tu peux aussi partir d'une ouverture dans « Mes erreurs », ou d'une de tes erreurs dans une partie.</p>
+    <h2 id="oTitle" hidden>Tes parties contre l'ordinateur</h2><div id="oRows"></div></div>
+  <div id="table" hidden>
+    <div><p id="pInfo"></p><div id="pBoard" class="bd"></div></div>
+    <div id="pSide"><p id="pState" role="status"></p><p id="pNote" role="status" hidden></p>
+      <div id="pPromo" class="seg" role="group" aria-label="Choisir la promotion" hidden></div>
+      <button id="pReview" class="main big" hidden>Analyser cette partie</button>
+      <div class="two"><button id="pUndo">Annuler</button><button id="pHint">Indice</button><button id="pResign">Abandonner</button><button id="pNew">Nouvelle partie</button></div>
+      <p id="pMoves"></p></div>
+  </div>
+</section>
 <section id="game" hidden>
   <div id="left">
     <div class="pl" id="pTop"></div>
@@ -48,5 +64,6 @@
   <p>Tu peux aussi coller le PGN d'une seule partie.</p>
   <label for="paste">Texte copié</label><textarea id="paste" rows="6"></textarea><p id="msg" role="status"></p>
   <div class="two"><button id="close" class="soft">Fermer</button><button id="save" class="main">Ajouter</button></div></div></div>
-<script type="module" src="app.js"></script>
+<script type="importmap">{"imports":{"./analysis.js":"./analysis.js?v=3","./engine.js":"./engine.js?v=3","./stats.js":"./stats.js?v=3","./bilan.js":"./bilan.js?v=3","./history.js":"./history.js?v=3","./play.js":"./play.js?v=3","./chess.js":"./chess.js?v=3"}}</script>
+<script type="module" src="app.js?v=3"></script>
 </body></html>
