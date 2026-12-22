@@ -22,10 +22,20 @@ fetch('pieces.svg').then(r => r.text()).then(t => {
 
 // ---------- Liste ----------
 function drawList() {
+  drawLatest();
   const all = [...games.values()].sort((a, b) => b.end - a.end), l = all.filter(g => filter === 'all' || g.outcome === filter);
   $('info').textContent = all.length ? `${l.length} partie${l.length > 1 ? 's' : ''}${sync ? '. ' + sync : ''}` : sync ? sync : loadState === 'load' ? 'Chargement de tes parties…' : loadState === 'err' ? 'Tes parties n\'ont pas pu être chargées. Vérifie ta connexion, puis rouvre l\'appli.' : 'Aucune partie pour l\'instant. Touche « Ajouter » pour importer celles du mois.';
   $('rows').innerHTML = rowsHtml(l.slice(0, shown));
   $('more').hidden = l.length <= shown;
+}
+let progress = null; // { id, i, n } de l'analyse en arrière-plan
+const newest = () => [...games.values()].reduce((a, g) => !a || g.end > a.end ? g : a, null);
+function drawLatest() {
+  const g = HOSTED && newest(); $('latest').hidden = !g; if (!g) return;
+  const a = saved.get(g.id), when = new Date(g.end), day = when.toDateString() === new Date().toDateString() ? 'aujourd\'hui' : 'le ' + when.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const text = a ? review(g, plies(g), a.evs).why.slice(0, 2).join(' ') : progress?.id === g.id ? `Analyse en cours : ${Math.round(100 * progress.i / progress.n)} %` : 'Touche pour lancer l\'analyse.';
+  $('lastGame').innerHTML = `<small>Ta dernière partie, ${day} à ${when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small><strong><span class="res ${g.outcome}">${RES[g.outcome]}</span> ${esc(g.opp)}</strong><span class="t">${esc(text)}</span>`;
+  $('lastGame').onclick = () => { location.hash = 'g-' + g.id; };
 }
 $('rows').onclick = e => { const b = e.target.closest('.row'); if (b) location.hash = 'g-' + b.dataset.id; };
 $('more').onclick = () => { shown += 60; drawList(); };
@@ -38,6 +48,7 @@ let bg = { stop: true }, listScroll = 0, from = '', prevHash = '', wantPly = nul
 function route() {
   const errors = location.hash === '#erreurs', playing = location.hash === '#jouer'; $('errors').hidden = !errors; $('play').hidden = !playing;
   const id = (location.hash.match(/^#g-([\w-]+)$/) || [])[1], g = id && (games.get(id) || ordi.get(id));
+  $('toast').hidden = true;
   if (g && cur?.g.id === id) return;
   if (cur) cur.stop = true;
   if (!g) {
@@ -223,11 +234,11 @@ async function background() {
   if (!bg.stop || !games.size || !$('play').hidden) return; const me = bg = { stop: false };
   try {
     for (;;) {
-      const { todo } = await stats(games, saved); const g = todo[0];
+      const { todo } = await stats(games, saved), n = newest(), g = HOSTED && n && !saved.has(n.id) && Date.now() - n.end < 48 * 3600e3 ? n : todo[0];
       if (!g || me.stop || cur || !$('play').hidden) break;
-      const { fens, end } = positions(plies(g)), evs = await analyse(fens, end, () => {}, () => me.stop || !!cur || !$('play').hidden || document.hidden);
+      const { fens, end } = positions(plies(g)), evs = await analyse(fens, end, (i, n) => { progress = { id: g.id, i, n }; if (!cur && i % 4 === 0 && newest()?.id === g.id) drawLatest(); }, () => me.stop || !!cur || !$('play').hidden || document.hidden);
       if (!evs) break;
-      keep(g.id, { evs }); if (!cur) await drawErrors();
+      keep(g.id, { evs }); if (!cur) { drawLatest(); await drawErrors(); }
     }
   } catch { /* le moteur n'a pas démarré : nouvel essai au prochain passage */ }
   me.stop = true;
@@ -251,7 +262,19 @@ $('load').onclick = async () => {
   try { const n = games.size; (await loadMonth(ME, $('month').value)).forEach(put); $('msg').textContent = `${games.size - n} nouvelle${games.size - n > 1 ? 's' : ''} partie${games.size - n > 1 ? 's' : ''}.`; drawList(); } catch (e) { $('msg').textContent = e.message; }
   $('load').disabled = false;
 };
+async function addPaste(text) {
+  const l = readPaste(text, ME); if (!l.length) return -1;
+  const n = games.size; l.forEach(g => put(g.pgn)); const k = games.size - n;
+  if (k) { const old = await kv.get('mois/ajouts'); await kv.set('mois/ajouts', { pgns: [...(old?.pgns || []), ...l.map(g => g.pgn)], at: Date.now() }); bg.stop = true; }
+  if (!cur) route(); return k;
+}
+$('clip').onclick = async () => {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* refusé : on ouvre la fenêtre de collage */ }
+  const n = t ? await addPaste(t) : -1;
+  if (n < 0) { $('add').click(); $('msg').textContent = 'Dans chess.com, ouvre la partie, touche Partager puis copie le PGN. Colle-le ici.'; } else if (!n) { sync = 'Cette partie est déjà dans la liste'; drawList(); }
+};
 $('save').onclick = async () => {
+  if (HOSTED) { const n = await addPaste($('paste').value); $('msg').textContent = n < 0 ? 'Aucune partie reconnue. Copie bien tout le PGN.' : `${n} partie${n > 1 ? 's ajoutées' : ' ajoutée'}.`; if (n >= 0) $('paste').value = ''; return; }
   const l = readPaste($('paste').value, ME), fresh = l.filter(g => !games.has(g.id));
   if (!l.length) { $('msg').textContent = 'Aucune partie reconnue. Copie bien tout le texte de la page.'; return; }
   $('save').disabled = true; let failed = false;
@@ -267,24 +290,50 @@ $('save').onclick = async () => {
 };
 
 // ---------- Démarrage ----------
-const put = pgn => { const g = toGame(pgn, ME); if (g) games.set(g.id, g); };
-let last = 0;
-async function refresh() {
-  if (Date.now() - last < 5 * 60e3) return; last = Date.now();
-  sync = 'Recherche de nouvelles parties…'; if (!cur) drawList();
-  try {
-    const n = games.size; for (const m of await toRefresh()) (await loadMonth(ME, m)).forEach(put);
-    const k = games.size - n; sync = k ? `${k} nouvelle${k > 1 ? 's' : ''}` : 'À jour';
-  } catch (e) { sync = e.message; }
+// Une partie collée sans lien chess.com cède la place à la même partie venue de l'historique.
+const sign = g => [g.white, g.black, g.pgn.slice(g.pgn.lastIndexOf(']\n') + 1).replace(/\{[^}]*\}|\d+\.+|\s+/g, '')].join('|').toLowerCase(), seen = new Map();
+const put = pgn => {
+  const g = toGame(pgn, ME); if (!g || games.has(g.id)) return;
+  const k = sign(g), twin = games.get(seen.get(k));
+  if (twin && !g.url) return;
+  if (twin && !twin.url) { games.delete(twin.id); if (saved.has(twin.id)) keep(g.id, saved.get(twin.id)); }
+  seen.set(k, g.id); games.set(g.id, g);
+};
+// chess.com publie une partie avec un délai variable. On demande donc à chaque retour dans l'appli,
+// puis encore quelques fois, de plus en plus espacées, tant que l'écran reste allumé.
+const EVERY = 60e3, RETRY = [1, 2, 4, 8]; // chess.com garde sa réponse 60 s : demander plus tôt ne sert à rien
+let last = 0, tries = 0, timer = 0, fetching = false;
+async function refresh(again) {
+  if (!again) tries = 0;
+  clearTimeout(timer);
+  if (fetching) return;
+  const wait = last + EVERY - Date.now();
+  if (wait > 0) { timer = setTimeout(() => refresh(true), wait); return; }
+  last = Date.now(); fetching = true; sync = 'Recherche de nouvelles parties…'; $('check').disabled = true; if (!cur) drawList();
+  let ok = true;
+  const before = new Set(games.keys());
+  try { for (const m of await toRefresh()) (await loadMonth(ME, m)).forEach(put); } catch (e) { sync = e.message; ok = false; }
+  fetching = false; $('check').disabled = false;
+  const fresh = [...games.values()].filter(g => !before.has(g.id)).sort((a, b) => b.end - a.end);
+  if (ok) sync = `${fresh.length ? `${fresh.length} nouvelle${fresh.length > 1 ? 's' : ''}` : 'Rien de nouveau'}, vérifié à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  if (fresh.length) { bg.stop = true; if (before.size && (cur || !$('play').hidden || !$('errors').hidden)) toast(fresh[0]); }
   if (!cur && $('play').hidden) route();
+  if (ok && !document.hidden && tries < RETRY.length) timer = setTimeout(() => refresh(true), RETRY[tries++] * 60e3);
 }
+function toast(g) {
+  $('toast').textContent = `Nouvelle partie : ${RES[g.outcome].toLowerCase()} contre ${g.opp}. Voir l'analyse`; $('toast').hidden = false;
+  $('toast').onclick = () => { $('toast').hidden = true; location.hash = 'g-' + g.id; };
+}
+$('check').onclick = () => { if (Date.now() - last < EVERY) { sync = 'Déjà vérifié il y a moins d\'une minute. Nouvel essai automatique'; drawList(); } refresh(); };
+
 async function bootHosted() {
   document.body.classList.add('hosted');
   for (const [id, a] of await kv.all('an/')) saved.set(id, a);
   for (const [, m] of await kv.all('mois/')) m.pgns.forEach(put);
   for (const [id, g] of await kv.all('ordi/')) ordi.set(id, g);
   loadState = 'ok'; route(); refresh();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // l'appli rouverte depuis l'écran d'accueil
+  const wake = () => { if (document.hidden) clearTimeout(timer); else refresh(); };
+  document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); }); // retour dans l'appli
 }
 async function boot() {
   (local.get('games') || []).forEach(put); if (games.size) route();

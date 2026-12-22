@@ -10,11 +10,13 @@
 <link rel="icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="Échecs">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=3"></head>
+<link rel="stylesheet" href="style.css?v=4"></head>
 <body>
 <header id="top"><button id="back" class="ico" aria-label="Retour aux parties" hidden>‹</button><h1 id="title">Mes parties</h1><button id="goPlay">Jouer</button><button id="add" class="soft">Ajouter</button></header>
 <main>
 <section id="list">
+  <div id="latest" hidden><button id="lastGame"></button>
+    <div class="two"><button id="check">Vérifier maintenant</button><button id="clip">Coller une partie</button></div></div>
   <div id="tabs" role="group" aria-label="Filtrer"><button data-f="all" aria-pressed="true">Toutes</button><button data-f="loss" aria-pressed="false">Défaites</button><button data-f="win" aria-pressed="false">Victoires</button><button data-f="draw" aria-pressed="false">Nulles</button></div>
   <button id="tip" hidden></button>
   <p id="info" role="status">Chargement de tes parties…</p>
@@ -57,6 +59,7 @@
   </div>
 </section>
 </main>
+<button id="toast" role="status" hidden></button>
 <nav id="nav" hidden><button data-n="first" aria-label="Début">⏮︎</button><button data-n="prev" aria-label="Coup précédent">◀︎</button><button data-n="next" aria-label="Coup suivant">▶︎</button><button data-n="last" aria-label="Fin">⏭︎</button><button data-n="err" class="err">Erreur suivante</button></nav>
 <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" hidden><div><h2 id="dlgT">Ajouter des parties</h2>
   <ol><li>Choisis le mois : <select id="month" aria-label="Mois"></select></li><li class="cp">Ouvre <a id="arch" target="_blank" rel="noopener">les parties de ce mois</a> sur chess.com. Une page de texte s'affiche.</li><li class="cp">Sélectionne tout, puis copie.</li><li class="cp">Colle ici. Les parties déjà présentes ne sont pas ajoutées deux fois.</li></ol>
@@ -64,6 +67,6 @@
   <p>Tu peux aussi coller le PGN d'une seule partie.</p>
   <label for="paste">Texte copié</label><textarea id="paste" rows="6"></textarea><p id="msg" role="status"></p>
   <div class="two"><button id="close" class="soft">Fermer</button><button id="save" class="main">Ajouter</button></div></div></div>
-<script type="importmap">{"imports":{"./analysis.js":"./analysis.js?v=3","./engine.js":"./engine.js?v=3","./stats.js":"./stats.js?v=3","./bilan.js":"./bilan.js?v=3","./history.js":"./history.js?v=3","./play.js":"./play.js?v=3","./chess.js":"./chess.js?v=3"}}</script>
-<script type="module" src="app.js?v=3"></script>
+<script type="importmap">{"imports":{"./analysis.js":"./analysis.js?v=4","./engine.js":"./engine.js?v=4","./stats.js":"./stats.js?v=4","./bilan.js":"./bilan.js?v=4","./history.js":"./history.js?v=4","./play.js":"./play.js?v=4","./chess.js":"./chess.js?v=4"}}</script>
+<script type="module" src="app.js?v=4"></script>
 </body></html>
