@@ -1,9 +1,10 @@
 // Progrès, pendule, avantages à convertir et régularité.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseGame } from '../../src/chess/analysis.js';
+import { parseGame, plies } from '../../src/chess/analysis.js';
 import { clockAdvice, clockReport } from '../../src/chess/clock.js';
 import { biggestLead } from '../../src/chess/conversion.js';
+import { habitsOf, momentsOf, traitsOf } from '../../src/chess/habits.js';
 import { errorTrend, ratings } from '../../src/chess/trends.js';
 import { USERNAME } from '../../src/config.js';
 import { streakOf } from '../../src/data/activity.js';
@@ -59,4 +60,34 @@ test('compte les jours d’affilée sans punir la journée en cours', () => {
   assert.equal(streakOf({ '2026-12-21': 3, '2026-12-20': 1 }, now), 2);
   assert.equal(streakOf({ '2026-12-22': 1, '2026-12-21': 3, '2026-12-19': 1 }, now), 2);
   assert.equal(streakOf({ '2026-12-20': 1 }, now), 0);
+});
+
+test('décrit un coup par ses traits', () => {
+  const moves = plies(parse({ id: 'traits', moves: 'e4 d5 Qh5 dxe4 Qd1 Nf6' }));
+  assert.deepEqual(traitsOf(moves, 4, 'w'), ['piece-Q', 'recul', 'reponse', 'ouverture']);
+  assert.deepEqual(traitsOf(moves, 3, 'b'), ['prise', 'ouverture']);
+});
+
+test('ne retient une habitude que si elle dépasse nettement la moyenne', async () => {
+  // Seize parties où le coup de dame est toujours la faute, et les autres coups jamais.
+  const games = Array.from({ length: 16 }, (_, i) =>
+    parse({ id: `habitude${i}`, moves: 'e4 e5 Qh5 Nc6 Qxf7+ Kxf7 Nf3 d6 Be2 Bg4 O-O Nf6 d3 h6' }),
+  );
+  const { habits, mean, taken, taker, punished } = await habitsOf(
+    games,
+    games.map((game) => ({ game, ply: 5 })),
+  );
+  assert.equal(habits.find(({ key }) => key === 'piece-Q').count, 16);
+  assert.ok(!habits.some(({ key }) => key === 'piece-N'));
+  assert.ok(mean > 14 && mean < 15, 'une faute sur sept coups');
+  assert.deepEqual([punished, taken[0], taker[0]], [16, 'q', 'K']);
+  assert.deepEqual((await habitsOf(games.slice(0, 3), [{ game: games[0], ply: 5 }])).habits, []);
+});
+
+test('compare les parties jouées après une défaite et après un gain', () => {
+  const at = (time, outcome) => parse({ id: `suite${time}`, time: `10:${time}:00`, outcome });
+  const moments = momentsOf([at('00', 'loss'), at('10', 'loss'), at('20', 'win'), at('55', 'win')]);
+  assert.deepEqual([moments['apres-defaite'].count, moments['apres-defaite'].score], [2, 0.5]);
+  assert.equal(moments['deux-defaites'].count, 1);
+  assert.equal(moments['apres-gain'], undefined, 'la dernière partie ouvre une nouvelle séance');
 });

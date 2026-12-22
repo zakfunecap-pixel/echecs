@@ -7,7 +7,9 @@
 import { PUZZLES_URL } from '../config.js';
 import { isKnown, sortForPractice } from '../data/progress.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
-import { french, plies } from './analysis.js';
+import { analyses, findGame } from '../state.js';
+import { french, plies, review } from './analysis.js';
+import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
 import { linesOf, OPENINGS } from './openings.js';
 import { LESSONS, PROMPTS } from './themes.js';
@@ -40,18 +42,37 @@ async function lessonItems(lessonId) {
 }
 
 /** Positions des fautes de l'utilisateur, juste avant l'erreur. */
-async function errorItems(group, count) {
+async function errorItems(isWanted, count) {
   const { errors } = await insights();
-  const items = errors
-    .filter((error) => error.group === group)
-    .map((error) => ({ id: `exo/${error.game.id}-${error.ply}`, error }));
+  const items = errors.filter(isWanted).map((error) => ({ id: `exo/${error.game.id}-${error.ply}`, error }));
   return pick(items, count).map(({ id, error }) => ({
     kind: 'puzzle',
     id,
     fen: plies(error.game)[error.ply - 1].before,
     side: error.game.side,
-    prompt: `Dans cette partie contre ${error.game.opp}, il y avait mieux à jouer ici. Trouve un bon coup.`,
+    prompt: `Contre ${error.game.opp}, tu as joué ${french(plies(error.game)[error.ply - 1].san)} ici : une grosse erreur. Trouve mieux.`,
     error,
+  }));
+}
+
+/** Fautes commises dans une situation où l'utilisateur se trompe souvent, voir habits.js. */
+async function habitItems(key, count) {
+  const { matches } = await habitsFrom(await insights());
+  return errorItems(({ game, ply }) => matches[key]?.has(`${game.id}-${ply}`), count);
+}
+
+/** Toutes les erreurs d'une partie analysée, dans l'ordre où elles sont arrivées. */
+function gameItems(gameId) {
+  const game = findGame(gameId);
+  const analysis = analyses.get(gameId);
+  if (!game || !analysis) return [];
+  return review(game, plies(game), analysis.evs).errors.map((move) => ({
+    kind: 'puzzle',
+    id: `exo/${game.id}-${move.i + 1}`,
+    fen: move.before,
+    side: game.side,
+    prompt: `Coup ${move.n} : dans la partie, tu as joué ${french(move.san)}. Trouve mieux.`,
+    error: { game, ply: move.i + 1 },
   }));
 }
 
@@ -112,32 +133,41 @@ const defenceItem = ({ key, fen, side, text, count, elsewhere, opponent, habit }
 const openingItems = (openingId) =>
   linesOf(openingId).map((line) => ({ kind: 'line', id: `ouv/${line.id}`, openingId, line }));
 
-/** Séance du jour : une ouverture par couleur, des fautes personnelles, de la défense, puis de la tactique. */
+/**
+ * Séance du jour. Les deux tiers viennent des parties de l'utilisateur : ses fautes, ses coups à juger
+ * et les positions que ses adversaires lui posent. Puis ses ouvertures, et deux tactiques.
+ */
 async function dailyItems() {
   const info = await insights();
   const openings = openingsToLearn(info).filter((choice) => choice.reason !== 'new');
   const lines = openings.flatMap((choice) => pick(openingItems(choice.id), 1));
   const group = info.advice || 'pieces';
-  const errors = await errorItems(group, 2);
+  const [habit] = (await habitsFrom(info)).habits;
+  const own = [
+    ...(habit ? await habitItems(habit.key, 2) : []),
+    ...(await errorItems((error) => error.group === group, 4)),
+  ];
+  const errors = [...new Map(own.map((item) => [item.id, item])).values()].slice(0, 4);
   const judged = pick(await judgeItems(6), 2);
   const lessons = Object.keys(LESSONS)
     .filter((id) => LESSONS[id].puzzles)
     .sort((a, b) => (LESSONS[b].group === group) - (LESSONS[a].group === group));
   const lesson = lessons.find((id) => !isKnown(`lecon/${id}`)) || lessons[0];
   const costly = (await positionsToDefend()).filter(({ cost }) => cost > 0).map(defenceItem);
-  return [...lines, ...judged, ...errors, ...pick(costly, 2), ...pick(await lessonItems(lesson), 3)];
+  return [...errors, ...judged, ...pick(costly, 2), ...lines, ...pick(await lessonItems(lesson), 2)];
 }
 
 /**
  * @param {string} source « jour », « erreurs-<groupe> », « lecon-<leçon> », « ouverture-<ouverture> »,
- *   « gaffe », « defense », « defense-<pseudo> » ou « position-<position> »
+ *   « motif-<habitude> », « partie-<partie> », « gaffe », « defense », « defense-<pseudo> » ou « position-<position> »
  * @returns {Promise<{title: string, items: object[], lessonId?: string}|null>} null si la source n'existe pas
  */
 export async function createSession(source) {
-  const [, type, key] = source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe)-?(.*)$/) || [];
+  const [, type, key] =
+    source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe|partie|motif)-?(.*)$/) || [];
   if (type === 'jour') return { title: 'Séance du jour', items: await dailyItems() };
   if (type === 'erreurs' && GROUP_NAME[key]) {
-    return { title: 'Mes propres fautes', items: await errorItems(key, SIZE) };
+    return { title: 'Mes propres fautes', items: await errorItems((error) => error.group === key, SIZE) };
   }
   if (type === 'lecon' && LESSONS[key]) {
     return { title: LESSONS[key].name, items: pick(await lessonItems(key), SIZE), lessonId: key };
@@ -151,6 +181,10 @@ export async function createSession(source) {
     return { title: name ? `Me défendre contre ${name}` : 'Me défendre', items: pick(items, SIZE) };
   }
   if (type === 'gaffe') return { title: 'Coup sûr ou gaffe', items: pick(await judgeItems(), 10) };
+  if (type === 'motif' && HABITS[key]) {
+    return { title: HABITS[key].title, items: await habitItems(key, SIZE) };
+  }
+  if (type === 'partie') return { title: 'Mes erreurs dans cette partie', items: gameItems(key) };
   if (type === 'position') {
     const wanted = decodeURIComponent(key);
     const items = (await positionsToDefend()).filter((position) => position.key === wanted).map(defenceItem);

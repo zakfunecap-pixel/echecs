@@ -12,6 +12,7 @@
 //   #lecon-<leçon>           leçon de tactique ou de stratégie
 //   #gagner                  parties gagnantes à rejouer
 //   #eclair                  série de tactiques en temps limité
+//   #profil                  fautes qui se répètent, et quand l'utilisateur joue moins bien
 //   #progres                 évolution, puis #temps (gestion de la pendule)
 //   #seance-<source>         entraînement, voir chess/session.js
 //   #jouer                   partie contre l'ordinateur
@@ -38,18 +39,21 @@ import { drawList, initListView } from './views/list.js';
 import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { initPlayView, openPlay } from './views/play.js';
 import { drawClock, drawProgress } from './views/progress.js';
+import { drawProfile } from './views/profile.js';
 import { closeRush, initRushView, openRush } from './views/rush.js';
 import { drawWinning } from './views/winning.js';
 import { closePractice, initPracticeView, openPractice } from './views/practice.js';
 
 /**
  * Écrans de lecture, affichés dans #page. Chaque fonction rend du HTML, ou :
- *   { html, title, draw (après affichage), actions (boutons data-act), more, filter }
+ *   { html, title, draw (après affichage), actions (boutons data-act), more, filter,
+ *     isWaiting (écran vide, à redessiner dès que des parties arrivent) }
  * ou null si l'élément demandé n'existe pas.
  */
 const PAGES = {
   accueil: drawHome,
   progres: drawProgress,
+  profil: drawProfile,
   temps: drawClock,
   gagner: drawWinning,
   erreurs: (group) => (group ? GROUP_NAME[group] && drawErrorGroup(group) : drawErrors()),
@@ -64,6 +68,7 @@ const PAGES = {
 };
 const TITLES = {
   progres: 'Mes progrès',
+  profil: 'Mon profil',
   temps: 'Mon temps',
   erreurs: 'Mes erreurs',
   apprendre: 'Apprendre',
@@ -186,7 +191,7 @@ async function drawPage(scroll) {
     return;
   }
   const content = typeof result === 'string' ? { html: result } : result;
-  Object.assign(target, { draw: null, actions: {}, more: null, filter: null }, content);
+  Object.assign(target, { draw: null, actions: {}, more: null, filter: null, isWaiting: false }, content);
   const position = scroll ?? scrollY;
   $('page').innerHTML = content.html;
   content.draw?.();
@@ -198,7 +203,8 @@ async function drawPage(scroll) {
 let refreshTimer = 0;
 function refreshPage() {
   // Une leçon ou une ouverture garde sa place dans l'exemple : rien n'y change en direct.
-  if (!page || ['lecon', 'ouverture', 'variante', 'gagner'].includes(page.name)) return;
+  const isFixed = ['lecon', 'ouverture', 'variante', 'gagner'].includes(page?.name);
+  if (!page || (isFixed && !page.isWaiting)) return;
   const target = page;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
@@ -267,7 +273,8 @@ async function start() {
   addEventListener('hashchange', route);
   on('games', restartBackground);
   on('rivals', restartBackground);
-  for (const event of ['games', 'analysis', 'rivals', 'insights', 'conversion']) on(event, refreshPage);
+  for (const event of ['games', 'analysis', 'rivals', 'insights', 'conversion', 'habits'])
+    on(event, refreshPage);
   on('progress', () => {
     const { id, done } = state.progress;
     if (page?.name === 'accueil' && id === newestGame()?.id && done % 8 === 0) refreshPage();

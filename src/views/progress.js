@@ -89,6 +89,7 @@ export async function drawProgress() {
     <h2>Tes erreurs</h2>
     ${errorsCard}
     <div class="group" style="margin-top:10px">
+      ${link('profil', 'person', 'Mon profil', 'Les fautes qui se répètent, et quand tu joues mal')}
       ${link('erreurs', 'target', 'Mes erreurs par type', stats.advice ? `N° 1 : ${GROUP_NAME[stats.advice].toLowerCase()}` : 'Bilan en préparation')}
       ${link('gagner', 'trophy', 'Gagner mes parties gagnées', conversion?.total ? `${percentOf(conversion)} % de tes avantages sont gagnés` : 'Les parties où tu étais devant')}
       ${link('temps', 'clock', 'Mon temps', 'Ce que ta pendule dit de tes erreurs')}

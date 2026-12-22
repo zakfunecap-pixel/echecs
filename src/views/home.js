@@ -2,13 +2,15 @@
 import { drawBoard } from '../board.js';
 import { plies, review } from '../chess/analysis.js';
 import { conversionSoon } from '../chess/conversion.js';
+import { HABITS, habitsSoon } from '../chess/habits.js';
 import { GROUP_HELP, GROUP_NAME } from '../chess/mistakes.js';
 import { ratings } from '../chess/trends.js';
 import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
-import { weekDots } from './progress.js';
+import { correctionOf, habitText } from './profile.js';
+import { link, weekDots } from './progress.js';
 import { percentOf } from './winning.js';
 
 const WEEK = 7 * 24 * 3600_000;
@@ -32,7 +34,7 @@ function heroCard() {
       ? 'Objectif du jour atteint. Tu peux continuer, ou revenir demain.'
       : done
         ? `Encore ${DAILY_GOAL - done} exercice${plural(DAILY_GOAL - done)} pour remplir ta journée.`
-        : 'Tes ouvertures, tes propres fautes et de la tactique : environ 10 minutes.';
+        : 'Tes propres fautes, tes ouvertures et ce que jouent tes adversaires : environ 10 minutes.';
   return `
     <div class="hero">
       <div class="top">
@@ -70,7 +72,12 @@ function latestCard(game) {
         <strong>${resultTag(game.outcome)} <span class="clip">${esc(game.opp)}</span></strong>
         <span class="text">${esc(text)}</span>
       </span>
-    </button>`;
+    </button>
+    ${
+      report?.errors.length
+        ? `<button class="wide" style="margin-top:8px" data-go="seance-partie-${esc(game.id)}">Corriger ${report.errors.length > 1 ? `mes ${report.errors.length} erreurs` : 'mon erreur'}</button>`
+        : ''
+    }`;
   const draw = () => {
     const element = $('page').querySelector('[data-latest]');
     if (move) {
@@ -98,6 +105,26 @@ export function trainingTiles() {
       ${tile('gagner', 'trophy', 'Gagner mes parties gagnées', missed ? `${missed} parties à rejouer` : 'Finir quand tu es devant')}
       ${tile('defense', 'flag', 'Me défendre', 'Contre ce que jouent tes adversaires')}
     </div>`;
+}
+
+/** Les deux habitudes les plus coûteuses, tirées des parties. */
+function profileCard(stats) {
+  const profile = habitsSoon(stats);
+  if (!profile?.habits.length) return '';
+  const { total, corrected } = correctionOf(stats.errors);
+  const rows = profile.habits
+    .slice(0, 2)
+    .map((habit) =>
+      link(`seance-motif-${habit.key}`, 'target', HABITS[habit.key].title, habitText(habit, profile.mean)),
+    );
+  return `
+    <h2>Ce que tes parties disent de toi</h2>
+    <div class="group">${rows.join('')}</div>
+    <button class="card" style="margin-top:10px" data-go="profil">
+      <strong>${corrected} faute${plural(corrected)} corrigée${plural(corrected)} sur ${total}</strong>
+      <span class="meter" style="display:block;margin:8px 0"><i style="width:${(100 * corrected) / total}%"></i></span>
+      <small>Voir mon profil complet</small>
+    </button>`;
 }
 
 function goalCard(stats) {
@@ -144,12 +171,14 @@ function levelCard() {
 export function drawHome() {
   const game = newestGame();
   const latest = game && latestCard(game);
+  const stats = insightsSoon();
   return {
     title: 'Échecs',
     html: `
       ${heroCard()}
       ${latest ? `<h2>Ta dernière partie</h2>${latest.html}` : ''}
-      ${goalCard(insightsSoon())}
+      ${profileCard(stats)}
+      ${goalCard(stats)}
       <h2>S'entraîner</h2>
       ${trainingTiles()}
       ${levelCard()}`,

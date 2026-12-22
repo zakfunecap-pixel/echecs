@@ -71,7 +71,7 @@ export async function drawLearn() {
     <div class="card cta">
       <span class="tag">Environ 10 minutes</span>
       <h2>Ta séance du jour</h2>
-      <p>Une ouverture à travailler, tes propres fautes et des exercices de tactique à ton niveau.
+      <p>Surtout tes propres fautes, puis tes ouvertures, tes adversaires et un peu de tactique.
         ${due ? `${due} variante${plural(due)} à réviser aujourd'hui.` : ''}</p>
       <button class="main big" data-go="seance-jour">Commencer</button>
     </div>

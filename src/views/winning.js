@@ -41,6 +41,7 @@ export async function drawWinning() {
   if (!total) {
     return {
       title: 'Gagner mes parties gagnées',
+      isWaiting: true,
       html: '<p class="empty">Je n’ai pas encore trouvé de partie où tu avais une pièce de plus.</p>',
     };
   }

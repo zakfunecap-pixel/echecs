@@ -53,6 +53,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 
 - **Erreur n° 1** : type le plus fréquent dans les 200 dernières parties de blitz. Elle ne change que si un autre type la dépasse de 20 %.
 - **Ouverture à renforcer** (`chess/repertoire.js`) : on compare les points marqués à ceux que l'écart Elo laissait attendre. Il faut 8 parties, et les petits nombres sont ramenés vers zéro. Une ouverture sue laisse la place à la suivante.
+- **Mon profil** (`chess/habits.js`) : chaque coup de l'utilisateur reçoit des traits (pièce, recul, phase…). Un trait est montré quand son taux de grosses erreurs dépasse la moyenne d'au moins 20 %, avec 12 erreurs ou plus et deux écarts types. C'est ce qui évite d'annoncer un défaut dû au hasard.
+- **Séance du jour** (`chess/session.js`) : d'abord les fautes de l'utilisateur, puis ses coups à juger, les positions de ses adversaires, ses ouvertures, et deux tactiques.
 - **Gagner mes parties gagnées** (`chess/conversion.js`) : une partie compte quand l'utilisateur a eu au moins une pièce de plus pendant deux coups de suite. Le matériel suffit pour les repérer. Au moment de rejouer, le moteur choisit une position avec au moins 75 % de chances.
 - **Coup sûr ou gaffe** (`chess/session.js`, `views/practice.js`) : de vrais coups de l'utilisateur, moitié grosses erreurs, moitié coups sans erreur connue. Le moteur tranche : moins de 5 points de chances perdus, le coup est sûr ; plus de 15, c'est une gaffe ; entre les deux, les deux réponses sont acceptées.
 - **Série éclair** (`views/rush.js`) : seulement des exercices à solution unique, donc vérifiés sans moteur.

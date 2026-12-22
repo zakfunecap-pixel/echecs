@@ -19,6 +19,10 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   assert.deepEqual(app.errors, []);
   await page.click('#lastGame');
   await app.waitText('#why', /Pourquoi tu as perdu/);
+  await page.click('#errs [data-go^=seance-partie]');
+  await app.waitText('#xPanel', /tu as joué Dxf7\+\. Trouve mieux/);
+  await page.click('#back');
+  await app.waitText('#why', /Pourquoi tu as perdu/);
   await app.close();
 });
 

@@ -953,6 +953,26 @@ main {
   color: var(--brand-ink);
 }
 
+/* Un taux comparé à la moyenne */
+.versus {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 12px 0;
+  color: var(--mut);
+  font-size: 13px;
+}
+.versus i {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--brand-ink);
+}
+.versus .mean {
+  background: var(--mut);
+  opacity: 0.45;
+}
+
 /* Courbes */
 .figure {
   display: flex;

@@ -133,7 +133,12 @@ function showReport(evs) {
         ${esc(move.text)}
       </button>`,
   );
-  $('errs').innerHTML = count ? `<h2>Tes erreurs</h2>${rows.join('')}` : '';
+  $('errs').innerHTML = count
+    ? `
+        <h2>Tes erreurs</h2>
+        <button class="main big" data-go="seance-partie-${esc(game.id)}" style="margin-bottom:12px">Refaire ces coups</button>
+        ${rows.join('')}`
+    : '';
   $('curve').hidden = false;
   drawCurve();
 }

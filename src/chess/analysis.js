@@ -380,9 +380,11 @@ function explain(move, before, after) {
 /** Précision d'un coup (0 à 100), avec la formule publiée par Lichess. */
 const accuracyOf = (drop) => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
 
+export const isEndgame = (fen) => piecesTotal(fen) <= 26;
+
 function phaseOf(move) {
   if (move.n <= 10) return 'ouverture';
-  return piecesTotal(move.before) <= 26 ? 'finale' : 'milieu de jeu';
+  return isEndgame(move.before) ? 'finale' : 'milieu de jeu';
 }
 
 /**

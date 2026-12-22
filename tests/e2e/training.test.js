@@ -27,6 +27,9 @@ test('l’accueil propose la séance, montre la dernière partie et mène partou
     await app.waitText('#title', title);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, tab);
   }
+  await app.go('profil');
+  await app.waitText('#page', /0 faute corrigée sur 40/);
+  await app.waitText('#page', /Quand tu joues bien/);
   for (const screen of ['progres', 'temps', 'gagner', 'erreurs', 'defense', 'ouvertures']) {
     await app.go(screen);
     await page.waitForFunction(() => !document.querySelector('#page').innerText.includes('Un instant'));

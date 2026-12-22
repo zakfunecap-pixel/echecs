@@ -158,7 +158,7 @@ const input = createMoveInput($('rBoard'), {
 });
 
 function drawBar() {
-  const left = Math.max(0, Math.ceil((run.end - Date.now()) / 1000));
+  const left = Math.min(DURATION / 1000, Math.max(0, Math.ceil((run.end - Date.now()) / 1000)));
   const lives = Array.from(
     { length: LIVES },
     (_, i) => `<i class="${i < run.missed.length ? 'lost' : ''}"></i>`,
