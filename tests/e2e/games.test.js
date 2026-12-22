@@ -50,7 +50,7 @@ test('une requête figée n’empêche pas la vérification suivante', async () 
   await app.leaveAndReturn(5);
   await app.waitText('#lastGame', /Bruno/);
   await app.page.click('#missing');
-  await app.waitText('#msg', /Dernière partie donnée par chess\.com : .* à \d\d:\d\d.*jusqu'à 12 heures/);
+  await app.waitText('#msg', /jusqu'à 12 heures.*Dernière partie reçue : .* à \d\d:\d\d/);
   await app.close();
 });
 
@@ -79,6 +79,8 @@ test('colle une partie sans créer de doublon', async () => {
   await page.evaluate((value) => navigator.clipboard.writeText(value), text);
   await app.go('parties');
   await page.click('#clip');
+  await app.waitText('#title', /Chloe/); // la partie collée s'ouvre
+  await page.click('#back');
   await app.waitText('#rows', /Chloe/);
   assert.equal(await page.locator('#rows .row').count(), 2);
   app.months['2026/12'].push(pasted);

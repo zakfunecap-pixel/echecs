@@ -41,7 +41,10 @@ export function drawInfo() {
   $('check').disabled = isSyncing();
 }
 
-/** Colle une partie copiée dans chess.com, sans attendre qu'elle soit publiée. */
+const HOW_TO_COPY =
+  'Dans chess.com : ouvre la partie, touche la loupe (analyse), puis Options, Partager et Copier. Reviens ici et touche à nouveau « Coller ».';
+
+/** Colle une partie copiée dans chess.com, sans attendre qu'elle soit publiée, puis l'ouvre. */
 async function pasteGame() {
   let text = '';
   try {
@@ -49,16 +52,17 @@ async function pasteGame() {
   } catch {
     // Lecture refusée : on ouvre la fenêtre de collage.
   }
+  const known = new Set(games.keys());
   const added = text ? await addPastedGames(text) : -1;
   if (added < 0) {
-    openImportDialog('Dans chess.com, ouvre la partie, touche Partager puis copie le PGN. Colle-le ici.');
-  } else {
-    setSyncMessage(
-      added
-        ? `${added} partie${plural(added)} ajoutée${plural(added)}`
-        : 'Cette partie est déjà dans la liste',
+    const last = lastPublished();
+    openImportDialog(
+      `${HOW_TO_COPY} Sinon, elle arrivera toute seule : chess.com peut mettre jusqu'à 12 heures à la publier.${last ? ` Dernière partie reçue : ${last}.` : ''}`,
     );
-  }
+  } else if (added) {
+    const [game] = [...games.values()].filter(({ id }) => !known.has(id)).sort(byDate);
+    location.hash = `g-${game.id}`;
+  } else setSyncMessage('Cette partie est déjà dans la liste.');
 }
 
 export function initListView() {
@@ -70,12 +74,7 @@ export function initListView() {
     }
     refresh();
   };
-  $('missing').onclick = () => {
-    const last = lastPublished();
-    openImportDialog(
-      `${last ? `Dernière partie donnée par chess.com : ${last}. ` : ''}chess.com peut mettre jusqu'à 12 heures à publier une partie. Pour l'avoir tout de suite : dans chess.com, ouvre-la, touche Partager, copie le PGN, puis colle-le ici.`,
-    );
-  };
+  $('missing').onclick = pasteGame;
   $('more').onclick = () => {
     shown += PAGE;
     drawList();

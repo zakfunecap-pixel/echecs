@@ -82,7 +82,7 @@ L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà prov
 - Un mois terminé n'est lu qu'une fois. Le mois en cours, au plus une fois par minute.
 - L'historique et les adversaires suivis (4 au plus, deux fois par jour) se chargent à une requête toutes les 30 secondes, après les parties de l'utilisateur.
 - Au premier 403 ou 429, tout s'arrête pendant 6 heures. **Ne pas contourner cette pause.**
-- chess.com publie une partie terminée avec un délai variable : sa documentation annonce « at most once every 12 hours ». D'où « Il manque une partie ? » sous l'heure de la dernière vérification, et le bouton « Coller un PGN ».
+- chess.com publie une partie terminée avec un délai variable : sa documentation annonce « at most once every 12 hours ». D'où « Partie tout juste finie ? Colle-la ici » sous l'heure de la dernière vérification. iOS n'a pas de `share_target`, et Safari ne partage pas ses données avec l'appli installée : un bouton Partager direct ou un lien depuis un raccourci ne peuvent donc pas remplacer le presse-papiers.
 
 ## Mise en cache
 
