@@ -1,6 +1,6 @@
 // « Parties » : filtres et liste des parties.
 import { addPastedGames } from '../data/collection.js';
-import { checkedRecently, isSyncing, refresh, setSyncMessage } from '../data/sync.js';
+import { checkedRecently, isSyncing, lastPublished, refresh, setSyncMessage } from '../data/sync.js';
 import { $, gameRows, openRow, plural, recordOf, recordText } from '../dom.js';
 import { isInPeriod, periodSelect } from '../period.js';
 import { byDate, games, on, state } from '../state.js';
@@ -69,6 +69,12 @@ export function initListView() {
       setSyncMessage("Déjà vérifié il y a moins d'une minute. Nouvel essai automatique");
     }
     refresh();
+  };
+  $('missing').onclick = () => {
+    const last = lastPublished();
+    openImportDialog(
+      `${last ? `Dernière partie donnée par chess.com : ${last}. ` : ''}chess.com peut mettre jusqu'à 12 heures à publier une partie. Pour l'avoir tout de suite : dans chess.com, ouvre-la, touche Partager, copie le PGN, puis colle-le ici.`,
+    );
   };
   $('more').onclick = () => {
     shown += PAGE;

@@ -428,7 +428,7 @@ main {
 #lastGame .text {
   font-size: 15px;
 }
-#info {
+#sync {
   max-width: 720px;
   margin: 12px auto 0;
   padding: 0 var(--gap);
@@ -1121,6 +1121,16 @@ main {
   overflow: auto;
   border-radius: 20px 20px 0 0;
   background: var(--bg);
+}
+#missing {
+  min-height: 44px;
+  margin: -6px 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-ink);
+  font-size: 14px;
+  text-decoration: underline;
 }
 #msg {
   min-height: 1.5em;

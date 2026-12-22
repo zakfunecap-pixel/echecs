@@ -117,7 +117,7 @@ function showSection(view, { title, tab = null }) {
   }
   $('nav').hidden = view !== 'game';
   $('back').hidden = tab !== null;
-  $('check').hidden = $('add').hidden = $('info').hidden = tab !== '' && view !== 'list';
+  $('check').hidden = $('add').hidden = $('sync').hidden = tab !== '' && view !== 'list';
   $('toast').hidden = true;
 }
 

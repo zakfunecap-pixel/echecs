@@ -37,6 +37,7 @@ export async function openApp({ months = {}, rivals = {}, stats = {}, now = '202
       .url()
       .match(/player\/([^/]+)\/games\/(.+)$/);
     app.requests.push(`${player} ${month}`);
+    if (app.isFrozen) return new Promise(() => {});
     const games = player === USERNAME.toLowerCase() ? app.months[month] : rivals[player];
     return route.fulfill({
       status: app.status,

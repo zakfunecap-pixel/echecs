@@ -26,12 +26,32 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   await app.close();
 });
 
+test('une requête figée n’empêche pas la vérification suivante', async () => {
+  const first = makeGame({ id: 'une' });
+  const app = await openApp({ months: { '2026/12': [first] } });
+  await app.waitText('#info', /vérifié à/);
+  app.isFrozen = true;
+  await app.leaveAndReturn(5);
+  await app.waitText('#info', /Recherche/);
+  app.isFrozen = false;
+  app.months['2026/12'] = [first, makeGame({ id: 'deux', opponent: 'Bruno', date: '2026.12.22' })];
+  // Le délai d'abandon suit l'horloge réelle du navigateur : l'appli doit s'en remettre seule.
+  await app.page.waitForFunction(() => /injoignable/.test(document.querySelector('#info').innerText), null, {
+    timeout: 60_000,
+  });
+  await app.leaveAndReturn(5);
+  await app.waitText('#lastGame', /Bruno/);
+  await app.page.click('#missing');
+  await app.waitText('#msg', /Dernière partie donnée par chess\.com : .* à \d\d:\d\d.*jusqu'à 12 heures/);
+  await app.close();
+});
+
 test('s’arrête plusieurs heures quand chess.com refuse', async () => {
   const app = await openApp({ months: { '2026/12': [makeGame({ id: 'une' })] } });
   await app.waitText('#lastGame', /Alice/);
   app.status = 403;
   await app.leaveAndReturn(5);
-  await app.waitText('#info', /demande de patienter/);
+  await app.waitText('#info', /demande de patienter. Nouvel essai à partir de \d\d:\d\d/);
   const count = app.requests.length;
   await app.leaveAndReturn(30);
   await app.waitText('#info', /demande de patienter/);

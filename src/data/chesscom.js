@@ -3,9 +3,11 @@
 // On respecte leurs règles : requêtes l'une après l'autre, cache du navigateur (ETag, gzip), et
 // arrêt pendant plusieurs heures dès que le service refuse.
 import { SYNC } from '../config.js';
+import { formatTime } from '../dom.js';
 import { storage } from './storage.js';
 
-const WAIT_MESSAGE = 'chess.com demande de patienter. Nouvel essai dans quelques heures.';
+const waitMessage = (until) =>
+  `chess.com demande de patienter. Nouvel essai à partir de ${formatTime(until)}.`;
 
 /** « 2026/12 » */
 export const monthKey = (date) =>
@@ -27,17 +29,22 @@ export function loadMonth(username, month, key = `mois/${month}`) {
 }
 
 async function fetchMonth(username, month, key) {
-  if (Date.now() < ((await storage.get('pause')) || 0)) throw new Error(WAIT_MESSAGE);
+  const pause = (await storage.get('pause')) || 0;
+  if (Date.now() < pause) throw new Error(waitMessage(pause));
 
   let response;
   try {
-    response = await fetch(monthUrl(username, month));
+    response = await fetch(monthUrl(username, month), {
+      cache: 'no-cache', // redemande toujours si la copie est à jour (ETag), sans tout retélécharger
+      signal: AbortSignal.timeout(SYNC.timeout), // sinon, une requête figée par iOS bloquerait les suivantes
+    });
   } catch {
     throw new Error('chess.com est injoignable. Vérifie ta connexion.');
   }
   if (response.status === 403 || response.status === 429) {
-    await storage.set('pause', Date.now() + SYNC.pauseAfterRefusal);
-    throw new Error(WAIT_MESSAGE);
+    const until = Date.now() + SYNC.pauseAfterRefusal;
+    await storage.set('pause', until);
+    throw new Error(waitMessage(until));
   }
   const isEmpty = response.status === 404; // aucune partie ce mois-là
   if (!response.ok && !isEmpty) throw new Error(`chess.com a répondu par une erreur (${response.status}).`);

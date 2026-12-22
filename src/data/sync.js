@@ -3,7 +3,7 @@
 // chess.com publie une partie terminée avec un délai variable. On demande donc à chaque retour dans
 // l'appli, puis encore quelques fois, de plus en plus espacées, tant que l'écran reste allumé.
 import { SYNC, USERNAME } from '../config.js';
-import { formatTime, plural } from '../dom.js';
+import { formatDate, formatTime, plural } from '../dom.js';
 import { byDate, emit, games, state } from '../state.js';
 import { fillHistory, stopFilling } from './history.js';
 import { loadMonth, monthsToRefresh } from './chesscom.js';
@@ -16,6 +16,12 @@ let running = false;
 
 export const isSyncing = () => running;
 export const checkedRecently = () => Date.now() - lastRequest < SYNC.minInterval;
+
+/** Date de la dernière partie publiée par chess.com, ou '' (les parties collées ne comptent pas). */
+export function lastPublished() {
+  const [game] = [...games.values()].filter(({ url }) => url).sort(byDate);
+  return game ? `${formatDate(game.end)} à ${formatTime(game.end)}` : '';
+}
 
 export function setSyncMessage(message) {
   state.syncMessage = message;
@@ -46,7 +52,7 @@ export async function refresh({ isRetry = false } = {}) {
 
   const fresh = [...games.values()].filter((game) => !known.has(game.id)).sort(byDate);
   const count = fresh.length ? `${fresh.length} nouvelle${plural(fresh.length)}` : 'Rien de nouveau';
-  setSyncMessage(error ? error.message : `${count}, vérifié à ${formatTime(Date.now())}`);
+  setSyncMessage(error ? error.message : `${count}, vérifié à ${formatTime(Date.now())}.`);
   if (fresh.length) {
     emit('games');
     if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement

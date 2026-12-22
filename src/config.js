@@ -24,7 +24,8 @@ export const ANALYSIS = { depth: 16, movetime: 450 };
 /** Lecture de chess.com : voir docs/ARCHITECTURE.md, « Règles de chess.com ». */
 export const SYNC = {
   minInterval: 60_000, // chess.com garde sa réponse 60 s : demander plus tôt ne sert à rien
-  retryMinutes: [1, 2, 4, 8], // nouveaux essais tant que l'écran reste allumé
+  timeout: 45_000, // une requête sans réponse est abandonnée
+  retryMinutes: [1, 2, 4, 8, 15, 30], // nouveaux essais tant que l'écran reste allumé
   fillDelay: 30_000, // entre deux mois d'historique ou deux adversaires
   rivalMaxAge: 12 * 3600_000, // les parties des adversaires suivis sont relues deux fois par jour au plus
   pauseAfterRefusal: 6 * 3600_000, // après un 403 ou un 429
