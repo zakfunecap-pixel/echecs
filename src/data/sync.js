@@ -1,0 +1,68 @@
+// Recherche automatique des nouvelles parties.
+//
+// chess.com publie une partie terminée avec un délai variable. On demande donc à chaque retour dans
+// l'appli, puis encore quelques fois, de plus en plus espacées, tant que l'écran reste allumé.
+import { SYNC, USERNAME } from '../config.js';
+import { formatTime, plural } from '../dom.js';
+import { byDate, emit, games, state } from '../state.js';
+import { loadMonth, monthsToRefresh } from './chesscom.js';
+import { addGame } from './collection.js';
+
+let lastRequest = 0;
+let retries = 0;
+let timer = 0;
+let running = false;
+
+export const isSyncing = () => running;
+export const checkedRecently = () => Date.now() - lastRequest < SYNC.minInterval;
+
+export function setSyncMessage(message) {
+  state.syncMessage = message;
+  emit('sync');
+}
+
+/** Lance une recherche, ou la programme si la dernière date de moins d'une minute. */
+export async function refresh({ isRetry = false } = {}) {
+  if (!isRetry) retries = 0;
+  clearTimeout(timer);
+  if (running) return;
+  if (checkedRecently()) {
+    schedule(lastRequest + SYNC.minInterval - Date.now());
+    return;
+  }
+
+  running = true;
+  lastRequest = Date.now();
+  setSyncMessage('Recherche de nouvelles parties…');
+  const known = new Set(games.keys());
+  let error = null;
+  try {
+    for (const month of await monthsToRefresh()) (await loadMonth(USERNAME, month)).forEach(addGame);
+  } catch (e) {
+    error = e;
+  }
+  running = false;
+
+  const fresh = [...games.values()].filter((game) => !known.has(game.id)).sort(byDate);
+  const count = fresh.length ? `${fresh.length} nouvelle${plural(fresh.length)}` : 'Rien de nouveau';
+  setSyncMessage(error ? error.message : `${count}, vérifié à ${formatTime(Date.now())}`);
+  if (fresh.length) {
+    emit('games');
+    if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement
+  }
+  if (!error && !document.hidden && retries < SYNC.retryMinutes.length) {
+    schedule(SYNC.retryMinutes[retries++] * 60_000);
+  }
+}
+
+function schedule(delay) {
+  timer = setTimeout(() => refresh({ isRetry: true }), delay);
+}
+
+/** Première recherche, puis une à chaque retour dans l'appli. */
+export function startSync() {
+  const onVisibility = () => (document.hidden ? clearTimeout(timer) : refresh());
+  document.addEventListener('visibilitychange', onVisibility);
+  addEventListener('pageshow', (event) => event.persisted && onVisibility());
+  refresh();
+}

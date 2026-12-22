@@ -1,0 +1,523 @@
+// Écran d'une partie : échiquier, avis sur chaque coup, raison de la défaite, essai de coups.
+import { Chess } from '../../vendor/chess.js';
+import { stopBackground } from '../background.js';
+import { drawBoard } from '../board.js';
+import {
+  chancesFor,
+  formatScore,
+  french,
+  moveLabel,
+  plies,
+  positionsOf,
+  review,
+  START_FEN,
+  whiteChances,
+} from '../chess/analysis.js';
+import { analyse } from '../chess/engine.js';
+import { createExploration } from '../chess/explore.js';
+import { explainLine } from '../chess/lines.js';
+import { saveAnalysis } from '../data/collection.js';
+import { $, esc, OUTCOME, plural } from '../dom.js';
+import { createMoveInput } from '../moveInput.js';
+import { analyses } from '../state.js';
+import { startTraining } from './play.js';
+
+/** Texte et couleur de chaque note, et signe d'usage dans la liste des coups. */
+const KIND = {
+  best: { text: 'Très bon coup', color: 'good', mark: '' },
+  ok: { text: 'Bon coup', color: 'good', mark: '' },
+  inacc: { text: 'Imprécision', color: 'mid', mark: '?!' },
+  mistake: { text: 'Erreur', color: 'bad', mark: '?' },
+  blunder: { text: 'Gaffe', color: 'bad', mark: '??' },
+};
+
+/**
+ * Partie affichée, ou null :
+ *   game, moves, evs, report   données et résultat de review()
+ *   ply                        demi-coup affiché (0 = départ)
+ *   variation                  suite du moteur parcourue : { title, fen, evaluation, index } et explainLine()
+ *   exploration                essai de coups en cours, voir chess/explore.js
+ *   closed                     passe à true quand on quitte l'écran
+ */
+let view = null;
+
+// ---------- Ouverture et analyse ----------
+
+/** @param {number|null} ply demi-coup à montrer d'abord, le tournant de la partie par défaut */
+export function openGame(game, ply = null) {
+  if (view?.game.id === game.id) return;
+  closeGame();
+  const moves = plies(game);
+  view = { game, moves, ply: ply ?? moves.length, wantedPly: ply, evs: null, report: null, closed: false };
+  view.variation = view.exploration = null;
+
+  const isOnline = /^https:\/\/www\.chess\.com\//.test(game.url);
+  $('link').hidden = !isOnline;
+  if (isOnline) $('link').href = game.url;
+  $('why').innerHTML = $('errs').innerHTML = '';
+  $('curve').hidden = $('prog').hidden = true;
+  scrollTo(0, 0);
+
+  const evs = analyses.get(game.id)?.evs;
+  if (evs?.length === moves.length + 1) showReport(evs);
+  else {
+    stopBackground(); // cette partie passe devant l'analyse en arrière-plan
+    runAnalysis(view);
+  }
+  drawMoves();
+  draw();
+}
+
+export function closeGame() {
+  if (!view) return;
+  view.closed = true;
+  view.exploration?.stop();
+  view = null;
+}
+
+async function runAnalysis(target) {
+  const text = $('prog').querySelector('span');
+  const fill = $('prog').querySelector('i');
+  $('prog').hidden = false;
+  text.textContent = 'Le moteur démarre…';
+  fill.style.width = 0;
+
+  const { fens, end } = positionsOf(target.moves);
+  const onStep = (done, total) => {
+    if (target.closed) return;
+    text.textContent = `Analyse en cours : ${done} positions sur ${total}`;
+    fill.style.width = `${(100 * done) / total}%`;
+  };
+  try {
+    const evs = await analyse(fens, end, onStep, () => target.closed);
+    if (!evs) return;
+    saveAnalysis(target.game.id, { evs });
+    if (target.closed) return;
+    showReport(evs);
+    drawMoves();
+    draw();
+  } catch (error) {
+    if (target.closed) return;
+    text.innerHTML = `L'analyse s'est arrêtée (${esc(error.message)}). <button id="retry">Réessayer</button>`;
+    $('retry').onclick = () => runAnalysis(target);
+  }
+}
+
+function showReport(evs) {
+  const { game, moves } = view;
+  const report = review(game, moves, evs);
+  Object.assign(view, { evs, report });
+  if (view.wantedPly != null) view.ply = view.wantedPly;
+  else if (report.key) view.ply = report.key.i + 1;
+
+  const titles = {
+    loss: 'Pourquoi tu as perdu',
+    win: "Ce qu'il faut retenir",
+    draw: 'Pourquoi ça finit en nulle',
+  };
+  const count = report.errors.length;
+  $('prog').hidden = true;
+  $('why').innerHTML = `
+    <h2>${titles[game.outcome]}</h2>
+    ${report.why.map((sentence) => `<p>${esc(sentence)}</p>`).join('')}
+    <div class="nums">
+      <div><b>${report.accuracy} %</b><span>ta précision</span></div>
+      <div><b>${report.opponentAccuracy} %</b><span>la sienne</span></div>
+      <div><b>${count}</b><span>erreur${plural(count)} de ta part</span></div>
+    </div>`;
+  const rows = report.errors.map(
+    (move) => `
+      <button class="er" data-i="${move.i + 1}">
+        <strong><span class="${KIND[move.kind].color}">${KIND[move.kind].text}</span> : ${esc(moveLabel(move))}</strong>
+        ${esc(move.text)}
+      </button>`,
+  );
+  $('errs').innerHTML = count ? `<h2>Tes erreurs</h2>${rows.join('')}` : '';
+  $('curve').hidden = false;
+  drawCurve();
+}
+
+// ---------- Position affichée ----------
+
+const currentMove = () => (view.report ? view.report.moves : view.moves)[view.ply - 1];
+const fenAt = (ply) => (ply ? view.moves[ply - 1].after : view.moves[0]?.before || START_FEN);
+
+/** Position que l'on voit : essai de coups, suite du moteur ou partie. */
+function shownFen() {
+  if (view.exploration) return view.exploration.chess.fen();
+  if (view.variation) {
+    const { moves, index, fen } = view.variation;
+    return index ? moves[index - 1].after : fen;
+  }
+  return fenAt(view.ply);
+}
+
+function shownEvaluation() {
+  if (view.exploration) return view.exploration.evaluation();
+  if (view.variation) return view.variation.evaluation;
+  return view.evs?.[view.ply];
+}
+
+const input = createMoveInput($('board'), {
+  position: () => view.exploration?.chess || new Chess(shownFen()),
+  side: () => {
+    if (!view?.report || view.exploration?.busy) return null;
+    const turn = shownFen().split(' ')[1];
+    // Tant que le moteur répond à notre place, on ne joue que ses propres coups.
+    const waitsForReply = view.exploration?.autoReply && turn !== view.game.side;
+    return waitsForReply ? null : turn;
+  },
+  onMove: (move) => {
+    if (!view.exploration) explore(shownFen());
+    view.exploration.play(move);
+  },
+  redraw: () => draw(),
+});
+
+/** Commence un essai de coups à partir d'une position. */
+function explore(fen) {
+  stopBackground();
+  input.reset();
+  view.variation = null;
+  scrollTo(0, 0);
+  view.exploration = createExploration(fen, view.game.side, () => view?.exploration && draw());
+}
+
+function leaveSideLine() {
+  view.exploration?.stop();
+  view.exploration = view.variation = null;
+  input.reset();
+}
+
+function showVariation(title, fen, evaluation) {
+  leaveSideLine();
+  scrollTo(0, 0);
+  view.variation = { title, fen, evaluation, index: 0, ...explainLine(fen, evaluation, view.game.side) };
+  draw();
+}
+
+// ---------- Dessin ----------
+
+function draw() {
+  drawPlayers();
+  // Pendant une suite ou un essai, l'échiquier reste à l'écran et le reste de l'analyse s'efface.
+  $('game').classList.toggle('focus', Boolean(view.exploration || view.variation));
+  const flip = view.game.side === 'b';
+  if (view.exploration) {
+    const { chess, steps, hint } = view.exploration;
+    const last = steps.at(-1);
+    const bad = last?.kind === 'mistake' || last?.kind === 'blunder';
+    drawBoard({ fen: chess.fen(), last, bad, arrow: hint, flip });
+    drawExplorationPanel();
+  } else if (view.variation) {
+    const { moves, index } = view.variation;
+    drawBoard({ fen: shownFen(), last: moves[index - 1], arrow: moves[index], flip });
+    drawVariationPanel();
+  } else {
+    const move = currentMove();
+    const bad = move?.kind === 'mistake' || move?.kind === 'blunder';
+    drawBoard({ fen: shownFen(), last: move, bad, flip });
+    drawMovePanel(move);
+  }
+  input.decorate();
+  drawEvaluationBar();
+  drawCurveDot();
+  for (const button of $('moves').querySelectorAll('button')) {
+    button.setAttribute('aria-current', +button.dataset.i === view.ply);
+  }
+  $('nav').querySelector('.err').disabled = !view.report?.errors.length;
+}
+
+function drawPlayers() {
+  const { game, moves, ply } = view;
+  const clockOf = (color) => {
+    const seconds = moves.slice(0, ply).findLast((move) => move.color === color)?.clock;
+    if (seconds == null) return '';
+    return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+  };
+  const player = (color) => {
+    const [name, rating] = color === 'w' ? [game.white, game.wr] : [game.black, game.br];
+    return `<span>${esc(name)} <small>${esc(rating)}</small></span><time>${clockOf(color)}</time>`;
+  };
+  $('pTop').innerHTML = player(game.side === 'w' ? 'b' : 'w');
+  $('pBot').innerHTML = player(game.side);
+}
+
+function drawEvaluationBar() {
+  const evaluation = shownEvaluation();
+  const bar = $('bar');
+  bar.hidden = !view.report;
+  if (!evaluation) return; // le moteur réfléchit : on garde la valeur précédente
+  const white = whiteChances(evaluation);
+  bar.firstElementChild.style.width = `${white}%`;
+  bar.lastElementChild.textContent = formatScore(evaluation);
+  bar.className = white > 50 ? 'w' : '';
+}
+
+/** Avis sur le coup de la partie. */
+function drawMovePanel(move) {
+  if (!view.report) {
+    $('verdict').innerHTML = `<h2>${move ? esc(moveLabel(move)) : 'Position de départ'}</h2>`;
+    return;
+  }
+  const tryButton = '<button data-act="explore" class="wide main">Essayer mes propres coups</button>';
+  if (!move) {
+    $('verdict').innerHTML = `<h2>Position de départ</h2><div class="two">${tryButton}</div>`;
+    return;
+  }
+  const before = view.evs[move.i];
+  const after = view.evs[move.i + 1];
+  const { text, color } = KIND[move.kind];
+  const isBest = before.best === move.uci;
+  const comment = move.text || (isBest ? "C'est le coup choisi par le moteur." : 'Rien à redire.');
+  const buttons = [tryButton];
+  if (!isBest && before.pv.length) {
+    buttons.push('<button data-act="best">Le meilleur coup et sa suite</button>');
+  }
+  if (after.pv.length) {
+    buttons.push(`<button data-act="punish">${move.text ? 'La punition' : 'La suite'} expliquée</button>`);
+  }
+  if (move.text && move.mine) {
+    buttons.push(
+      '<button data-act="train" class="wide">Rejouer cette position contre l\'ordinateur</button>',
+    );
+  }
+  $('verdict').innerHTML = `
+    <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
+    <p>${esc(comment)}</p>
+    ${isBest || !move.text ? '' : bestLineText(move, before)}
+    <div class="two">${buttons.join('')}</div>`;
+}
+
+const lineText = (moves) => moves.map((move) => esc(french(move.san))).join(' ');
+
+/** Résumé du meilleur coup, sans avoir à ouvrir la suite. */
+function bestLineText(move, evaluation) {
+  const { moves, notes, summary } = explainLine(move.before, evaluation, view.game.side);
+  if (!moves.length) return '';
+  const idea = notes[0].replace(/^(Ton coup|Sa réponse) /, '');
+  return `
+    <p><strong>${esc(french(moves[0].san))}</strong> ${esc(idea)} ${esc(summary)}</p>
+    <p class="line">La suite : ${lineText(moves)}</p>`;
+}
+
+/** Suite conseillée par le moteur, coup par coup. */
+function drawVariationPanel() {
+  const { title, moves, notes, summary, index } = view.variation;
+  const rows = moves.map(
+    (move, i) => `
+      <button data-line="${i + 1}" aria-current="${i === index - 1}">
+        <strong>${esc(moveLabel(move))}</strong> ${esc(notes[i])}
+      </button>`,
+  );
+  $('verdict').innerHTML = `
+    <h2>${title}</h2>
+    <p>${esc(index ? `${moveLabel(moves[index - 1])} : ${notes[index - 1]}` : summary)}</p>
+    <div class="two">
+      <button data-act="step" class="main" ${index === moves.length ? 'disabled' : ''}>Coup suivant</button>
+      <button data-act="explore">Continuer moi-même</button>
+      <button data-act="quit" class="wide">Revenir à la partie</button>
+    </div>
+    <h3>Toute la suite</h3>
+    ${index ? `<p>${esc(summary)}</p>` : ''}
+    <div class="steps">${rows.join('')}</div>`;
+}
+
+/** Essai de coups : note du dernier coup de l'utilisateur, puis réponse du moteur. */
+function drawExplorationPanel() {
+  const { chess, steps, busy, autoReply, error, side, hint } = view.exploration;
+  const mine = steps.findLast((step) => step.mine || !autoReply);
+  const last = steps.at(-1);
+  let title = 'À toi de jouer';
+  let body = "Touche une pièce, puis sa case d'arrivée. Je te dis si le coup est bon.";
+  if (mine?.kind) {
+    const { text, color } = KIND[mine.kind];
+    title = `${esc(moveLabel(mine))} <span class="${color}">${text}</span>`;
+    const change = `Tes chances passent de ${chance(mine, 'w0')} % à ${chance(mine, 'w1')} %.`;
+    const praise = mine.uci === mine.best ? "C'est le meilleur coup. " : '';
+    body = esc(mine.text || praise + change);
+  } else if (mine) {
+    title = esc(moveLabel(mine));
+    body = 'Je regarde ce coup…';
+  }
+  let status = '';
+  if (error) status = esc(error);
+  else if (chess.isCheckmate()) status = chess.turn() === side ? 'Tu es mat.' : 'Échec et mat, bravo !';
+  else if (chess.isGameOver()) status = 'Partie nulle.';
+  else if (last && !last.mine && autoReply) status = `L'ordinateur répond ${esc(french(last.san))}. À toi.`;
+  else if (!busy && chess.turn() !== side && autoReply) status = "L'ordinateur répond…";
+
+  // Meilleur coup demandé : on montre aussi la suite et l'idée.
+  let advice = '';
+  if (hint) {
+    const { moves, notes, summary } = explainLine(chess.fen(), view.exploration.evaluation(), side);
+    title = `Le meilleur coup : ${esc(french(moves[0].san))}`;
+    body = `${esc(notes[0])} ${esc(summary)}`;
+    advice = `<p class="line">La suite : ${lineText(moves)}</p>`;
+    status = '';
+  }
+
+  const line = steps.map((step) => {
+    const mark = step.kind ? KIND[step.kind].mark : '';
+    return esc(french(step.san)) + (mark ? `<span class="${KIND[step.kind].color}">${mark}</span>` : '');
+  });
+  $('verdict').innerHTML = `
+    <h2>${title}</h2>
+    <p>${body}</p>
+    ${status ? `<p><strong>${status}</strong></p>` : ''}
+    ${advice}
+    ${line.length ? `<p class="line">Tes coups : ${line.join(' ')}</p>` : ''}
+    <div class="two">
+      <button data-act="undo" ${steps.length ? '' : 'disabled'}>Reprendre</button>
+      <button data-act="hint" ${busy || chess.isGameOver() ? 'disabled' : ''}>Meilleur coup</button>
+      <button data-act="auto" aria-pressed="${autoReply}">${autoReply ? "L'ordi répond" : 'Je joue les deux'}</button>
+      <button data-act="quit">Revenir à la partie</button>
+    </div>`;
+}
+
+/** Chances de l'utilisateur avant ('w0') ou après ('w1') un coup, quel que soit le camp qui joue. */
+const chance = (step, when) => Math.round(step.mine ? step[when] : 100 - step[when]);
+
+function drawMoves() {
+  const { moves, report } = view;
+  let html = '';
+  moves.forEach((move, i) => {
+    if (move.color === 'w') html += `<span>${move.n}.</span>`;
+    else if (!i) html += `<span>${move.n}.</span><span></span>`; // la partie commence par les noirs
+    const kind = report && KIND[report.moves[i].kind];
+    const mark = kind?.mark ? ` <span class="${kind.color}">${kind.mark}</span>` : '';
+    html += `<button data-i="${i + 1}">${esc(french(move.san))}${mark}</button>`;
+  });
+  $('moves').innerHTML = html;
+}
+
+// ---------- Courbe des chances ----------
+
+const CURVE = { top: 10, height: 110, total: 130 };
+const curveY = (ply) => CURVE.top + CURVE.height * (1 - chancesFor(view.evs[ply], view.game.side) / 100);
+const curveX = (ply) => ($('svg').clientWidth * ply) / Math.max(1, view.moves.length);
+
+function drawCurve() {
+  if (!view?.evs) return;
+  const width = $('svg').clientWidth;
+  const middle = CURVE.top + CURVE.height / 2;
+  const points = view.evs.map((_, ply) => `${curveX(ply).toFixed(1)} ${curveY(ply).toFixed(1)}`).join('L');
+  const errors = view.report.errors.map(
+    ({ i }) => `<circle cx="${curveX(i + 1)}" cy="${curveY(i + 1)}" r="4" fill="var(--bad)"/>`,
+  );
+  $('svg').setAttribute('viewBox', `0 0 ${width || 340} ${CURVE.total}`);
+  $('svg').innerHTML = `
+    <path d="M0 ${middle}L${points}L${width} ${middle}Z" fill="var(--soft)"/>
+    <line x2="${width}" y1="${middle}" y2="${middle}" stroke="var(--mut)" stroke-dasharray="3 4"/>
+    <path d="M${points}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    ${errors.join('')}
+    <circle id="dot" r="7" fill="var(--yel)" stroke="#25141a" stroke-width="2"/>`;
+}
+
+function drawCurveDot() {
+  const dot = $('dot');
+  if (!dot || !view.evs) return;
+  dot.setAttribute('cx', curveX(view.ply));
+  dot.setAttribute('cy', curveY(view.ply));
+}
+
+// ---------- Navigation ----------
+
+function goTo(ply) {
+  leaveSideLine();
+  view.ply = Math.max(0, Math.min(view.moves.length, ply));
+  draw();
+}
+
+function goToLineMove(index) {
+  view.variation.index = Math.max(0, Math.min(view.variation.moves.length, index));
+  input.reset();
+  draw();
+}
+
+function goToNextError() {
+  const errors = view.report?.errors || [];
+  if (errors.length) goTo((errors.find((move) => move.i + 1 > view.ply) || errors[0]).i + 1);
+}
+
+function navigate(direction) {
+  if (!view) return;
+  if (direction === 'err') return goToNextError();
+  if (view.exploration) {
+    if (direction === 'prev') view.exploration.undo();
+    return;
+  }
+  const line = view.variation;
+  const position = line ? line.index : view.ply;
+  const length = line ? line.moves.length : view.moves.length;
+  const target = { first: 0, last: length, prev: position - 1, next: position + 1 }[direction];
+  if (!line) return goTo(target);
+  goToLineMove(target);
+}
+
+const ACTIONS = {
+  // Sur une faute, on repart de la position d'avant : c'est là qu'il fallait trouver mieux.
+  explore: () => {
+    const move = currentMove();
+    explore(!view.variation && move?.text && move.mine ? move.before : shownFen());
+    draw();
+    view.exploration.reply();
+  },
+  best: () => {
+    const move = currentMove();
+    showVariation('Le meilleur coup', move.before, view.evs[move.i]);
+  },
+  punish: () => {
+    const move = currentMove();
+    showVariation(move.text ? 'La punition' : 'La suite', move.after, view.evs[move.i + 1]);
+  },
+  train: () => {
+    const move = currentMove();
+    const name = `position du coup ${move.n} contre ${view.game.opp}`;
+    startTraining({ fen: move.before, side: view.game.side, name });
+  },
+  step: () => navigate('next'),
+  undo: () => view.exploration.undo(),
+  hint: () => view.exploration.showHint(),
+  auto: () => view.exploration.toggleAutoReply(),
+  quit: () => goTo(view.ply),
+};
+
+export const gameTitle = (game) => `${OUTCOME[game.outcome]} contre ${game.opp}`;
+
+export function initGameView() {
+  $('verdict').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (button?.dataset.line) goToLineMove(+button.dataset.line);
+    else ACTIONS[button?.dataset.act]?.();
+  };
+  $('nav').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (button) navigate(button.dataset.n);
+  };
+  $('moves').onclick = (event) => {
+    const button = event.target.closest('button');
+    if (button) goTo(+button.dataset.i);
+  };
+  $('errs').onclick = (event) => {
+    const button = event.target.closest('.er');
+    if (!button) return;
+    goTo(+button.dataset.i);
+    $('board').scrollIntoView({ block: 'center' });
+  };
+  $('svg').onpointerdown = $('svg').onpointermove = (event) => {
+    if (event.type === 'pointermove' && !event.buttons) return;
+    const box = $('svg').getBoundingClientRect();
+    goTo(Math.round(((event.clientX - box.left) / box.width) * view.moves.length));
+  };
+  addEventListener('keydown', (event) => {
+    if (event.target.closest('textarea,select')) return;
+    if (event.key === 'ArrowLeft') navigate('prev');
+    if (event.key === 'ArrowRight') navigate('next');
+  });
+  new ResizeObserver(() => {
+    if (!view?.evs) return;
+    drawCurve();
+    drawCurveDot();
+  }).observe($('svg'));
+}

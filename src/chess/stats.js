@@ -1,0 +1,70 @@
+// Bilan des grosses erreurs sur les dernières parties de blitz.
+// Les parties rapides sont laissées de côté : l'utilisateur y affronte surtout un joueur plus faible.
+import { PRECOMPUTED_STATS_URL, STATS } from '../config.js';
+import { byDate } from '../state.js';
+import { plies, review } from './analysis.js';
+import { adviceFor, classify, GROUP_OF } from './mistakes.js';
+
+let precomputed = null; // { empreinte de la partie : [[demi-coup, type], …] }
+const errorsByGame = new Map();
+
+/** Le fichier précalculé est public : il désigne les parties par une empreinte, pas par leur identifiant. */
+async function fingerprint(id) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+  return [...new Uint8Array(digest)]
+    .slice(0, 8)
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function loadPrecomputed() {
+  try {
+    const response = await fetch(PRECOMPUTED_STATS_URL);
+    return response.ok ? await response.json() : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Grosses erreurs de l'utilisateur dans une partie analysée : [[demi-coup, type], …] */
+export function blundersOf(game, evs) {
+  return review(game, plies(game), evs)
+    .moves.filter((move) => move.mine && move.kind === 'blunder')
+    .map((move) => [move.i + 1, classify(move, evs[move.i], evs[move.i + 1])]);
+}
+
+async function errorsOf(game, analyses) {
+  if (!errorsByGame.has(game.id)) {
+    const analysis = analyses.get(game.id);
+    const errors = analysis ? blundersOf(game, analysis.evs) : precomputed[await fingerprint(game.id)];
+    if (!errors) return null;
+    errorsByGame.set(game.id, errors);
+  }
+  return errorsByGame.get(game.id);
+}
+
+/**
+ * @param {string} [previousAdvice] dernier groupe conseillé, voir adviceFor
+ * @returns {Promise<{analysed: number, pending: object[], errors: object[], counts: object, advice: string|null}>}
+ */
+export async function computeStats(games, analyses, previousAdvice) {
+  precomputed ||= await loadPrecomputed();
+  const recent = [...games.values()]
+    .filter((game) => game.tc.startsWith('Blitz'))
+    .sort(byDate)
+    .slice(0, STATS.window);
+
+  const pending = [];
+  const errors = [];
+  for (const game of recent) {
+    const found = await errorsOf(game, analyses);
+    if (!found) pending.push(game);
+    else for (const [ply, type] of found) errors.push({ game, ply, type, group: GROUP_OF[type] });
+  }
+  const counts = {};
+  for (const { group } of errors) counts[group] = (counts[group] || 0) + 1;
+
+  const analysed = recent.length - pending.length;
+  const advice = analysed >= STATS.minimum ? adviceFor(counts, previousAdvice) : null;
+  return { analysed, pending, errors, counts, advice };
+}
