@@ -1,0 +1,158 @@
+// Accueil : quoi travailler aujourd'hui, la dernière partie, et où en est l'utilisateur.
+import { drawBoard } from '../board.js';
+import { plies, review } from '../chess/analysis.js';
+import { conversionSoon } from '../chess/conversion.js';
+import { GROUP_HELP, GROUP_NAME } from '../chess/mistakes.js';
+import { ratings } from '../chess/trends.js';
+import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
+import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
+import { insightsSoon, recentGames } from '../insights.js';
+import { analyses, games, newestGame, state } from '../state.js';
+import { weekDots } from './progress.js';
+import { percentOf } from './winning.js';
+
+const WEEK = 7 * 24 * 3600_000;
+const RING = 2 * Math.PI * 26;
+
+function ring(done) {
+  const share = Math.min(1, done / DAILY_GOAL);
+  return `
+    <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${done} exercices sur ${DAILY_GOAL}">
+      <circle cx="32" cy="32" r="26"/>
+      <circle class="on" cx="32" cy="32" r="26" stroke-dasharray="${(RING * share).toFixed(1)} ${RING.toFixed(1)}"/>
+      <text x="32" y="38">${share === 1 ? '✓' : done}</text>
+    </svg>`;
+}
+
+function heroCard() {
+  const done = doneToday();
+  const streak = currentStreak();
+  const text =
+    done >= DAILY_GOAL
+      ? 'Objectif du jour atteint. Tu peux continuer, ou revenir demain.'
+      : done
+        ? `Encore ${DAILY_GOAL - done} exercice${plural(DAILY_GOAL - done)} pour remplir ta journée.`
+        : 'Tes ouvertures, tes propres fautes et de la tactique : environ 10 minutes.';
+  return `
+    <div class="hero">
+      <div class="top">
+        <div>
+          <span class="tag">${streak ? `${streak} jour${plural(streak)} d'affilée` : "Aujourd'hui"}</span>
+          <h2>Ta séance du jour</h2>
+          <p>${text}</p>
+        </div>
+        ${ring(done)}
+      </div>
+      ${weekDots()}
+      <button class="big" data-go="seance-jour">${done ? 'Continuer' : 'Commencer'}</button>
+    </div>`;
+}
+
+/** Moment à montrer sur l'échiquier : le tournant si la partie est analysée, sinon la fin. */
+function latestCard(game) {
+  const moves = plies(game);
+  const analysis = analyses.get(game.id);
+  const report = analysis && review(game, moves, analysis.evs);
+  const move = report?.key ? moves[report.key.i] : moves.at(-1);
+  const { progress } = state;
+  const text = report
+    ? report.why.slice(0, 2).join(' ')
+    : progress?.id === game.id
+      ? `Analyse en cours : ${Math.round((100 * progress.done) / progress.total)} %`
+      : "Touche pour lancer l'analyse.";
+  const isToday = new Date(game.end).toDateString() === new Date().toDateString();
+  const day = isToday ? "Aujourd'hui" : `Le ${formatDate(game.end, 'long')}`;
+  const html = `
+    <button id="lastGame" class="card" data-game="${esc(game.id)}" ${report?.key ? `data-ply="${report.key.i + 1}"` : ''}>
+      <span class="bd mini" data-latest></span>
+      <span>
+        <small>${day} à ${formatTime(game.end)}</small>
+        <strong>${resultTag(game.outcome)} <span class="clip">${esc(game.opp)}</span></strong>
+        <span class="text">${esc(text)}</span>
+      </span>
+    </button>`;
+  const draw = () => {
+    const element = $('page').querySelector('[data-latest]');
+    if (move) {
+      drawBoard({ element, fen: move.after, last: move, bad: Boolean(report?.key), flip: game.side === 'b' });
+    }
+  };
+  return { html, draw };
+}
+
+const tile = (go, symbol, title, text) => `
+  <button class="tile" data-go="${go}">
+    <span class="badge">${icon(symbol)}</span>
+    <strong>${title}</strong>
+    <small>${esc(text)}</small>
+  </button>`;
+
+/** Entraînements, communs à l'accueil et à « Apprendre ». */
+export function trainingTiles() {
+  const conversion = conversionSoon(recentGames());
+  const missed = conversion?.missed.length;
+  return `
+    <div class="tiles">
+      ${tile('seance-gaffe', 'shield', 'Coup sûr ou gaffe', 'Repérer le danger avant de jouer')}
+      ${tile('eclair', 'bolt', 'Série éclair', 'Trois minutes de tactique')}
+      ${tile('gagner', 'trophy', 'Gagner mes parties gagnées', missed ? `${missed} parties à rejouer` : 'Finir quand tu es devant')}
+      ${tile('defense', 'flag', 'Me défendre', 'Contre ce que jouent tes adversaires')}
+    </div>`;
+}
+
+function goalCard(stats) {
+  if (!stats?.advice) return '';
+  const { advice, counts, analysed } = stats;
+  return `
+    <h2>Ton objectif du moment</h2>
+    <div class="card">
+      <h3>${esc(GROUP_NAME[advice])}</h3>
+      <p>${esc(GROUP_HELP[advice])}</p>
+      <p class="hint">C'est ton erreur n° 1 : ${counts[advice]} fois dans tes ${analysed} dernières parties de blitz.</p>
+      <div class="two">
+        <button data-go="erreurs-${advice}">Voir les erreurs</button>
+        <button class="main" data-go="seance-erreurs-${advice}">M'entraîner</button>
+      </div>
+    </div>`;
+}
+
+function levelCard() {
+  const all = [...games.values()];
+  const week = all.filter((game) => game.end > Date.now() - WEEK);
+  const curves = ratings(all).slice(0, 2);
+  if (!curves.length && !week.length) return '';
+  const conversion = conversionSoon(recentGames());
+  const cells = curves.map(
+    ({ pace, current, change }) => `
+      <div><b>${current}</b><span>${esc(pace)}${change ? ` <em class="${change > 0 ? 'good' : 'bad'}">${change > 0 ? '+' : ''}${change}</em>` : ''}</span></div>`,
+  );
+  if (conversion?.total) {
+    cells.push(`<div><b>${percentOf(conversion)} %</b><span>avantages gagnés</span></div>`);
+  }
+  return `
+    <h2>Où tu en es</h2>
+    <button class="card" data-go="progres">
+      <div class="nums" style="margin-top:0">${cells.join('')}</div>
+      <p class="hint" style="margin-top:12px">${
+        week.length
+          ? `Cette semaine : ${week.length} partie${plural(week.length)}, ${recordText(recordOf(week))}.`
+          : 'Aucune partie cette semaine.'
+      } Voir mes progrès</p>
+    </button>`;
+}
+
+export function drawHome() {
+  const game = newestGame();
+  const latest = game && latestCard(game);
+  return {
+    title: 'Échecs',
+    html: `
+      ${heroCard()}
+      ${latest ? `<h2>Ta dernière partie</h2>${latest.html}` : ''}
+      ${goalCard(insightsSoon())}
+      <h2>S'entraîner</h2>
+      ${trainingTiles()}
+      ${levelCard()}`,
+    draw: latest?.draw,
+  };
+}

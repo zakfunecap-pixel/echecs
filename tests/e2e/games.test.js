@@ -45,8 +45,9 @@ test('colle une partie sans créer de doublon', async () => {
   const pasted = makeGame({ id: 'copie', opponent: 'Chloe', moves: QUEEN_BLUNDER, date: '2026.12.21' });
   const text = pasted.pgn.replace(/\[Link.*\n/, '');
   await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+  await app.go('parties');
   await page.click('#clip');
-  await app.waitText('#lastGame', /Chloe/);
+  await app.waitText('#rows', /Chloe/);
   assert.equal(await page.locator('#rows .row').count(), 2);
   app.months['2026/12'].push(pasted);
   await app.leaveAndReturn(5);
@@ -59,6 +60,7 @@ test('filtre par période et par résultat', async () => {
   const history = makeHistory();
   const app = await openApp({ months: { '2026/12': history } });
   const { page } = app;
+  await page.click('[data-tab=parties]');
   await app.waitText('#filters', /40 parties/);
   await page.selectOption('#filters select', '2026/11');
   await app.waitText('#filters', /10 parties/);

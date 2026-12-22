@@ -75,6 +75,7 @@ function startItem() {
     guided: kind === 'line' && !reviewOf(item().id).tries,
   });
   if (kind === 'line') continueLine();
+  else if (kind === 'judge') askJudgement();
   else {
     session.title = 'À toi de jouer';
     session.text = item().prompt;
@@ -317,6 +318,56 @@ function tryLineMove(move) {
   draw();
 }
 
+// ---------- Coup sûr ou gaffe ----------
+
+const SAFE_DROP = 5; // points de chances perdus : en dessous, le coup est sûr
+const BLUNDER_DROP = 15; // au-dessus, c'est une gaffe ; entre les deux, on accepte les deux réponses
+
+function askJudgement() {
+  const { move, fen } = item();
+  Object.assign(session, {
+    title: `Tu veux jouer ${moveLabel(move)}`,
+    text: 'Avant de répondre, cherche ce que ton adversaire pourrait faire : ses échecs, ses prises, ses menaces.',
+    arrow: move,
+  });
+  draw();
+  // Le moteur prend de l'avance pendant la réflexion.
+  analysisOf(fen).catch(() => {});
+  analysisOf(move.after).catch(() => {});
+}
+
+async function judge(saysBlunder) {
+  const my = token;
+  const { move } = item();
+  Object.assign(session, { mode: 'wait', text: 'Je vérifie…' });
+  draw();
+  let graded;
+  try {
+    graded = gradeMove({ ...move, mine: true }, await analysisOf(move.before), await analysisOf(move.after));
+  } catch (error) {
+    if (my !== token) return;
+    Object.assign(session, { mode: 'play', text: `Le moteur ne répond pas (${error.message}). Réessaie.` });
+    draw();
+    return;
+  }
+  if (my !== token) return;
+  const { drop, w1 } = graded;
+  const isBlunder = drop >= BLUNDER_DROP;
+  const isSafe = drop < SAFE_DROP;
+  session.clean = saysBlunder ? !isSafe : !isBlunder;
+  session.last = session.chess.move(fromUci(move.uci));
+  session.isBad = isBlunder;
+  const verdict = isBlunder
+    ? "C'était une gaffe."
+    : isSafe
+      ? 'Le coup était sûr.'
+      : 'Le coup était imprécis.';
+  const detail = isSafe
+    ? `Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
+    : graded.text || `Tes chances baissent de ${Math.round(drop)} points.`;
+  finishItem(`${session.clean ? 'Oui !' : 'Non.'} ${verdict}`, detail);
+}
+
 // ---------- Voir la suite ----------
 
 /** Après un exercice, déroule les meilleurs coups des deux camps, chacun avec son explication. */
@@ -349,7 +400,7 @@ function followView() {
 
 const input = createMoveInput($('xBoard'), {
   position: () => session.chess,
-  side: () => (session?.mode === 'play' ? session.chess.turn() : null),
+  side: () => (session?.mode === 'play' && item().kind !== 'judge' ? session.chess.turn() : null),
   onMove: (move) => (item().kind === 'line' ? tryLineMove(move) : tryPuzzleMove(move)),
   redraw: () => draw(),
 });
@@ -371,7 +422,7 @@ function buttonsFor() {
   if (mode === 'done') {
     const extra = [];
     if (!session.chess.isGameOver()) extra.push(button('follow', 'Voir la suite'));
-    if (current.error) extra.push(button('game', 'Voir la partie'));
+    if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
     if (current.kind === 'line') extra.push(button('play', "Jouer contre l'ordinateur"));
     return [...extra, nextButton(extra.length === 2 ? 'main wide' : 'main')];
   }
@@ -385,6 +436,7 @@ function buttonsFor() {
   }
   if (mode === 'retry') return [button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
   if (mode !== 'play' || session.guided) return [];
+  if (current.kind === 'judge') return [button('safe', 'Coup sûr'), button('blunder', 'Gaffe')];
   return current.kind === 'line'
     ? [button('hint', 'Montrer le coup')]
     : [button('hint', 'Indice'), button('solution', 'Voir la solution')];
@@ -407,7 +459,8 @@ function draw() {
   });
   input.decorate();
   const left = items.length - index;
-  const color = mode === 'retry' ? 'bad' : mode === 'done' && session.clean ? 'good' : '';
+  const color =
+    mode === 'retry' ? 'bad' : mode === 'done' ? (session.clean ? 'good' : session.isBad ? 'bad' : '') : '';
   $('xPanel').innerHTML = `
     <small>${mode === 'end' ? 'Séance terminée' : `Exercice ${index + 1} sur ${items.length}${left === 1 ? ', le dernier' : ''}. Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
     <h2 class="${color}">${esc(title)}</h2>
@@ -427,7 +480,12 @@ export function initPracticeView(openAt) {
     solution: showSolution,
     again: () => openPractice(session.source),
     leave: () => $('back').click(),
-    game: () => openAt(item().error.game.id, item().error.ply),
+    game: () => {
+      const { game, ply } = item().error || item();
+      openAt(game.id, ply);
+    },
+    safe: () => judge(false),
+    blunder: () => judge(true),
     play: () => {
       const { openingId, line } = item();
       const { side, name } = OPENINGS[openingId];

@@ -9,6 +9,7 @@ import { LESSONS } from '../chess/themes.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, esc, plural } from '../dom.js';
 import { insights, openingsToLearn } from '../insights.js';
+import { trainingTiles } from './home.js';
 import { startTraining } from './play.js';
 
 const percent = (value) => `${Math.round(100 * value)} %`;
@@ -58,12 +59,15 @@ export async function drawLearn() {
   // Les leçons qui corrigent les erreurs les plus fréquentes passent devant.
   const weight = ([, { group }]) => info.counts[group] || 0;
   const lessons = Object.entries(LESSONS).sort((a, b) => weight(b) - weight(a));
-  const tactics = lessons.filter(([, lesson]) => !lesson.isStrategy);
+  const tactics = lessons.filter(([, lesson]) => !lesson.isStrategy && !lesson.isEndgame);
   const strategy = lessons.filter(([, lesson]) => lesson.isStrategy);
+  const endgames = Object.entries(LESSONS).filter(([, lesson]) => lesson.isEndgame); // du plus simple au plus dur
   const due = Object.keys(OPENINGS)
     .flatMap(lineIds)
     .filter((id) => reviewOf(id).tries && isDue(id)).length;
-  return `
+  const sections = ['Ouvertures', 'Tactique', 'Stratégie', 'Finales'];
+  const html = `
+    <div class="chips">${sections.map((name) => `<button data-act="${name}">${name}</button>`).join('')}</div>
     <div class="card cta">
       <span class="tag">Environ 10 minutes</span>
       <h2>Ta séance du jour</h2>
@@ -71,23 +75,27 @@ export async function drawLearn() {
         ${due ? `${due} variante${plural(due)} à réviser aujourd'hui.` : ''}</p>
       <button class="main big" data-go="seance-jour">Commencer</button>
     </div>
-    <h2>Tes ouvertures à travailler</h2>
+    <h2>S'entraîner</h2>
+    ${trainingTiles()}
+    <h2 id="Ouvertures">Tes ouvertures à travailler</h2>
     <p class="hint">Choisies d'après tes parties de blitz. Elles changent avec tes résultats et laissent la
       place aux suivantes quand tu les sais.</p>
     <div style="margin-top:12px">
       ${choices.map((choice) => openingCard(choice, info)).join('') || '<p class="empty">Il me faut quelques parties de blitz pour choisir.</p>'}
     </div>
     <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>
-    <h2>Me défendre</h2>
-    <button class="card" data-go="defense">
-      <h3>Contre les ouvertures de tes adversaires</h3>
-      <p>Ce qu'ils jouent vraiment, les positions où tu perds des points, et la bonne réponse à chaque fois.</p>
-    </button>
-    <h2>Tactique</h2>
+    <h2 id="Tactique">Tactique</h2>
     <p class="hint">${info.advice ? `Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.` : ''}</p>
     <div class="group" style="margin-top:12px">${tactics.map(lessonRow).join('')}</div>
-    <h2>Stratégie et finales</h2>
-    <div class="group">${strategy.map(lessonRow).join('')}</div>`;
+    <h2 id="Stratégie">Stratégie</h2>
+    <div class="group">${strategy.map(lessonRow).join('')}</div>
+    <h2 id="Finales">Finales</h2>
+    <p class="hint">À jouer contre l'ordinateur, de la plus simple à la plus difficile. Réussies : ${endgames.filter(([id]) => reviewOf(`lecon/${id}`).level).length} sur ${endgames.length}.</p>
+    <div class="group" style="margin-top:12px">${endgames.map(lessonRow).join('')}</div>`;
+  const actions = Object.fromEntries(
+    sections.map((name) => [name, () => $(name).scrollIntoView({ behavior: 'smooth' })]),
+  );
+  return { html, actions };
 }
 
 export async function drawOpenings() {
@@ -248,7 +256,18 @@ export async function drawLesson(id) {
     title: name,
     actions: {
       ...viewer?.actions,
-      play: () => startTraining({ fen: play.fen, side: play.side, name: play.goal, level: 3 }),
+      play: () =>
+        startTraining({
+          fen: play.fen,
+          side: play.side,
+          name: play.goal,
+          level: 3,
+          exercise: {
+            id: `lecon/${id}`,
+            target: play.target || (play.hold ? 'draw' : 'win'),
+            hold: play.hold,
+          },
+        }),
     },
   };
 }

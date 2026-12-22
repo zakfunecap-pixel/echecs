@@ -2,6 +2,7 @@
 //
 // Une même mécanique sert aux exercices (« exo/… »), aux variantes d'ouverture (« ouv/… ») et aux
 // leçons (« lecon/… »). Clé de stockage : « rev/ » suivi de l'identifiant.
+import { recordActivity } from './activity.js';
 import { emit } from '../state.js';
 import { storage } from './storage.js';
 
@@ -34,6 +35,7 @@ export function nextReview(review, success, now) {
 }
 
 export function recordReview(id, success) {
+  recordActivity();
   const review = nextReview(reviewOf(id), success, Date.now());
   reviews.set(id, review);
   storage.set(`rev/${id}`, review);
@@ -52,3 +54,7 @@ export function sortForPractice(items, idOf, now = Date.now()) {
   };
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
+
+/** Nombre d'exercices sus dont l'identifiant commence par `prefix`. */
+export const knownCount = (prefix) =>
+  [...reviews.keys()].filter((id) => id.startsWith(prefix) && isKnown(id)).length;

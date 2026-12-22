@@ -228,8 +228,15 @@ export function readPaste(text, username) {
   return games;
 }
 
-/** @returns {Ply[]} tous les demi-coups d'une partie */
+const pliesOf = new WeakMap(); // relire un PGN prend plusieurs millisecondes sur un téléphone
+
+/** @returns {Ply[]} tous les demi-coups d'une partie. Ne pas modifier le tableau : il est gardé en mémoire. */
 export function plies(game) {
+  if (!pliesOf.has(game)) pliesOf.set(game, readPlies(game));
+  return pliesOf.get(game);
+}
+
+function readPlies(game) {
   const chess = new Chess();
   chess.loadPgn(game.pgn);
   const history = chess.history({ verbose: true });

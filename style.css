@@ -409,15 +409,29 @@ main {
   background: light-dark(#fae1e0, #45201f);
   color: var(--bad);
 }
-#lastGame h3 {
+#lastGame {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+}
+#lastGame .mini {
+  width: 112px;
+}
+#lastGame strong {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 8px 0 6px;
-  font-size: 19px;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 17px;
+}
+#lastGame .text {
+  font-size: 15px;
 }
 #info {
-  margin-bottom: 10px;
+  max-width: 720px;
+  margin: 12px auto 0;
+  padding: 0 var(--gap);
   color: var(--mut);
   font-size: 14px;
 }
@@ -553,7 +567,8 @@ main {
 }
 #board,
 #pBoard,
-#xBoard {
+#xBoard,
+#rBoard {
   cursor: pointer;
 }
 .promo {
@@ -798,6 +813,257 @@ main {
   margin: 4px 0 6px;
 }
 
+/* Carte principale : séance du jour et série éclair */
+.hero {
+  padding: 18px var(--gap);
+  border-radius: 20px;
+  background: linear-gradient(150deg, #93304f, #5a1830);
+  color: #fff;
+}
+.hero .top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+#page .hero h2,
+.hero h2 {
+  margin: 0 0 6px;
+  font-size: 23px;
+}
+.hero p {
+  color: #f7dfe6;
+}
+.hero .tag {
+  background: #ffffff26;
+  color: #fff;
+}
+.hero button {
+  margin-top: 16px;
+  border: 0;
+  background: #fff;
+  color: #7a2540;
+}
+.hero button:active:not(:disabled) {
+  background: #f4e6ea;
+}
+.ring {
+  width: 72px;
+  height: 72px;
+}
+.ring circle {
+  fill: none;
+  stroke: #ffffff30;
+  stroke-width: 7;
+}
+.ring .on {
+  stroke: var(--mark);
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dasharray 0.4s;
+}
+.ring text {
+  fill: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.week {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.hero .week {
+  margin-top: 14px;
+}
+.week span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 700;
+}
+.week .on {
+  background: var(--good);
+  color: var(--card);
+}
+.hero .week span {
+  background: #ffffff1f;
+  color: #f7dfe6;
+}
+.hero .week .on {
+  background: var(--mark);
+  color: #4a1226;
+}
+
+/* Accès direct aux parties d'un long écran */
+.chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.chips button {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 4px 6px;
+  border-radius: 19px;
+  font-size: 14px;
+}
+#page h2 {
+  scroll-margin-top: calc(68px + var(--top));
+}
+
+/* Tuiles d'entraînement */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.tile small {
+  font-weight: 400;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 4px;
+  border-radius: 11px;
+  background: var(--brand-soft);
+}
+.row .badge {
+  margin: 0;
+}
+.badge .i,
+.row .badge .i {
+  width: 22px;
+  height: 22px;
+  color: var(--brand-ink);
+}
+
+/* Courbes */
+.figure {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+.figure small {
+  display: block;
+}
+.figure b {
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.figure .end {
+  text-align: right;
+}
+.chart {
+  margin: 14px 0 6px;
+  touch-action: pan-y;
+}
+.chart figcaption,
+.chart .ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--mut);
+  font-size: 13px;
+}
+.chart output {
+  color: var(--ink);
+  font-weight: 600;
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart polyline {
+  fill: none;
+  stroke: var(--brand-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart circle {
+  fill: var(--brand-ink);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.chart text {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.chart .grid,
+.chart .cursor {
+  stroke: var(--line);
+}
+.chart .from {
+  stop-color: var(--brand-ink);
+  stop-opacity: 0.16;
+}
+.chart .to {
+  stop-color: var(--brand-ink);
+  stop-opacity: 0;
+}
+.nums em {
+  font-style: normal;
+  font-weight: 700;
+}
+.card .nums > div {
+  padding: 10px;
+  border: 0;
+  background: var(--soft);
+}
+
+/* Série éclair */
+#rBar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px var(--gap);
+}
+#rBar strong {
+  font-size: 26px;
+}
+#rBar time {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lives {
+  display: flex;
+  justify-content: end;
+  gap: 5px;
+}
+.lives i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.lives .lost {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+#rPanel > h2:not(:first-child) {
+  margin: 28px 0 10px;
+}
+
 /* ---------- Partie contre l'ordinateur ---------- */
 #pInfo {
   padding: 8px var(--gap);
@@ -808,6 +1074,7 @@ main {
   margin-bottom: 0;
 }
 #pNote,
+#pAgain,
 #pReview,
 #pMoves {
   margin-top: 12px;

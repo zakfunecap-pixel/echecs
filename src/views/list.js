@@ -1,21 +1,9 @@
-// Accueil : dernière partie, filtres et liste des parties.
-import { plies, review } from '../chess/analysis.js';
+// « Parties » : filtres et liste des parties.
 import { addPastedGames } from '../data/collection.js';
 import { checkedRecently, isSyncing, refresh, setSyncMessage } from '../data/sync.js';
-import {
-  $,
-  esc,
-  formatDate,
-  formatTime,
-  gameRows,
-  openRow,
-  plural,
-  recordOf,
-  recordText,
-  resultTag,
-} from '../dom.js';
+import { $, gameRows, openRow, plural, recordOf, recordText } from '../dom.js';
 import { isInPeriod, periodSelect } from '../period.js';
-import { analyses, byDate, games, newestGame, on, state } from '../state.js';
+import { byDate, games, on, state } from '../state.js';
 import { openImportDialog } from './importDialog.js';
 
 const PAGE = 60;
@@ -25,7 +13,6 @@ const filters = { outcome: 'all', period: '' };
 let shown = PAGE;
 
 export function drawList() {
-  drawLatest();
   const all = [...games.values()].filter((game) => isInPeriod(game, filters.period));
   const list = all
     .filter((game) => filters.outcome === 'all' || game.outcome === filters.outcome)
@@ -48,31 +35,10 @@ export function drawList() {
   drawInfo();
 }
 
-function drawInfo() {
+/** État de la recherche de parties, visible aussi sur l'accueil. */
+export function drawInfo() {
   $('info').textContent = state.syncMessage || (games.size ? '' : "Aucune partie pour l'instant.");
   $('check').disabled = isSyncing();
-}
-
-function latestComment(game) {
-  const analysis = analyses.get(game.id);
-  if (analysis) return review(game, plies(game), analysis.evs).why.slice(0, 2).join(' ');
-  if (state.progress?.id === game.id) {
-    return `Analyse en cours : ${Math.round((100 * state.progress.done) / state.progress.total)} %`;
-  }
-  return "Touche pour lancer l'analyse.";
-}
-
-function drawLatest() {
-  const game = newestGame();
-  $('lastGame').hidden = !game;
-  if (!game) return;
-  const isToday = new Date(game.end).toDateString() === new Date().toDateString();
-  const day = isToday ? "aujourd'hui" : `le ${formatDate(game.end, 'long')}`;
-  $('lastGame').dataset.id = game.id;
-  $('lastGame').innerHTML = `
-    <small>Dernière partie, ${day} à ${formatTime(game.end)}</small>
-    <h3>${resultTag(game.outcome)} ${esc(game.opp)}</h3>
-    <p>${esc(latestComment(game))}</p>`;
 }
 
 /** Colle une partie copiée dans chess.com, sans attendre qu'elle soit publiée. */
@@ -97,7 +63,6 @@ async function pasteGame() {
 
 export function initListView() {
   $('rows').onclick = openRow;
-  $('lastGame').onclick = () => (location.hash = `g-${$('lastGame').dataset.id}`);
   $('clip').onclick = pasteGame;
   $('check').onclick = () => {
     if (checkedRecently()) {
@@ -122,10 +87,5 @@ export function initListView() {
 
   const ifVisible = (action) => () => state.view === 'list' && action();
   on('games', ifVisible(drawList));
-  on('sync', ifVisible(drawInfo));
-  on('analysis', ifVisible(drawLatest));
-  on('progress', () => {
-    const isLatest = state.progress.id === newestGame()?.id;
-    if (state.view === 'list' && isLatest && state.progress.done % 4 === 0) drawLatest();
-  });
+  on('sync', drawInfo);
 }

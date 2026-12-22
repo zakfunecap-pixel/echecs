@@ -7,12 +7,17 @@ import { DEFENCE } from './config.js';
 import { followedRivals } from './data/history.js';
 import { isKnown } from './data/progress.js';
 import { storage } from './data/storage.js';
-import { analyses, byDate, games, on, rivalGames } from './state.js';
+import { analyses, byDate, emit, games, on, rivalGames } from './state.js';
 
 let cached = null;
-const forget = () => (cached = null);
+const defence = new Map(); // positions à préparer, par adversaire ('' : tous)
+const forget = () => {
+  cached = null;
+  defence.clear();
+};
 on('games', forget);
 on('analysis', forget);
+on('rivals', () => defence.clear());
 
 async function compute() {
   const previous = await storage.get('conseil');
@@ -23,6 +28,21 @@ async function compute() {
 
 /** @returns {Promise<object>} résultat de computeStats, plus `openings` (résultats par ouverture) */
 export const insights = () => (cached ||= compute());
+
+/** Dernier bilan connu, ou null. S'il n'est plus à jour, prévient avec 'insights' une fois recalculé. */
+let latest = { source: null, stats: null };
+export function insightsSoon() {
+  const source = insights();
+  if (latest.source !== source) {
+    latest.source = source;
+    source.then((stats) => {
+      if (latest.source !== source) return;
+      latest.stats = stats;
+      emit('insights');
+    });
+  }
+  return latest.stats;
+}
 
 /** Une ouverture est sue quand toutes ses variantes le sont. */
 export const isOpeningKnown = (id) => Boolean(id) && linesOf(id).every((line) => isKnown(`ouv/${line.id}`));
@@ -35,7 +55,12 @@ export const recentGames = () => [...games.values()].sort(byDate).slice(0, DEFEN
  * Positions à préparer contre tous, ou contre un seul adversaire.
  * @param {string} [name] pseudo de l'adversaire
  */
-export async function positionsToDefend(name) {
+export function positionsToDefend(name = '') {
+  if (!defence.has(name)) defence.set(name, findPositions(name));
+  return defence.get(name);
+}
+
+async function findPositions(name) {
   const { errors } = await insights();
   const names = name ? [name] : followedRivals();
   return facedPositions({

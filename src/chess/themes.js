@@ -105,6 +105,20 @@ export const LESSONS = {
   },
 
   // ---------- Stratégie ----------
+  'avant-chaque-coup': {
+    name: 'La méthode avant chaque coup',
+    group: 'pieces',
+    isStrategy: true,
+    goal: 'Une routine de quelques secondes qui évite la plupart des gaffes.',
+    method: [
+      "Regarde le coup que ton adversaire vient de jouer. Qu'est-ce qu'il attaque maintenant ? Qu'est-ce qu'il ne défend plus ?",
+      'Cherche dans cet ordre : tes échecs, tes prises, tes menaces.',
+      'Choisis un coup, mais ne le joue pas encore.',
+      'Imagine-le sur l’échiquier, et refais la même recherche pour ton adversaire : ses échecs, ses prises, ses menaces.',
+      'Si rien ne te gêne, joue. Dans une position calme, tout cela prend trois secondes.',
+    ],
+    puzzles: ['piece-en-danger', 'piece-gratuite'],
+  },
   'echanger-devant': {
     name: "Échanger quand tu as l'avantage",
     group: 'occasion',
@@ -164,6 +178,7 @@ export const LESSONS = {
       fen: 'r5k1/pp3ppp/8/8/8/8/PP3PPP/2R3K1 w - - 0 1',
       side: 'w',
       goal: 'Prends la septième rangée et essaie de gagner un pion.',
+      target: 'draw',
     },
   },
   'pion-isole': {
@@ -181,12 +196,72 @@ export const LESSONS = {
       fen: '3r2k1/pp3ppp/4pn2/8/3P4/5N2/PP3PPP/3R2K1 b - - 0 1',
       side: 'b',
       goal: 'Bloque le pion d4, attaque-le et essaie de le gagner.',
+      target: 'draw',
+    },
+  },
+  // ---------- Finales ----------
+  'mat-dame': {
+    name: 'Mater avec la dame',
+    group: 'occasion',
+    isEndgame: true,
+    goal: 'Mater avec le roi et la dame, sans tomber dans le pat.',
+    method: [
+      "Place ta dame à un saut de cavalier du roi adverse : il n'a plus que quelques cases.",
+      "Quand il bouge, copie son déplacement avec ta dame. Il finit au bord de l'échiquier.",
+      'Au bord, arrête la dame et laisse-lui deux cases. Fais venir ton roi.',
+      "Avant chaque coup, vérifie qu'il lui reste une case : sinon, c'est pat et la partie est nulle.",
+    ],
+    play: { fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', side: 'w', goal: 'Mate avec la dame, sans pat.' },
+  },
+  'deux-tours': {
+    name: "Mater avec deux tours : l'escalier",
+    group: 'occasion',
+    isEndgame: true,
+    goal: 'Pousser le roi au bord, rangée par rangée.',
+    method: [
+      'Une tour coupe une rangée, la suivante donne échec sur la rangée voisine. Puis on alterne.',
+      "Si le roi s'approche d'une tour, déplace-la à l'autre bout de sa rangée.",
+      "Tu n'as pas besoin de ton roi.",
+    ],
+    play: { fen: '8/8/8/4k3/8/8/8/R3K2R w - - 0 1', side: 'w', goal: 'Mate avec les deux tours.' },
+  },
+  'mat-tour': {
+    name: 'Mater avec une tour',
+    group: 'occasion',
+    isEndgame: true,
+    goal: 'Mater avec le roi et une seule tour. Plus long, mais toujours gagné.',
+    method: [
+      'La tour enferme le roi adverse dans un rectangle. À chaque fois que possible, réduis ce rectangle.',
+      'Ton roi avance pour protéger la tour et gagner du terrain.',
+      'Quand les deux rois se font face avec une case entre eux, un échec de la tour le fait reculer.',
+      "Si tu n'as rien de mieux, joue un coup d'attente avec la tour, le long de sa ligne.",
+    ],
+    play: {
+      fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1',
+      side: 'w',
+      goal: 'Mate avec la tour en moins de 50 coups.',
+    },
+  },
+  'regle-carre': {
+    name: 'La règle du carré',
+    group: 'position',
+    isEndgame: true,
+    goal: "Savoir d'un coup d'œil si un roi rattrape un pion.",
+    method: [
+      "Trace un carré dont un côté va du pion jusqu'à sa case de promotion.",
+      'Si le roi adverse peut entrer dans ce carré à son tour, il rattrape le pion. Sinon, le pion passe.',
+      'Attention : depuis sa case de départ, un pion avance de deux cases. Compte à partir de la case suivante.',
+    ],
+    play: {
+      fen: '8/8/8/P6k/8/8/8/K7 w - - 0 1',
+      side: 'w',
+      goal: 'Le pion passe-t-il ? Promeus-le, puis mate.',
     },
   },
   opposition: {
-    name: 'Finale roi et pion : l’opposition',
+    name: 'Roi et pion : l’opposition',
     group: 'position',
-    isStrategy: true,
+    isEndgame: true,
     goal: 'Gagner avec un seul pion de plus, là où beaucoup de parties se jouent.',
     method: [
       'Le roi passe devant le pion, pas derrière.',
@@ -205,10 +280,96 @@ export const LESSONS = {
       goal: 'Fais passer ton roi devant le pion, puis promeus-le.',
     },
   },
+  'roi-devant-pion': {
+    name: 'Sauver la nulle contre un pion',
+    group: 'position',
+    isEndgame: true,
+    goal: 'Tenir une finale perdue en apparence, avec ton roi seul.',
+    method: [
+      'Reste devant le pion, sur la même colonne.',
+      'Quand tu dois reculer, recule tout droit. Un pas de côté perd.',
+      "Quand le roi adverse avance à côté de son pion, mets-toi juste en face de lui : c'est l'opposition.",
+      'À la fin, soit tu prends le pion, soit tu es pat.',
+    ],
+    play: {
+      fen: '8/8/8/4k3/4P3/4K3/8/8 b - - 0 1',
+      side: 'b',
+      goal: 'Tiens la nulle pendant 15 coups.',
+      hold: 15,
+    },
+  },
+  'pion-eloigne': {
+    name: 'Le pion passé éloigné',
+    group: 'position',
+    isEndgame: true,
+    goal: "Se servir d'un pion pour attirer le roi adverse loin des autres.",
+    method: [
+      'Un pion passé loin des autres oblige le roi adverse à partir le chercher.',
+      'Pendant ce temps, ton roi va manger ses pions de l’autre côté.',
+      'Avance d’abord ton roi au centre. Pousse le pion au moment où l’autre roi doit choisir.',
+    ],
+    play: {
+      fen: '8/5ppp/3k4/8/P7/3K4/5PPP/8 w - - 0 1',
+      side: 'w',
+      goal: 'Utilise ton pion a pour gagner les pions de l’aile roi.',
+    },
+  },
+  'dame-pion': {
+    name: 'Dame contre pion presque promu',
+    group: 'occasion',
+    isEndgame: true,
+    goal: 'Arrêter un pion à une case de la promotion, puis gagner.',
+    method: [
+      'Approche ta dame avec des échecs et des clouages.',
+      "Quand le roi adverse est obligé de se mettre devant son pion, avance ton propre roi d'une case.",
+      'Recommence jusqu’à prendre le pion ou mater.',
+      'Exception : avec un pion a, c, f ou h, l’adversaire peut souvent annuler si ton roi est loin.',
+    ],
+    play: {
+      fen: '8/8/8/8/8/1K6/3pk3/7Q w - - 0 1',
+      side: 'w',
+      goal: 'Empêche la promotion et gagne.',
+    },
+  },
+  'piece-plus': {
+    name: 'Gagner avec une pièce de plus',
+    group: 'occasion',
+    isEndgame: true,
+    goal: 'Transformer un cavalier de plus en victoire, avec des pions des deux côtés.',
+    method: [
+      'Commence par ton roi : amène-le au centre.',
+      'Attaque un pion avec ta pièce et ton roi en même temps : il ne pourra pas être défendu assez.',
+      'Crée un pion passé, puis pousse-le avec ton roi à côté.',
+      "Évite d'échanger tous les pions : seul, ton cavalier ne peut pas mater.",
+    ],
+    play: {
+      fen: '4k3/ppp2ppp/8/8/8/5N2/PPP2PPP/4K3 w - - 0 1',
+      side: 'w',
+      goal: 'Tu as un cavalier de plus. Gagne des pions, puis promeus.',
+    },
+  },
+  philidor: {
+    name: 'Finale de tours : tenir la nulle',
+    group: 'position',
+    isEndgame: true,
+    goal: 'La défense de Philidor, la plus utile quand tu as un pion de moins.',
+    method: [
+      'Ton roi reste sur la case de promotion, ou juste à côté.',
+      'Garde ta tour sur la sixième rangée : le roi adverse ne peut pas avancer.',
+      'Dès que le pion arrive sur cette rangée, descends ta tour tout en bas.',
+      "Donne alors des échecs par derrière : le roi adverse n'a plus d'abri.",
+    ],
+    play: {
+      fen: '4k3/7R/r7/3KP3/8/8/8/8 b - - 0 1',
+      side: 'b',
+      goal: 'Tiens la nulle pendant 15 coups.',
+      hold: 15,
+    },
+  },
   'finale-tour': {
     name: 'Finale de tours : construire le pont',
     group: 'position',
-    isStrategy: true,
+    isEndgame: true,
     goal: 'Gagner la finale la plus fréquente : tour et pion contre tour.',
     method: [
       'Ton roi est devant ton pion, sur la case de promotion. La tour adverse te donne des échecs.',

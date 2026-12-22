@@ -3,14 +3,17 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
 import { french, fromUci, START_FEN } from '../chess/analysis.js';
+import { search } from '../chess/engine.js';
 import { hintMove, LEVELS, opponentMove } from '../chess/opponent.js';
 import { USERNAME } from '../config.js';
 import { saveTrainingGame } from '../data/collection.js';
+import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { $, gameRows, openRow, pressOnly } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { byDate, state, trainingGames } from '../state.js';
 
+const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
 
 /**
@@ -18,6 +21,7 @@ const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantan�
  *   chess, start (FEN de départ), side (camp de l'utilisateur), level, name
  *   book      coups de l'ouverture suivie, en SAN, ou null
  *   result    { outcome, reason } une fois finie
+ *   exercise  { id, target: 'win'|'draw', hold } pour un exercice : objectif à atteindre, ou null
  *   saved     partie enregistrée, prête à être analysée
  */
 let table = null;
@@ -30,21 +34,32 @@ const isMyTurn = () => table && !table.result && table.chess.turn() === table.si
 
 // ---------- Début, reprise, sauvegarde ----------
 
-function createTable({ fen = START_FEN, side, level: chosen, book = null, name = '', ucis = [] }) {
+function createTable({
+  fen = START_FEN,
+  side,
+  level: chosen,
+  book = null,
+  name = '',
+  exercise = null,
+  ucis = [],
+}) {
   const chess = new Chess(fen);
   for (const uci of ucis) chess.move(fromUci(uci));
-  return { chess, start: fen, side, level: chosen, book, name, result: null, saved: null };
+  return { chess, start: fen, side, level: chosen, book, name, exercise, result: null, saved: null };
 }
 
 /** Commence une partie et ouvre l'écran de jeu. Le dernier niveau choisi sert par défaut. */
 export function startTraining(options) {
   stopBackground();
-  level = options.level ?? level;
-  storage.set('niveau', level);
-  table = createTable({ ...options, level });
+  if (options.level == null || !options.exercise) {
+    level = options.level ?? level;
+    storage.set('niveau', level);
+  }
+  table = createTable({ ...options, level: options.level ?? level });
   clearHints();
   save();
-  location.hash = 'jouer';
+  // Depuis une leçon ou une partie, le bouton retour doit y ramener.
+  location.hash = options.fen || options.book ? 'jouer-position' : 'jouer';
   show();
   opponentTurn();
 }
@@ -67,7 +82,7 @@ export async function openPlay() {
 }
 
 function save() {
-  const { chess, start, side, level: current, book, name, result } = table || {};
+  const { chess, start, side, level: current, book, name, exercise, result } = table || {};
   const ongoing = table && !result;
   storage.set(
     'jeu',
@@ -78,6 +93,7 @@ function save() {
           level: current,
           book,
           name,
+          exercise,
           ucis: chess.history({ verbose: true }).map((m) => m.lan),
         }
       : null,
@@ -132,7 +148,23 @@ function playMove(move) {
   }
   save();
   draw();
+  checkHold();
   opponentTurn();
+}
+
+/** Exercice de défense : la nulle est acquise quand la position tient assez longtemps. */
+async function checkHold() {
+  const { exercise, chess, side, start } = table;
+  if (!exercise?.hold) return;
+  const played = chess.moveNumber() - +start.split(' ')[5];
+  if (played < exercise.hold) return;
+  const current = table;
+  const fen = chess.fen();
+  const [best] = await search(fen, { depth: 14, movetime: 900, lines: 1 }).catch(() => []);
+  if (!best || table !== current || current.result) return;
+  const isMyMove = fen.split(' ')[1] === side;
+  const score = best.mate == null ? best.cp : best.mate * 1000;
+  if ((isMyMove ? score : -score) > -HOLDABLE) finish('draw', 'position tenue');
 }
 
 function undo() {
@@ -183,6 +215,14 @@ function finish(outcome, reason) {
   table.result = { outcome, reason };
   if (table.chess.history().length > 1) table.saved = toGame(outcome, reason);
   if (table.saved) saveTrainingGame(table.saved);
+  const { exercise } = table;
+  if (exercise) {
+    const isReached = outcome === 'win' || (exercise.target === 'draw' && outcome === 'draw');
+    recordReview(exercise.id, isReached);
+    note = isReached
+      ? 'Objectif atteint, bravo !'
+      : 'Pas encore. Rejoue la même position : c’est en recommençant que ça rentre.';
+  }
   save();
   draw();
 }
@@ -265,6 +305,7 @@ function draw() {
   $('pHint').disabled = !isMyTurn();
   $('pResign').hidden = Boolean(result);
   $('pReview').hidden = !saved;
+  $('pAgain').hidden = !result || !table.exercise;
 }
 
 function drawHistory() {
@@ -307,6 +348,10 @@ export async function initPlayView() {
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;
   $('pResign').onclick = resign;
+  $('pAgain').onclick = () => {
+    const { start, side, level: current, name, exercise } = table;
+    startTraining({ fen: start, side, level: current, name, exercise });
+  };
   $('pReview').onclick = () => (location.hash = `g-${table.saved.id}`);
   $('pNew').onclick = () => {
     clearHints();

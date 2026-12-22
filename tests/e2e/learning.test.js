@@ -18,8 +18,9 @@ const stats = Object.fromEntries(
 test('chaque type d’erreur ouvre sa liste, et chaque erreur sa position', async () => {
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
-  await page.click('[data-tab=erreurs]');
+  await page.waitForSelector('#lastGame');
+  await page.click('[data-tab=progres]');
+  await page.click('[data-go=erreurs]');
   await app.waitText('#page', /Pièces laissées en prise/);
   await page.click('[data-go=erreurs-mat].row');
   await app.waitText('#title', /Mats non vus/);
@@ -37,7 +38,7 @@ test('chaque type d’erreur ouvre sa liste, et chaque erreur sa position', asyn
 test('l’ouverture perdante est proposée, apprise puis récitée', async () => {
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
+  await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
   await app.waitText('#page', /À renforcer Contre 1…e6|À renforcer\s+Contre 1…e6/);
   await page.click('[data-go=ouverture-d4-e6]');
@@ -66,7 +67,7 @@ test('l’ouverture perdante est proposée, apprise puis récitée', async () =>
 test('un exercice de mat accepte la solution et refuse un autre coup', async () => {
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
+  await page.waitForSelector('#lastGame');
   await app.go('seance-lecon-mater-vite');
   await app.waitText('#xPanel', /Trouve le mat/);
   const puzzles = JSON.parse(readFileSync(new URL('../../data/exercices.json', import.meta.url), 'utf8'));
@@ -97,10 +98,10 @@ test('les adversaires sont classés, filtrés, et les plus fréquents sont suivi
   };
   const app = await openApp({ months: { '2026/12': history }, stats, rivals });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
+  await page.waitForSelector('#lastGame');
   await page.clock.runFor(6000); // le remplissage commence peu après
   await page.waitForFunction(() => true);
-  await page.click('[data-go=adversaires]');
+  await app.go('adversaires');
   await app.waitText('#page', /4 adversaires/);
   const names = await page.locator('#page .row strong').allInnerTexts();
   assert.match(names[0], /^Alice/);
@@ -123,7 +124,7 @@ test('les adversaires sont classés, filtrés, et les plus fréquents sont suivi
 test('une variante se prolonge avec les meilleurs coups, au-delà de la suite enregistrée', async () => {
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
+  await page.waitForSelector('#lastGame');
   await app.go('ouverture-gambit-dame');
   await page.click('[data-go="variante-gambit-dame/0"]');
   const { length } = linesOf('gambit-dame')[0].moves;
@@ -141,7 +142,7 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
 test('« Me défendre » part des parties jouées, et montre la suite de la réponse', async () => {
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
-  await app.waitText('#filters', /40 parties/);
+  await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
   await page.click('[data-go=defense]');
   await app.waitText('#page', /1\. d4 e6 2\. e3 d5[\s\S]*Vue 10 fois, 0 % des points/);

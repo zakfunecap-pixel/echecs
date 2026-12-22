@@ -3,6 +3,7 @@
 // Un exercice est de l'un des deux types :
 //   { kind: 'puzzle', id, fen, side, prompt, line?, needsMate?, error? }  trouver le bon coup
 //   { kind: 'line', id, openingId, line }                                 réciter une variante
+//   { kind: 'judge', id, fen, side, move }                                coup sûr ou gaffe ?
 import { PUZZLES_URL } from '../config.js';
 import { isKnown, sortForPractice } from '../data/progress.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
@@ -12,6 +13,7 @@ import { linesOf, OPENINGS } from './openings.js';
 import { LESSONS, PROMPTS } from './themes.js';
 
 const SIZE = 8;
+const JUDGED = 24; // coups de chaque sorte à trier dans « Coup sûr ou gaffe »
 
 let puzzles = null;
 async function loadPuzzles() {
@@ -38,18 +40,58 @@ async function lessonItems(lessonId) {
 }
 
 /** Positions des fautes de l'utilisateur, juste avant l'erreur. */
-async function errorItems(group) {
+async function errorItems(group, count) {
   const { errors } = await insights();
-  return errors
+  const items = errors
     .filter((error) => error.group === group)
-    .map((error) => ({
-      kind: 'puzzle',
-      id: `exo/${error.game.id}-${error.ply}`,
-      fen: plies(error.game)[error.ply - 1].before,
-      side: error.game.side,
-      prompt: `Dans cette partie contre ${error.game.opp}, il y avait mieux à jouer ici. Trouve un bon coup.`,
-      error,
-    }));
+    .map((error) => ({ id: `exo/${error.game.id}-${error.ply}`, error }));
+  return pick(items, count).map(({ id, error }) => ({
+    kind: 'puzzle',
+    id,
+    fen: plies(error.game)[error.ply - 1].before,
+    side: error.game.side,
+    prompt: `Dans cette partie contre ${error.game.opp}, il y avait mieux à jouer ici. Trouve un bon coup.`,
+    error,
+  }));
+}
+
+/** Petit nombre stable tiré d'un texte : mélange sans changer à chaque ouverture. */
+const hashOf = (text) => [...text].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * Coups joués par l'utilisateur, moitié gaffes, moitié coups sans erreur connue. C'est le moteur qui
+ * tranche au moment de répondre : un coup sans erreur connue peut quand même être une imprécision.
+ */
+async function judgeItems(limit = JUDGED) {
+  const { errors, recent, pending } = await insights();
+  const wrong = errors.filter(({ group }) => ['pieces', 'tactique', 'mat'].includes(group)).slice(0, limit);
+  const unknown = new Set(pending.map((game) => game.id));
+  const right = recent
+    .filter((game) => !unknown.has(game.id))
+    .slice(0, wrong.length)
+    .map((game) => {
+      const bad = new Set(errors.filter((error) => error.game === game).map(({ ply }) => ply - 1));
+      const moves = plies(game)
+        .map((move, i) => ({ move, i }))
+        .filter(({ move, i }) => move.color === game.side && move.n >= 7 && !bad.has(i));
+      const chosen = moves[hashOf(game.id) % moves.length];
+      return chosen && { game, ply: chosen.i + 1 };
+    })
+    .filter(Boolean);
+  return [...wrong, ...right]
+    .map(({ game, ply }) => {
+      const move = plies(game)[ply - 1];
+      return {
+        kind: 'judge',
+        id: `sur/${game.id}-${ply}`,
+        fen: move.before,
+        side: game.side,
+        move,
+        game,
+        ply,
+      };
+    })
+    .sort((a, b) => hashOf(a.id) - hashOf(b.id));
 }
 
 /** Positions d'ouverture rencontrées souvent : il faut trouver une bonne réponse. */
@@ -76,25 +118,26 @@ async function dailyItems() {
   const openings = openingsToLearn(info).filter((choice) => choice.reason !== 'new');
   const lines = openings.flatMap((choice) => pick(openingItems(choice.id), 1));
   const group = info.advice || 'pieces';
-  const errors = pick(await errorItems(group), 3);
+  const errors = await errorItems(group, 2);
+  const judged = pick(await judgeItems(6), 2);
   const lessons = Object.keys(LESSONS)
     .filter((id) => LESSONS[id].puzzles)
     .sort((a, b) => (LESSONS[b].group === group) - (LESSONS[a].group === group));
   const lesson = lessons.find((id) => !isKnown(`lecon/${id}`)) || lessons[0];
   const costly = (await positionsToDefend()).filter(({ cost }) => cost > 0).map(defenceItem);
-  return [...lines, ...errors, ...pick(costly, 2), ...pick(await lessonItems(lesson), 3)];
+  return [...lines, ...judged, ...errors, ...pick(costly, 2), ...pick(await lessonItems(lesson), 3)];
 }
 
 /**
  * @param {string} source « jour », « erreurs-<groupe> », « lecon-<leçon> », « ouverture-<ouverture> »,
- *   « defense », « defense-<pseudo> » ou « position-<position> »
+ *   « gaffe », « defense », « defense-<pseudo> » ou « position-<position> »
  * @returns {Promise<{title: string, items: object[], lessonId?: string}|null>} null si la source n'existe pas
  */
 export async function createSession(source) {
-  const [, type, key] = source.match(/^(jour|erreurs|lecon|ouverture|defense|position)-?(.*)$/) || [];
+  const [, type, key] = source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe)-?(.*)$/) || [];
   if (type === 'jour') return { title: 'Séance du jour', items: await dailyItems() };
   if (type === 'erreurs' && GROUP_NAME[key]) {
-    return { title: 'Mes propres fautes', items: pick(await errorItems(key), SIZE) };
+    return { title: 'Mes propres fautes', items: await errorItems(key, SIZE) };
   }
   if (type === 'lecon' && LESSONS[key]) {
     return { title: LESSONS[key].name, items: pick(await lessonItems(key), SIZE), lessonId: key };
@@ -107,10 +150,27 @@ export async function createSession(source) {
     const items = (await positionsToDefend(name)).map(defenceItem);
     return { title: name ? `Me défendre contre ${name}` : 'Me défendre', items: pick(items, SIZE) };
   }
+  if (type === 'gaffe') return { title: 'Coup sûr ou gaffe', items: pick(await judgeItems(), 10) };
   if (type === 'position') {
     const wanted = decodeURIComponent(key);
     const items = (await positionsToDefend()).filter((position) => position.key === wanted).map(defenceItem);
     return { title: 'Me défendre', items };
   }
   return null;
+}
+
+/** Tactiques de la série éclair, tirées au sort et rangées à peu près du plus facile au plus difficile. */
+export async function rushPuzzles() {
+  // Dans ces thèmes, plusieurs défenses se valent : la réponse ne peut pas être jugée sans moteur.
+  const list = (await loadPuzzles()).filter(({ theme }) => theme !== 'piece-en-danger');
+  const byTheme = Map.groupBy(list, (puzzle) => puzzle.theme);
+  const difficulty = (puzzle) => {
+    const group = byTheme.get(puzzle.theme);
+    return group.indexOf(puzzle) / group.length; // chaque thème est rangé par difficulté dans le fichier
+  };
+  return list
+    .map((puzzle) => ({ puzzle, rank: difficulty(puzzle) + 0.5 * Math.random() }))
+    .filter(() => Math.random() < 0.5)
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ puzzle }) => puzzle);
 }
