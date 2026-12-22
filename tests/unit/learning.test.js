@@ -65,7 +65,7 @@ test('espace les révisions réussies et ramène vite les échecs', () => {
 test('explique une suite sans inventer', () => {
   const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
   const { notes } = explainLine(fen, { cp: 20, best: 'f1c4', pv: ['f1c4', 'g7g6', 'h5f3'] }, 'w');
-  assert.match(notes[0], /menace mat par Dxf7#/);
+  assert.match(notes[0], /menace mat par dame prend f7/);
   assert.match(notes[1], /Sa réponse attaque la dame en h5/);
   assert.match(notes[2], /met la dame à l'abri/);
 });
@@ -97,8 +97,8 @@ test('repère le début le moins réussi d’un adversaire', () => {
   const portrait = scout('Alice', games, [], new Map());
   assert.equal(portrait.asBlack.length, 2);
   const { attack, defend } = planAgainst(portrait);
-  assert.match(attack.join(), /1\. d4 e6 \(0 % des points sur 6 parties/);
-  assert.match(defend.join(), /1\. d4 d5 \(100 % des points sur 6 parties/);
+  assert.match(attack.join(), /pion e6 contre pion d4 \(0 % des points sur 6 parties/);
+  assert.match(defend.join(), /pion d5 contre pion d4 \(100 % des points sur 6 parties/);
 });
 
 test('liste les mois de l’historique, sans le mois en cours', () => {
@@ -112,7 +112,7 @@ test('liste les mois de l’historique, sans le mois en cours', () => {
 test('trouve les positions qui reviennent et coûtent des points', async () => {
   const positions = await facedPositions({ games: history, errors: [], minimum: 4 });
   const [worst] = positions;
-  assert.equal(worst.text, '1. d4 e6 2. e3 d5');
+  assert.equal(worst.text, 'd4 e6 e3 d5');
   assert.deepEqual([worst.count, worst.score, worst.side], [10, 0, 'w']);
   for (const { text } of positions) {
     assert.equal(positions.filter((other) => other.text.startsWith(text)).length, 1, `${text} en double`);
@@ -130,9 +130,9 @@ test('compte les parties d’un ami seulement là où l’utilisateur joue parei
   const others = [friendGame('zoe1', 'd4 f5 c4 e6'), friendGame('zoe2', 'd4 e6 e3 b6 Nf3 Bb7')];
   const positions = await facedPositions({ games: history, others, errors: [], minimum: 1 });
   assert.ok(
-    positions.every(({ text }) => !text.startsWith('1. d4 f5')),
+    positions.every(({ text }) => !text.startsWith('d4 f5')),
     'c4 après f5 : jamais joué par l’utilisateur',
   );
-  const seen = positions.find(({ text }) => text === '1. d4 e6 2. e3 b6');
+  const seen = positions.find(({ text }) => text === 'd4 e6 e3 b6');
   assert.deepEqual([seen.count, seen.elsewhere], [0, 1]);
 });

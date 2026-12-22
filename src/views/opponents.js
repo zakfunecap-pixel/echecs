@@ -1,7 +1,6 @@
 // Adversaires : la liste, du plus joué au moins joué, puis la fiche de chacun.
 import { pendingFor, restartBackground } from '../background.js';
 import { drawBoard } from '../board.js';
-import { moveLabel } from '../chess/analysis.js';
 import { GROUP_NAME } from '../chess/mistakes.js';
 import { OPENINGS } from '../chess/openings.js';
 import { planAgainst, scout } from '../chess/scouting.js';
@@ -9,6 +8,7 @@ import { followedRivals, historyProgress, opponents } from '../data/history.js';
 import { $, esc, gameRows, icon, plural, recordBar, recordOf, recordText } from '../dom.js';
 import { isInPeriod, periodSelect } from '../period.js';
 import { analyses, byDate, games, rivalGames, state } from '../state.js';
+import { capital, moveLabel } from '../chess/words.js';
 
 const PAGE = 40;
 const filters = { period: '', name: '' };
@@ -75,7 +75,7 @@ const systemsTable = (title, systems) =>
         .map(
           ({ system, count: played, score }) => `
             <div class="row plain">
-              <strong>${esc(system)}</strong>
+              <strong>${esc(capital(system))}</strong>
               <span class="end">${played} partie${plural(played)}<br>${Math.round(100 * score)} % des points</span>
             </div>`,
         )
@@ -176,7 +176,7 @@ export async function drawOpponent(name) {
     draw: () => {
       for (const element of $('page').querySelectorAll('[data-board]')) {
         const { game, move } = examples[element.dataset.board];
-        drawBoard({ element, fen: move.after, last: move, bad: true, flip: game.side === 'b' });
+        drawBoard({ element, fen: move.before, arrows: [{ ...move, role: 'bad' }], flip: game.side === 'b' });
       }
     },
     more: () => (duelFilters.shown += PAGE),

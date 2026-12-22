@@ -1,13 +1,11 @@
 // Écran d'une partie : échiquier, avis sur chaque coup, raison de la défaite, essai de coups.
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
-import { drawBoard } from '../board.js';
+import { arrowLegend, drawBoard } from '../board.js';
 import {
   chancesFor,
   formatScore,
-  french,
-  matesAgainst,
-  moveLabel,
+  fromUci,
   plies,
   positionsOf,
   review,
@@ -18,10 +16,11 @@ import { analyse } from '../chess/engine.js';
 import { createExploration } from '../chess/explore.js';
 import { explainLine } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
-import { $, esc, OUTCOME, plural } from '../dom.js';
+import { $, esc, moveChip, moveChips, OUTCOME, plural, stepButtons } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
 import { startTraining } from './play.js';
+import { moveLabel, spoken } from '../chess/words.js';
 
 /** Texte et couleur de chaque note, et signe d'usage dans la liste des coups. */
 const KIND = {
@@ -32,10 +31,14 @@ const KIND = {
   blunder: { text: 'Gaffe', color: 'bad', mark: '??' },
 };
 
+const PLAY_DELAY = 1100; // ms entre deux coups en lecture automatique
+
 /**
  * Partie affichée, ou null :
  *   game, moves, evs, report   données et résultat de review()
  *   ply                        demi-coup affiché (0 = départ)
+ *   mode                       'moves' (coup par coup) ou 'errors' (d'une faute à l'autre, avec la solution)
+ *   isPlaying                  la partie se déroule toute seule
  *   variation                  suite du moteur parcourue : { title, fen, evaluation, index } et explainLine()
  *   exploration                essai de coups en cours, voir chess/explore.js
  *   closed                     passe à true quand on quitte l'écran
@@ -49,7 +52,16 @@ export function openGame(game, ply = null) {
   if (view?.game.id === game.id) return;
   closeGame();
   const moves = plies(game);
-  view = { game, moves, ply: ply ?? moves.length, wantedPly: ply, evs: null, report: null, closed: false };
+  view = {
+    game,
+    moves,
+    ply: ply ?? moves.length,
+    wantedPly: ply,
+    mode: 'moves',
+    evs: null,
+    report: null,
+    closed: false,
+  };
   view.variation = view.exploration = null;
 
   const isOnline = /^https:\/\/www\.chess\.com\//.test(game.url);
@@ -72,6 +84,7 @@ export function openGame(game, ply = null) {
 export function closeGame() {
   if (!view) return;
   view.closed = true;
+  stopPlaying();
   view.exploration?.stop();
   view = null;
 }
@@ -110,6 +123,7 @@ function showReport(evs) {
   Object.assign(view, { evs, report });
   if (view.wantedPly != null) view.ply = view.wantedPly;
   else if (report.key) view.ply = report.key.i + 1;
+  if (currentError()) view.mode = 'errors';
 
   const titles = {
     loss: 'Pourquoi tu as perdu',
@@ -145,6 +159,9 @@ function showReport(evs) {
 
 // ---------- Position affichée ----------
 
+/** Faute montrée dans « Mes erreurs », ou undefined si le demi-coup affiché n'en est pas une. */
+const currentError = () => view.report?.errors.find((move) => move.i + 1 === view.ply);
+
 const currentMove = () => (view.report ? view.report.moves : view.moves)[view.ply - 1];
 const fenAt = (ply) => (ply ? view.moves[ply - 1].after : view.moves[0]?.before || START_FEN);
 
@@ -155,13 +172,14 @@ function shownFen() {
     const { moves, index, fen } = view.variation;
     return index ? moves[index - 1].after : fen;
   }
-  return fenAt(view.ply);
+  // Dans « Mes erreurs », on voit la position où il fallait trouver mieux.
+  return fenAt(view.mode === 'errors' ? view.ply - 1 : view.ply);
 }
 
 function shownEvaluation() {
   if (view.exploration) return view.exploration.evaluation();
   if (view.variation) return view.variation.evaluation;
-  return view.evs?.[view.ply];
+  return view.evs?.[view.mode === 'errors' ? view.ply - 1 : view.ply];
 }
 
 const input = createMoveInput($('board'), {
@@ -182,6 +200,7 @@ const input = createMoveInput($('board'), {
 
 /** Commence un essai de coups à partir d'une position. */
 function explore(fen) {
+  stopPlaying();
   stopBackground();
   input.reset();
   view.variation = null;
@@ -196,6 +215,7 @@ function leaveSideLine() {
 }
 
 function showVariation(title, fen, evaluation) {
+  stopPlaying();
   leaveSideLine();
   scrollTo(0, 0);
   view.variation = { title, fen, evaluation, index: 0, ...explainLine(fen, evaluation, view.game.side) };
@@ -219,11 +239,17 @@ function draw() {
     const { moves, index } = view.variation;
     drawBoard({ fen: shownFen(), last: moves[index - 1], arrow: moves[index], flip });
     drawVariationPanel();
+  } else if (view.mode === 'errors') {
+    const move = currentMove();
+    const arrows = arrowsFor(move);
+    drawBoard({ fen: move.before, last: view.moves[move.i - 1], arrows, flip });
+    drawErrorPanel(move, arrows);
   } else {
     const move = currentMove();
     const bad = move?.kind === 'mistake' || move?.kind === 'blunder';
-    drawBoard({ fen: shownFen(), last: move, bad, flip });
-    drawMovePanel(move);
+    const arrows = arrowsFor(move);
+    drawBoard({ fen: shownFen(), last: move, bad, arrows, flip });
+    drawMovePanel(move, arrows);
   }
   input.decorate();
   drawEvaluationBar();
@@ -231,8 +257,44 @@ function draw() {
   for (const button of $('moves').querySelectorAll('button')) {
     button.setAttribute('aria-current', +button.dataset.i === view.ply);
   }
-  $('nav').querySelector('.err').disabled = !view.report?.errors.length;
+  drawMode();
 }
+
+/** Choix « Coup par coup » ou « Mes erreurs », et bouton du bas qui va avec. */
+function drawMode() {
+  const { mode, report, isPlaying } = view;
+  const count = report?.errors.length;
+  for (const button of $('mode').children) {
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  }
+  const errors = $('mode').querySelector('[data-mode=errors]');
+  errors.disabled = !count;
+  errors.textContent = !report ? 'Analyse…' : count ? `Mes erreurs (${count})` : 'Aucune erreur';
+  $('nav').querySelector('.err').textContent =
+    mode === 'errors' ? 'Erreur suivante' : isPlaying ? 'Pause' : 'Lecture';
+}
+
+/** Une faute : ce qui a été joué, pourquoi c'est mauvais, et le bon coup en vert. */
+function drawErrorPanel(move, arrows) {
+  const { errors } = view.report;
+  const { text, color } = KIND[move.kind];
+  const best = arrows.find(({ role }) => role === 'best');
+  const reason = move.text.replace(/ ?Le meilleur coup était [^.]*\./, '');
+  $('verdict').innerHTML = `
+    ${arrowLegend(arrows)}
+    <small>Erreur ${errors.indexOf(move) + 1} sur ${errors.length}</small>
+    <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
+    <p>${esc(reason)}</p>
+    ${best ? `<p><strong>Il fallait jouer ${esc(spoken(sanOf(move.before, best)))}.</strong></p>` : ''}
+    <div class="two">
+      <button data-act="best" class="main">Voir la solution</button>
+      <button data-act="punish">Voir la punition</button>
+      <button data-act="explore">Essayer moi-même</button>
+      <button data-act="train">Rejouer contre l'ordi</button>
+    </div>`;
+}
+
+const sanOf = (fen, { from, to, promotion }) => new Chess(fen).move({ from, to, promotion }).san;
 
 function drawPlayers() {
   const { game, moves, ply } = view;
@@ -260,8 +322,18 @@ function drawEvaluationBar() {
   bar.className = white > 50 ? 'w' : '';
 }
 
+/** Sur une faute : le coup joué en rouge, et celui qu'il fallait jouer en vert. */
+function arrowsFor(move) {
+  const best = move?.text && view.evs[move.i].best;
+  if (!best || best === move.uci) return [];
+  return [
+    { ...move, role: 'bad', label: move.mine ? 'Ton coup' : 'Son coup' },
+    { ...fromUci(best), role: 'best' },
+  ];
+}
+
 /** Avis sur le coup de la partie. */
-function drawMovePanel(move) {
+function drawMovePanel(move, arrows) {
   if (!view.report) {
     $('verdict').innerHTML = `<h2>${move ? esc(moveLabel(move)) : 'Position de départ'}</h2>`;
     return;
@@ -289,23 +361,10 @@ function drawMovePanel(move) {
     );
   }
   $('verdict').innerHTML = `
+    ${arrowLegend(arrows)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(comment)}</p>
-    ${isBest || !move.text ? '' : bestLineText(move, before, after)}
     <div class="two">${buttons.join('')}</div>`;
-}
-
-const lineText = (moves) => moves.map((move) => esc(french(move.san))).join(' ');
-
-/** Résumé du meilleur coup, sans avoir à ouvrir la suite. */
-function bestLineText(move, evaluation, after) {
-  const { moves, notes, summary } = explainLine(move.before, evaluation, view.game.side);
-  if (!moves.length) return '';
-  const avoidsMate = matesAgainst(after, move.color) && !matesAgainst(evaluation, move.color);
-  const idea = notes[0].replace(/^(Ton coup|Sa réponse) /, '');
-  return `
-    <p><strong>${esc(french(moves[0].san))}</strong> ${esc(idea)} ${avoidsMate ? 'Il évite le mat. ' : ''}${esc(summary)}</p>
-    <p class="line">La suite : ${lineText(moves)}</p>`;
 }
 
 /** Suite conseillée par le moteur, coup par coup. */
@@ -321,9 +380,9 @@ function drawVariationPanel() {
     <h2>${title}</h2>
     <p>${esc(index ? `${moveLabel(moves[index - 1])} : ${notes[index - 1]}` : summary)}</p>
     <div class="two">
-      <button data-act="step" class="main" ${index === moves.length ? 'disabled' : ''}>Coup suivant</button>
+      ${stepButtons({ back: 'stepBack', forward: 'step', noBack: !index, noForward: index === moves.length })}
       <button data-act="explore">Continuer moi-même</button>
-      <button data-act="quit" class="wide">Revenir à la partie</button>
+      <button data-act="quit">Revenir à la partie</button>
     </div>
     <h3>Toute la suite</h3>
     ${index ? `<p>${esc(summary)}</p>` : ''}
@@ -351,29 +410,29 @@ function drawExplorationPanel() {
   if (error) status = esc(error);
   else if (chess.isCheckmate()) status = chess.turn() === side ? 'Tu es mat.' : 'Échec et mat, bravo !';
   else if (chess.isGameOver()) status = 'Partie nulle.';
-  else if (last && !last.mine && autoReply) status = `L'ordinateur répond ${esc(french(last.san))}. À toi.`;
+  else if (last && !last.mine && autoReply) status = `L'ordinateur répond ${esc(spoken(last.san))}. À toi.`;
   else if (!busy && chess.turn() !== side && autoReply) status = "L'ordinateur répond…";
 
   // Meilleur coup demandé : on montre aussi la suite et l'idée.
   let advice = '';
   if (hint) {
     const { moves, notes, summary } = explainLine(chess.fen(), view.exploration.evaluation(), side);
-    title = `Le meilleur coup : ${esc(french(moves[0].san))}`;
+    title = `Le meilleur coup : ${esc(spoken(moves[0].san))}`;
     body = `${esc(notes[0])} ${esc(summary)}`;
-    advice = `<p class="line">La suite : ${lineText(moves)}</p>`;
+    advice = `<p class="line">La suite : ${moveChips(moves)}</p>`;
     status = '';
   }
 
   const line = steps.map((step) => {
     const mark = step.kind ? KIND[step.kind].mark : '';
-    return esc(french(step.san)) + (mark ? `<span class="${KIND[step.kind].color}">${mark}</span>` : '');
+    return moveChip(step) + (mark ? `<span class="${KIND[step.kind].color}">${mark}</span>` : '');
   });
   $('verdict').innerHTML = `
     <h2>${title}</h2>
     <p>${body}</p>
     ${status ? `<p><strong>${status}</strong></p>` : ''}
     ${advice}
-    ${line.length ? `<p class="line">Tes coups : ${line.join(' ')}</p>` : ''}
+    ${line.length ? `<p class="line">Tes coups : <span class="chips">${line.join('')}</span></p>` : ''}
     <div class="two">
       <button data-act="undo" ${steps.length ? '' : 'disabled'}>Reprendre</button>
       <button data-act="hint" ${busy || chess.isGameOver() ? 'disabled' : ''}>Meilleur coup</button>
@@ -393,7 +452,7 @@ function drawMoves() {
     else if (!i) html += `<span>${move.n}.</span><span></span>`; // la partie commence par les noirs
     const kind = report && KIND[report.moves[i].kind];
     const mark = kind?.mark ? ` <span class="${kind.color}">${kind.mark}</span>` : '';
-    html += `<button data-i="${i + 1}">${esc(french(move.san))}${mark}</button>`;
+    html += `<button data-i="${i + 1}">${moveChip(move)}${mark}</button>`;
   });
   $('moves').innerHTML = html;
 }
@@ -433,7 +492,43 @@ function drawCurveDot() {
 function goTo(ply) {
   leaveSideLine();
   view.ply = Math.max(0, Math.min(view.moves.length, ply));
+  if (view.mode === 'errors' && !currentError()) view.mode = 'moves'; // autre coup choisi dans la liste
   draw();
+}
+
+function setMode(mode) {
+  stopPlaying();
+  leaveSideLine();
+  view.mode = mode;
+  if (mode === 'moves') goTo(0);
+  else goTo((view.report.key || view.report.errors[0]).i + 1);
+}
+
+// ---------- Lecture automatique ----------
+
+let playTimer = 0;
+
+function stopPlaying() {
+  clearInterval(playTimer);
+  if (view) view.isPlaying = false;
+}
+
+function togglePlaying() {
+  if (view.isPlaying) {
+    stopPlaying();
+    draw();
+    return;
+  }
+  if (view.ply === view.moves.length) view.ply = 0;
+  view.isPlaying = true;
+  const step = () => {
+    goTo(view.ply + 1);
+    if (view.ply < view.moves.length) return;
+    stopPlaying();
+    draw();
+  };
+  playTimer = setInterval(step, PLAY_DELAY);
+  step();
 }
 
 function goToLineMove(index) {
@@ -447,12 +542,29 @@ function goToNextError() {
   if (errors.length) goTo((errors.find((move) => move.i + 1 > view.ply) || errors[0]).i + 1);
 }
 
+function goToPreviousError() {
+  const { errors } = view.report;
+  goTo((errors.findLast((move) => move.i + 1 < view.ply) || errors.at(-1)).i + 1);
+}
+
 function navigate(direction) {
   if (!view) return;
+  const isMain = !view.exploration && !view.variation;
+  if (direction === 'err' && view.mode === 'moves') {
+    if (!isMain) leaveSideLine();
+    return togglePlaying();
+  }
+  stopPlaying();
   if (direction === 'err') return goToNextError();
   if (view.exploration) {
     if (direction === 'prev') view.exploration.undo();
     return;
+  }
+  if (isMain && view.mode === 'errors') {
+    const { errors } = view.report;
+    if (direction === 'next') return goToNextError();
+    if (direction === 'prev') return goToPreviousError();
+    return goTo((direction === 'first' ? errors[0] : errors.at(-1)).i + 1);
   }
   const line = view.variation;
   const position = line ? line.index : view.ply;
@@ -484,6 +596,7 @@ const ACTIONS = {
     startTraining({ fen: move.before, side: view.game.side, name });
   },
   step: () => navigate('next'),
+  stepBack: () => navigate('prev'),
   undo: () => view.exploration.undo(),
   hint: () => view.exploration.showHint(),
   auto: () => view.exploration.toggleAutoReply(),
@@ -504,16 +617,27 @@ export function initGameView() {
   };
   $('moves').onclick = (event) => {
     const button = event.target.closest('button');
-    if (button) goTo(+button.dataset.i);
+    if (!button) return;
+    stopPlaying();
+    view.mode = 'moves';
+    goTo(+button.dataset.i);
+  };
+  $('mode').onclick = (event) => {
+    const { mode } = event.target.closest('button')?.dataset || {};
+    if (mode) setMode(mode);
   };
   $('errs').onclick = (event) => {
     const button = event.target.closest('.er');
     if (!button) return;
+    stopPlaying();
+    view.mode = 'errors';
     goTo(+button.dataset.i);
     $('board').scrollIntoView({ block: 'center' });
   };
   $('svg').onpointerdown = $('svg').onpointermove = (event) => {
     if (event.type === 'pointermove' && !event.buttons) return;
+    stopPlaying();
+    view.mode = 'moves';
     const box = $('svg').getBoundingClientRect();
     goTo(Math.round(((event.clientX - box.left) / box.width) * view.moves.length));
   };

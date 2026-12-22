@@ -1,18 +1,20 @@
 // Préparation des séances d'entraînement : choisit les exercices et les range dans le bon ordre.
 //
 // Un exercice est de l'un des deux types :
-//   { kind: 'puzzle', id, fen, side, prompt, line?, needsMate?, error? }  trouver le bon coup
+//   { kind: 'puzzle', id, fen, side, prompt, line?, needsMate?, error?, played?, history? }  trouver le bon coup
 //   { kind: 'line', id, openingId, line }                                 réciter une variante
-//   { kind: 'judge', id, fen, side, move }                                coup sûr ou gaffe ?
+//   { kind: 'judge', id, fen, side, move, history }                          coup sûr ou gaffe ?
+// `played` est le coup de la partie, `history` les coups qui mènent à la position.
 import { PUZZLES_URL } from '../config.js';
 import { isKnown, sortForPractice } from '../data/progress.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
 import { analyses, findGame } from '../state.js';
-import { french, plies, review } from './analysis.js';
+import { plies, review } from './analysis.js';
 import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
 import { linesOf, OPENINGS } from './openings.js';
 import { LESSONS, PROMPTS } from './themes.js';
+import { spoken } from './words.js';
 
 const SIZE = 8;
 const JUDGED = 24; // coups de chaque sorte à trier dans « Coup sûr ou gaffe »
@@ -50,7 +52,9 @@ async function errorItems(isWanted, count) {
     id,
     fen: plies(error.game)[error.ply - 1].before,
     side: error.game.side,
-    prompt: `Contre ${error.game.opp}, tu as joué ${french(plies(error.game)[error.ply - 1].san)} ici : une grosse erreur. Trouve mieux.`,
+    prompt: `Contre ${error.game.opp}, tu as joué la flèche rouge : grosse erreur. Trouve mieux.`,
+    played: plies(error.game)[error.ply - 1],
+    history: plies(error.game).slice(0, error.ply - 1),
     error,
   }));
 }
@@ -71,7 +75,9 @@ function gameItems(gameId) {
     id: `exo/${game.id}-${move.i + 1}`,
     fen: move.before,
     side: game.side,
-    prompt: `Coup ${move.n} : dans la partie, tu as joué ${french(move.san)}. Trouve mieux.`,
+    prompt: `Coup ${move.n} : tu as joué la flèche rouge. Trouve mieux.`,
+    played: move,
+    history: plies(game).slice(0, move.i),
     error: { game, ply: move.i + 1 },
   }));
 }
@@ -107,6 +113,7 @@ async function judgeItems(limit = JUDGED) {
         id: `sur/${game.id}-${ply}`,
         fen: move.before,
         side: game.side,
+        history: plies(game).slice(0, ply - 1),
         move,
         game,
         ply,
@@ -116,18 +123,19 @@ async function judgeItems(limit = JUDGED) {
 }
 
 /** Positions d'ouverture rencontrées souvent : il faut trouver une bonne réponse. */
-const defenceItem = ({ key, fen, side, text, count, elsewhere, opponent, habit }) => ({
+const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }) => ({
   kind: 'puzzle',
   id: `def/${key}`,
   fen,
   side,
+  history: path,
   prompt:
-    `${text}. ` +
+    `Ton adversaire vient de jouer ${spoken(path.at(-1).san)}. ` +
     (count > 1
       ? `Tu as eu cette position ${count} fois${opponent && `, surtout contre ${opponent}`}. `
       : `Tes adversaires jouent souvent comme ça (${count + elsewhere} fois). `) +
     'Trouve une bonne réponse.',
-  epilogue: habit && `D'habitude, tu joues ${french(habit)} ici.`,
+  epilogue: habit && `D'habitude, tu joues ${spoken(habit)} ici.`,
 });
 
 const openingItems = (openingId) =>

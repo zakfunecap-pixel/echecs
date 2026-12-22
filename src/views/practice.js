@@ -1,26 +1,29 @@
 // Écran d'entraînement : trouver le bon coup, ou réciter une variante d'ouverture.
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
-import { drawBoard } from '../board.js';
-import { finalEvaluation, french, fromUci, gradeMove, matesFor, moveLabel } from '../chess/analysis.js';
+import { arrowLegend, drawBoard } from '../board.js';
+import { finalEvaluation, fromUci, gradeMove, matesFor } from '../chess/analysis.js';
 import { createContinuation } from '../chess/continuation.js';
 import { evaluate } from '../chess/engine.js';
 import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { recordReview, reviewOf } from '../data/progress.js';
-import { $, esc } from '../dom.js';
+import { $, esc, stepButtons } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { startTraining } from './play.js';
+import { capital, spoken } from '../chess/words.js';
 
 const REPLY_DELAY = 550;
+const LEAD = 2; // derniers coups rejoués avant l'exercice
+const LEAD_DELAY = 900; // temps pour voir chaque coup rejoué avant l'exercice
 const PASS_RATE = 0.7; // part de réussites pour valider une leçon
 
 /**
  * Séance en cours, ou null : { name, source, items, index, right, lessonId }
  * et, pour l'exercice affiché : { chess, step, clean, mode, title, text, arrow, last, isBad, guided }.
- *   mode : 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'follow' (lecture de la suite), 'end'
+ *   mode : 'lead' (derniers coups rejoués), 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'follow' (lecture de la suite), 'end'
  */
 let session = null;
 let token = 0; // change à chaque exercice et à chaque sortie : les réponses en retard sont ignorées
@@ -62,26 +65,84 @@ export function closePractice() {
 function startItem() {
   token++;
   input.reset();
-  const { kind, fen } = item();
+  const { kind, fen, history } = item();
   Object.assign(session, {
     chess: new Chess(kind === 'line' ? undefined : fen),
     step: 0,
     clean: true,
     mode: 'play',
     arrow: null,
-    last: null,
+    last: history?.at(-1) || null, // dernier coup adverse, surligné
+    lead: null,
+    back: 0,
     isBad: false,
     follow: null,
     guided: kind === 'line' && !reviewOf(item().id).tries,
     title: 'À toi de jouer',
     text: item().prompt || '',
   });
-  if (kind === 'line') continueLine();
-  else if (kind === 'judge') askJudgement();
-  else {
-    draw();
-    analysisOf(fen).catch(() => {}); // prend de l'avance sur la réponse
+  if (kind === 'line') {
+    continueLine();
+    return;
   }
+  analysisOf(fen).catch(() => {}); // prend de l'avance sur la réponse
+  playLead();
+}
+
+/** Rejoue les derniers coups de la partie, puis laisse l'utilisateur répondre. */
+async function playLead() {
+  const my = token;
+  const { history = [], kind } = item();
+  const lead = history.slice(-LEAD);
+  session.back = 0;
+  input.reset();
+  if (kind !== 'judge') session.text = item().prompt; // efface un indice déjà donné
+  if (lead.length) {
+    session.mode = 'lead';
+    session.lead = { fen: lead[0].before, title: 'Les derniers coups', text: 'Regarde bien…' };
+    draw();
+    await pause(LEAD_DELAY / 2);
+    for (const move of lead) {
+      if (my !== token || session.mode !== 'lead') return;
+      const who = move.color === item().side ? 'Tu joues' : 'Ton adversaire joue';
+      session.lead = { fen: move.after, last: move, title: `${who} ${spoken(move.san)}`, text: '' };
+      draw();
+      await pause(LEAD_DELAY);
+    }
+    if (my !== token || session.mode !== 'lead') return;
+  }
+  Object.assign(session, { mode: 'play', lead: null, last: lead.at(-1) || null });
+  if (kind === 'judge') askJudgement();
+  else draw();
+}
+
+/** Remonte les coups de la partie qui mènent à l'exercice. 0 : la position à jouer. */
+function browse(back) {
+  input.reset();
+  session.back = back;
+  draw();
+}
+
+/** Position passée à montrer, ou null si l'on est sur celle de l'exercice. */
+function pastView() {
+  const { history } = item();
+  if (session.mode !== 'play' || !session.back) return null;
+  const index = history.length - session.back; // coups déjà joués à cet endroit
+  const last = history[index - 1];
+  return {
+    fen: history[index].before,
+    last,
+    arrow: null,
+    title: last ? capital(spoken(last.san)) : 'Début de la partie',
+    text: last ? (last.color === item().side ? 'Ton coup.' : 'Le coup de ton adversaire.') : '',
+  };
+}
+
+function skipLead() {
+  token++; // arrête la lecture en cours
+  Object.assign(session, { mode: 'play', lead: null, last: item().history.at(-1) });
+  if (item().kind === 'judge') askJudgement();
+  else draw();
 }
 
 function finishItem(title, text) {
@@ -129,7 +190,7 @@ async function tryPuzzleMove(move) {
   const { chess } = session;
   const played = chess.move(move);
   Object.assign(session, { mode: 'wait', last: played, isBad: false, arrow: null });
-  session.title = moveLabel({ ...played, n: +played.before.split(' ')[5] });
+  session.title = capital(spoken(played.san));
   session.text = 'Je regarde ce coup…';
   draw();
 
@@ -163,8 +224,10 @@ async function tryPuzzleMove(move) {
   session.isBad = true;
   session.title = `${session.title} : pas encore`;
   session.text =
-    graded.text?.replace(/ ?Le meilleur coup était [^.]*\.| ?\S+ gagnait [^.]*\./g, '') || 'Il y a mieux.';
+    graded.text?.replace(/ ?Le meilleur coup était [^.]*\.| ?[^.]* gagnait [^.]*\./g, '') || 'Il y a mieux.';
   session.mode = 'retry';
+  session.arrow = await punishment(chess.fen());
+  if (my !== token) return;
   draw();
 }
 
@@ -179,7 +242,7 @@ async function replyToMate(my) {
     mode: 'play',
     last: reply,
     title: 'Oui ! Termine maintenant.',
-    text: `Réponse : ${french(reply.san)}.`,
+    text: `Ton adversaire répond ${spoken(reply.san)}.`,
   });
   draw();
 }
@@ -189,19 +252,27 @@ function solutionText(fen, played = null) {
   const evaluation = evaluations.get(fen);
   if (!evaluation?.pv.length) return '';
   const { moves, notes, summary } = explainLine(fen, evaluation, item().side);
-  const best = french(moves[0].san);
-  const idea = `${best} ${notes[0].replace('Ton coup ', '')}`;
-  const line = moves.slice(0, 6).map((move) => french(move.san));
-  const follow = line.length > 1 ? `${summary} La suite : ${line.join(' ')}.` : '';
-  if (!played || played === moves[0].san) return `${idea} ${follow}`;
-  return `${french(played)} marche bien. Le moteur préfère ${best} : ${idea} ${follow}`;
+  const best = spoken(moves[0].san);
+  const idea = notes[0].replace('Ton coup', 'Ce coup');
+  // L'essentiel seulement : la suite se regarde sur l'échiquier.
+  const outcome = moves.length > 1 ? summary.match(/^L'idée[^.]*\./)?.[0] || '' : '';
+  if (!played || played === moves[0].san) return `${idea} ${outcome}`;
+  return `${capital(spoken(played))} marche bien. Le moteur préfère ${best}. ${idea} ${outcome}`;
+}
+
+/** Flèche de la réponse adverse qui punit un mauvais coup, si le moteur la connaît déjà. */
+async function punishment(fen) {
+  const { best } = await analysisOf(fen).catch(() => ({}));
+  return best ? { ...fromUci(best), role: 'reply' } : null;
 }
 
 function retry() {
   session.chess.undo();
   Object.assign(session, {
     mode: 'play',
-    last: null,
+    last: item().history?.at(-1) || null,
+    back: 0,
+    arrow: null,
     isBad: false,
     title: 'Essaie encore',
     text: item().prompt,
@@ -218,6 +289,7 @@ async function showSolution() {
     mode: 'wait',
     clean: false,
     last: null,
+    arrow: null,
     isBad: false,
     title: 'La solution',
     text: 'Un instant…',
@@ -225,7 +297,8 @@ async function showSolution() {
   draw();
   const { best } = await analysisOf(fen).catch(() => ({}));
   if (my !== token) return;
-  finishItem('La solution', best ? solutionText(fen) : "Le moteur n'a pas répondu.");
+  const title = best ? `La solution : ${spoken(new Chess(fen).move(fromUci(best)).san)}` : 'La solution';
+  finishItem(title, best ? solutionText(fen) : "Le moteur n'a pas répondu.");
   if (best) session.arrow = fromUci(best);
   draw();
 }
@@ -288,7 +361,7 @@ async function continueLine() {
   }
   session.mode = 'play';
   if (session.guided) {
-    session.title = `Joue ${moveLabel(move)}`;
+    session.title = `Joue ${spoken(move.san)}`;
     session.text = move.note;
     session.arrow = move;
   } else {
@@ -305,7 +378,7 @@ function tryLineMove(move) {
   const played = chess.move(move);
   if (played.san === expected.san) {
     session.last = played;
-    session.lastNote = `${moveLabel(expected)} : ${expected.note}`;
+    session.lastNote = `${capital(spoken(expected.san))} : ${expected.note}`;
     session.step++;
     continueLine();
     return;
@@ -313,8 +386,8 @@ function tryLineMove(move) {
   chess.undo();
   session.clean = false;
   session.arrow = expected;
-  session.title = `Ici, on joue ${moveLabel(expected)}`;
-  session.text = `${expected.note} Tu as proposé ${french(played.san)} : ce n'est pas forcément mauvais, mais ce n'est pas cette variante.`;
+  session.title = `Ici, on joue ${spoken(expected.san)}`;
+  session.text = `${expected.note} Tu as proposé ${spoken(played.san)} : ce n'est pas forcément mauvais, mais ce n'est pas cette variante.`;
   draw();
 }
 
@@ -324,15 +397,14 @@ const SAFE_DROP = 5; // points de chances perdus : en dessous, le coup est sûr
 const BLUNDER_DROP = 15; // au-dessus, c'est une gaffe ; entre les deux, on accepte les deux réponses
 
 function askJudgement() {
-  const { move, fen } = item();
+  const { move } = item();
   Object.assign(session, {
-    title: `Tu veux jouer ${moveLabel(move)}`,
-    text: 'Avant de répondre, cherche ce que ton adversaire pourrait faire : ses échecs, ses prises, ses menaces.',
-    arrow: move,
+    title: `Tu veux jouer ${spoken(move.san)}`,
+    text: 'Que peut faire ton adversaire après : un échec, une prise, une menace ?',
+    arrow: { ...move, role: 'plan' },
   });
   draw();
   // Le moteur prend de l'avance pendant la réflexion.
-  analysisOf(fen).catch(() => {});
   analysisOf(move.after).catch(() => {});
 }
 
@@ -366,6 +438,9 @@ async function judge(saysBlunder) {
     ? `Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
     : graded.text || `Tes chances baissent de ${Math.round(drop)} points.`;
   finishItem(`${session.clean ? 'Oui !' : 'Non.'} ${verdict}`, detail);
+  if (isSafe) return;
+  session.arrow = await punishment(session.chess.fen());
+  if (my === token && session.mode === 'done') draw();
 }
 
 // ---------- Voir la suite ----------
@@ -390,8 +465,8 @@ function followView() {
   return {
     fen: line.fen,
     last,
-    arrow: line.upcoming,
-    title: last ? moveLabel(last) : 'La suite',
+    arrow: line.upcoming && { ...line.upcoming, role: 'plan', label: 'Le coup suivant' },
+    title: last ? capital(spoken(last.san)) : 'La suite',
     text: error || (busy ? 'Je cherche la suite…' : `${line.note()}${isOver ? ' La partie est finie.' : ''}`),
   };
 }
@@ -400,7 +475,8 @@ function followView() {
 
 const input = createMoveInput($('xBoard'), {
   position: () => session.chess,
-  side: () => (session?.mode === 'play' && item().kind !== 'judge' ? session.chess.turn() : null),
+  side: () =>
+    session?.mode === 'play' && !session.back && item().kind !== 'judge' ? session.chess.turn() : null,
   onMove: (move) => (item().kind === 'line' ? tryLineMove(move) : tryPuzzleMove(move)),
   redraw: () => draw(),
 });
@@ -429,24 +505,45 @@ function buttonsFor() {
   if (mode === 'follow') {
     const { busy, isOver, index: read } = session.follow;
     return [
-      button('previous', 'Coup précédent', '', busy || !read),
-      button('forward', 'Coup suivant', 'main', busy || isOver),
+      stepButtons({ back: 'previous', forward: 'forward', noBack: busy || !read, noForward: busy || isOver }),
       nextButton('wide'),
     ];
   }
+  if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
   if (mode === 'retry') return [button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
   if (mode !== 'play' || session.guided) return [];
-  if (current.kind === 'judge') return [button('safe', 'Coup sûr'), button('blunder', 'Gaffe')];
+  const { back } = session;
+  const history = current.history?.length || 0;
+  const past = history
+    ? [stepButtons({ back: 'past', forward: 'present', noBack: back === history, noForward: !back })]
+    : [];
+  if (back) return [...past, button('now', 'Revenir à la position', 'wide')];
+  if (current.kind === 'judge') return [button('safe', 'Coup sûr'), button('blunder', 'Gaffe'), ...past];
   return current.kind === 'line'
     ? [button('hint', 'Montrer le coup')]
-    : [button('hint', 'Indice'), button('solution', 'Voir la solution')];
+    : [button('hint', 'Indice'), button('solution', 'Voir la solution'), ...past];
 }
 
 function draw() {
   if (!session || state.view !== 'practice') return;
   const { chess, isBad, items, index, mode } = session;
   const { fen, last, arrow, title, text } =
-    mode === 'follow' ? followView() : { ...session, fen: chess.fen() };
+    mode === 'follow'
+      ? followView()
+      : {
+          ...session,
+          fen: chess.fen(),
+          ...(mode === 'lead' && { last: null, ...session.lead }),
+          ...pastView(),
+        };
+  const { played } = item();
+  const arrows = [
+    // Le coup joué dans la partie reste visible tant qu'on est dans la position de départ.
+    played &&
+      mode !== 'lead' &&
+      fen === item().fen && { ...played, role: 'bad', label: 'Ton coup dans la partie' },
+    arrow,
+  ].filter(Boolean);
   const done = mode === 'end' ? items.length : index + (/done|follow/.test(mode) ? 1 : 0);
   $('xProgress').firstElementChild.style.width = `${(100 * done) / items.length}%`;
   drawBoard({
@@ -454,14 +551,15 @@ function draw() {
     fen,
     last,
     bad: isBad,
-    arrow,
+    arrows,
     flip: sideOf(item()) === 'b',
   });
-  input.decorate();
+  if (mode !== 'lead' && !session.back) input.decorate(); // la position affichée n'est pas encore celle à jouer
   const left = items.length - index;
   const color =
     mode === 'retry' ? 'bad' : mode === 'done' ? (session.clean ? 'good' : session.isBad ? 'bad' : '') : '';
   $('xPanel').innerHTML = `
+    ${arrowLegend(arrows)}
     <small>${mode === 'end' ? 'Séance terminée' : `Exercice ${index + 1} sur ${items.length}${left === 1 ? ', le dernier' : ''}. Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>`;
@@ -474,6 +572,10 @@ export function initPracticeView(openAt) {
     next,
     retry,
     hint,
+    past: () => browse(session.back + 1),
+    present: () => browse(session.back - 1),
+    now: () => browse(0),
+    skip: skipLead,
     follow,
     forward: () => session.follow.next(),
     previous: () => session.follow.previous(),

@@ -3,7 +3,6 @@
 // On suit les premiers coups des parties de l'utilisateur, et on regroupe les positions qui reviennent.
 // Les parties des adversaires suivis contre d'autres joueurs comptent aussi, tant que le camp de
 // l'utilisateur y joue comme lui : ce sont des positions qu'il peut vraiment rencontrer.
-import { french } from './analysis.js';
 import { positionKey } from './openings.js';
 import { expectedOf, firstMoves, openingOf, pointsOf } from './repertoire.js';
 
@@ -15,9 +14,8 @@ const BATCH = 25;
 
 const breathe = (i) => i % BATCH === BATCH - 1 && new Promise((resolve) => setTimeout(resolve));
 
-/** « 1. d4 d5 2. c4 » */
-export const pathText = (moves) =>
-  moves.map((move) => (move.color === 'w' ? `${move.n}. ` : '') + french(move.san)).join(' ');
+/** « d4 d5 c4 » : sert à comparer deux débuts, pas à l'affichage. */
+export const pathText = (moves) => moves.map((move) => move.san).join(' ');
 
 const increment = (map, key) => map.set(key, (map.get(key) || 0) + 1);
 const mostFrequent = (map) => [...map].sort((a, b) => b[1] - a[1])[0];

@@ -1,12 +1,13 @@
 // « Erreurs » : bilan par type, puis la liste détaillée de chaque type.
 import { drawBoard } from '../board.js';
-import { moveLabel, plies } from '../chess/analysis.js';
+import { plies } from '../chess/analysis.js';
 import { GROUP_HELP, GROUP_NAME, TYPE_NAME } from '../chess/mistakes.js';
 import { LESSONS } from '../chess/themes.js';
 import { STATS } from '../config.js';
 import { isKnown, reviewOf } from '../data/progress.js';
 import { $, esc, formatDate, icon, plural } from '../dom.js';
 import { insights } from '../insights.js';
+import { moveLabel } from '../chess/words.js';
 
 const PAGE = 15;
 const TREND_GAMES = 50;
@@ -106,7 +107,7 @@ export async function drawErrorGroup(group) {
     for (const element of $('page').querySelectorAll('[data-board]')) {
       const { game, ply } = list[element.dataset.board];
       const move = plies(game)[ply - 1];
-      drawBoard({ element, fen: move.after, last: move, bad: true, flip: game.side === 'b' });
+      drawBoard({ element, fen: move.before, arrows: [{ ...move, role: 'bad' }], flip: game.side === 'b' });
     }
   };
   const html = `

@@ -2,16 +2,17 @@
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
-import { french, fromUci, START_FEN } from '../chess/analysis.js';
+import { fromUci, START_FEN } from '../chess/analysis.js';
 import { search } from '../chess/engine.js';
 import { hintMove, LEVELS, opponentMove } from '../chess/opponent.js';
 import { USERNAME } from '../config.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
-import { $, gameRows, openRow, pressOnly } from '../dom.js';
+import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { byDate, state, trainingGames } from '../state.js';
+import { spoken } from '../chess/words.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
@@ -142,7 +143,7 @@ function playMove(move) {
   const { san } = table.chess.move(move);
   clearHints();
   if (expected && san !== expected) {
-    note = `Dans l'ouverture conseillée, le coup est ${french(expected)}. Tu peux annuler, ou continuer librement.`;
+    note = `Dans l'ouverture conseillée, le coup est ${spoken(expected)}. Tu peux annuler, ou continuer librement.`;
   } else if (expected && !bookMove()) {
     note = 'Ouverture terminée. À toi de jouer la suite !';
   }
@@ -294,11 +295,11 @@ function draw() {
   $('pNote').textContent = note;
   $('pNote').hidden = !note;
   $('pInfo').textContent = [LEVELS[table.level].name, name].filter(Boolean).join(', ');
-  $('pMoves').textContent = history
+  $('pMoves').innerHTML = history
     .map((move, i) => {
       const number = move.before.split(' ')[5];
       const prefix = move.color === 'w' ? `${number}. ` : i ? '' : `${number}… `;
-      return prefix + french(move.san);
+      return prefix + moveChip(move);
     })
     .join(' ');
   $('pUndo').disabled = !history.some((move) => move.color === side);

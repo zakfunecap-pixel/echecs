@@ -81,7 +81,9 @@ function latestCard(game) {
   const draw = () => {
     const element = $('page').querySelector('[data-latest]');
     if (move) {
-      drawBoard({ element, fen: move.after, last: move, bad: Boolean(report?.key), flip: game.side === 'b' });
+      const flip = game.side === 'b';
+      if (report?.key) drawBoard({ element, fen: move.before, arrows: [{ ...move, role: 'bad' }], flip });
+      else drawBoard({ element, fen: move.after, last: move, flip });
     }
   };
   return { html, draw };

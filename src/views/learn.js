@@ -1,16 +1,16 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
 import { drawBoard } from '../board.js';
 import { createContinuation } from '../chess/continuation.js';
-import { french, moveLabel } from '../chess/analysis.js';
 import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
 import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { LESSONS } from '../chess/themes.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
-import { $, esc, plural } from '../dom.js';
+import { $, moveChips, stepButtons, esc, plural } from '../dom.js';
 import { insights, openingsToLearn } from '../insights.js';
 import { trainingTiles } from './home.js';
 import { startTraining } from './play.js';
+import { capital, spoken } from '../chess/words.js';
 
 const percent = (value) => `${Math.round(100 * value)} %`;
 
@@ -142,8 +142,8 @@ export async function drawOpening(id) {
   const { deviation } = result || {};
   const habit =
     deviation &&
-    `${deviation.count} fois, tu as joué ${moveLabel(deviation.played)} ici. La variante à apprendre joue ` +
-      `${french(deviation.expected.san)} : ${deviation.expected.note}`;
+    `${deviation.count} fois, tu as joué ${spoken(deviation.played.san)} ici (en rouge). La variante à apprendre joue ` +
+      `${spoken(deviation.expected.san)} : ${deviation.expected.note}`;
   const html = `
     <p>${esc(idea)}</p>
     <p><strong>Ensuite :</strong> ${esc(plan)}</p>
@@ -156,7 +156,7 @@ export async function drawOpening(id) {
       .map(
         (line) => `
           <button class="row plain" data-go="variante-${line.id}">
-            <span><strong>${esc(line.name)}</strong><small>${textOf(line.moves)}</small></span>
+            <span><strong>${esc(line.name)}</strong><small>${moveChips(line.moves)}</small></span>
             <span class="end">${levels([`ouv/${line.id}`])}</span>
           </button>`,
       )
@@ -166,7 +166,12 @@ export async function drawOpening(id) {
     const element = $('page').querySelector('[data-board]');
     if (!element) return;
     const { played, expected } = deviation;
-    drawBoard({ element, fen: played.before, arrow: expected, flip: side === 'b' });
+    drawBoard({
+      element,
+      fen: played.before,
+      arrows: [{ ...played, role: 'bad' }, expected],
+      flip: side === 'b',
+    });
   };
   const play = () => {
     const line = lines[Math.floor(Math.random() * lines.length)];
@@ -174,9 +179,6 @@ export async function drawOpening(id) {
   };
   return { html, draw, title: name, actions: { play } };
 }
-
-const textOf = (moves) =>
-  moves.map((move, i) => (move.color === 'w' || !i ? `${move.n}. ` : '') + esc(french(move.san))).join(' ');
 
 /**
  * Échiquier avec « coup précédent / suivant », prolongé par les meilleurs coups du moteur.
@@ -192,12 +194,11 @@ function lineViewer({ moves, fen, side }) {
     const tag = isBeyond ? '<span class="tag">La suite, avec les meilleurs coups</span><br>' : '';
     const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
     page.querySelector('.mv').innerHTML = last
-      ? `${tag}<strong>${esc(moveLabel(last))}</strong> ${esc(error || line.note())}${more}`
-      : 'Touche « Coup suivant » pour dérouler les coups.';
+      ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : line.note()))}${busy ? '' : more}`
+      : 'Touche ▶ pour dérouler les coups.';
     page.querySelector('[data-act=previous]').disabled = busy || !line.index;
     const next = page.querySelector('[data-act=next]');
     next.disabled = busy || isOver;
-    next.textContent = busy ? 'Je cherche…' : isAtEnd && last ? 'Voir la suite' : 'Coup suivant';
   };
   const line = createContinuation({ fen, moves, side, onChange: draw });
   const html = `
@@ -205,7 +206,7 @@ function lineViewer({ moves, fen, side }) {
       <div class="bd" data-board></div>
       <div>
         <p class="mv"></p>
-        <div class="two"><button data-act="previous">Coup précédent</button><button data-act="next" class="main">Coup suivant</button></div>
+        <div class="two">${stepButtons({ back: 'previous', forward: 'next' })}</div>
       </div>
     </div>`;
   return { html, draw, actions: { next: line.next, previous: line.previous } };

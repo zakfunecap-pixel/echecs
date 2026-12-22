@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { linesOf } from '../../src/chess/openings.js';
 import { makeGame, makeHistory } from '../games.js';
 import { openApp } from './helpers.js';
+import { spoken } from '../../src/chess/words.js';
 
 const history = makeHistory();
 /** Bilan inventé : une pièce perdue dans chaque partie, un mat manqué dans une sur quatre. */
@@ -40,20 +41,20 @@ test('l’ouverture perdante est proposée, apprise puis récitée', async () =>
   const { page } = app;
   await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
-  await app.waitText('#page', /À renforcer Contre 1…e6|À renforcer\s+Contre 1…e6/);
+  await app.waitText('#page', /À renforcer\s+Contre pion e6/);
   await page.click('[data-go=ouverture-d4-e6]');
-  await app.waitText('#page', /10 fois, tu as joué 2\. e3 ici/);
+  await app.waitText('#page', /10 fois, tu as joué pion e3 ici/);
   await page.click('[data-go=seance-ouverture-d4-e6]');
 
   const [line] = linesOf('d4-e6');
   const mine = line.moves.filter((move) => move.color === 'w');
   for (const round of ['découverte', 'mémoire']) {
     for (const move of mine) {
-      if (round === 'découverte') await app.waitText('#xPanel', new RegExp(`Joue ${move.n}\\. `));
+      if (round === 'découverte') await app.waitText('#xPanel', new RegExp(`Joue ${spoken(move.san)}`));
       else await page.waitForSelector('[data-act=hint]');
       if (round === 'mémoire' && move.san === 'Bg2') {
         await app.tap('#xBoard', 'e2', 'e3'); // une erreur
-        await app.waitText('#xPanel', /Ici, on joue 4\. Fg2/);
+        await app.waitText('#xPanel', /Ici, on joue fou g2/);
       }
       await app.tap('#xBoard', move.from, move.to);
       await page.clock.runFor(600);
@@ -145,7 +146,7 @@ test('« Me défendre » part des parties jouées, et montre la suite de la rép
   await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
   await page.click('[data-go=defense]');
-  await app.waitText('#page', /1\. d4 e6 2\. e3 d5[\s\S]*Vue 10 fois, 0 % des points/);
+  await app.waitText('#page', /Pion d5[\s\S]*Vue 10 fois, 0 % des points/);
   await app.waitText('#page', /Quand ils ont les blancs/);
   await page.locator('#page .row[data-board], #page .row:has([data-board])').first().click();
   await app.waitText('#xPanel', /Tu as eu cette position 10 fois/);

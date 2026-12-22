@@ -1,5 +1,7 @@
 // Petits outils d'affichage communs à tous les écrans.
 
+import { spoken } from './chess/words.js';
+
 export const $ = (id) => document.getElementById(id);
 
 /** À utiliser pour TOUT texte venu de l'extérieur (pseudos, ouvertures…) avant de l'insérer en HTML. */
@@ -7,6 +9,11 @@ export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${
 
 /** Icône du jeu dessiné dans index.html. */
 export const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+/** Boutons ◀ ▶ pour parcourir des coups. */
+export const stepButtons = ({ back, forward, noBack = false, noForward = false }) => `
+  <button data-act="${back}" class="step" aria-label="Coup précédent"${noBack ? ' disabled' : ''}>${icon('back')}</button>
+  <button data-act="${forward}" class="step main" aria-label="Coup suivant"${noForward ? ' disabled' : ''}>${icon('next')}</button>`;
 
 export const plural = (count) => (count > 1 ? 's' : '');
 
@@ -19,6 +26,18 @@ export const formatTime = (time) =>
   new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 export const resultTag = (outcome) => `<span class="res ${outcome}">${OUTCOME[outcome]}</span>`;
+
+/** Coup en image : la pièce et sa case d'arrivée. */
+export function moveChip({ san, color }) {
+  const castle = san.startsWith('O');
+  const piece = castle ? 'k' : /^[KQRBN]/.test(san) ? san[0].toLowerCase() : 'p';
+  const target = castle ? 'roque' : san.match(/x?[a-h][1-8](?=[^a-h1-8]*$)/)[0].replace('x', '×');
+  const promoted = san.includes('=') ? ` (${spoken(san).match(/devient (\S+)/)[1]})` : '';
+  return `<span class="chip" aria-label="${spoken(san)}"><svg viewBox="0 0 40 40"><use href="#${color}${piece}"/></svg>${target}${promoted}</span>`;
+}
+
+/** Suite de coups en images, numérotée. */
+export const moveChips = (moves) => `<span class="chips">${moves.map(moveChip).join('')}</span>`;
 
 /** Lignes cliquables d'une liste de parties. */
 export function gameRows(list) {

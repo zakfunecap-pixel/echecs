@@ -19,14 +19,14 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   await page.click('#sGo');
   await app.tap('#pBoard', 'e2', 'e4');
   await page.clock.runFor(600);
-  await app.waitText('#pMoves', /^1\. e4 \S+$/);
+  await app.waitText('#pMoves', /^1\.\s*e4\s+\S+$/);
   await app.waitText('#pState', /À toi/);
   await page.click('#pHint');
   await page.waitForSelector('#pBoard > svg');
   const moves = await app.text('#pMoves');
 
   await page.reload();
-  await app.waitText('#pMoves', /^1\. e4/);
+  await app.waitText('#pMoves', /^1\.\s*e4/);
   assert.equal(await app.text('#pMoves'), moves);
   await page.click('#pUndo');
   assert.equal(await app.text('#pMoves'), '');
@@ -52,6 +52,6 @@ test('promotion au choix, puis mat reconnu', async () => {
   await app.tap('#pBoard', 'a7', 'a8');
   await page.click('#pBoard [data-p=q]');
   await app.waitText('#pState', /Gagné : mat/);
-  assert.match(await app.text('#pMoves'), /a8=D#/);
+  assert.match(await app.text('#pMoves'), /a8 \(dame\)/);
   await app.close();
 });

@@ -7,6 +7,7 @@ import { ADVICE, GROUP_HELP, GROUP_NAME } from '../../src/chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine, positionKey } from '../../src/chess/openings.js';
 import { LESSONS, PROMPTS } from '../../src/chess/themes.js';
 import { Chess } from '../../vendor/chess.js';
+import { readable, spoken } from '../../src/chess/words.js';
 
 test('chaque variante est légale, expliquée, et finit par un coup de l’utilisateur', () => {
   for (const [id, { side }] of Object.entries(OPENINGS)) {
@@ -60,5 +61,31 @@ test('chaque variante a une suite légale (sinon : node tools/make-suites.mjs)',
     const moves = suites[positionKey(after)]?.split(' ');
     assert.ok(moves?.length >= 10, line.id);
     assert.equal(playLine(after, moves, 40).length, moves.length, line.id);
+  }
+});
+
+test('dit les coups en toutes lettres', () => {
+  const said = ['Rxd4+', 'Nbd2', 'exd5', 'e4', 'e8=Q+', 'O-O-O', 'Qxf7#'].map(spoken);
+  assert.deepEqual(said, [
+    'tour prend d4',
+    'cavalier d2',
+    'pion prend d5',
+    'pion e4',
+    'pion e8 et devient dame',
+    'grand roque',
+    'dame prend f7 mat',
+  ]);
+  assert.equal(
+    readable('Contre 1…Cf6, puis …dxc4 et 2. e3'),
+    'Contre cavalier f6, puis pion prend c4 et pion e3',
+  );
+  assert.equal(readable('Tu attaques d5 avec le pion c.'), 'Tu attaques d5 avec le pion c.');
+});
+
+test('aucun texte d’ouverture ne garde la notation', () => {
+  const notation = /(?<![\p{L}])[RDTFC]x?[a-h][1-8]|…[a-h]|[a-h]x[a-h]/u;
+  for (const [id, { name, idea, plan }] of Object.entries(OPENINGS)) {
+    const notes = linesOf(id).flatMap((line) => [line.name, ...line.moves.map((move) => move.note)]);
+    for (const text of [name, idea, plan, ...notes]) assert.doesNotMatch(text, notation);
   }
 });

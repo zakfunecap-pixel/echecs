@@ -11,6 +11,7 @@
 //
 // Avant d'ajouter ou de changer une variante : `npm run check:openings` la fait vérifier par Stockfish.
 import { Chess } from '../../vendor/chess.js';
+import { capital, readable } from './words.js';
 
 export const OPENINGS = {
   // ---------- Avec les blancs, 1. d4 ----------
@@ -474,6 +475,11 @@ export const OPENINGS = {
   },
 };
 
+// La notation reste dans ce fichier, plus rapide à écrire ; l'écran reçoit des mots.
+for (const opening of Object.values(OPENINGS)) {
+  for (const field of ['name', 'idea', 'plan']) opening[field] = readable(opening[field]);
+}
+
 /**
  * Lit une suite de coups commentée : « d4 {Un pion au centre.} d5 c4 {…} ».
  * @returns {(import('../../vendor/chess.js').Move & {n: number, note: string})[]}
@@ -482,7 +488,7 @@ export function parseLine(text, fen) {
   const chess = new Chess(fen);
   const moves = [];
   for (const token of text.match(/\{[^}]*\}|\S+/g)) {
-    if (token.startsWith('{')) moves.at(-1).note = token.slice(1, -1);
+    if (token.startsWith('{')) moves.at(-1).note = readable(token.slice(1, -1));
     else {
       const n = chess.moveNumber();
       moves.push(Object.assign(chess.move(token), { n, note: '' }));
@@ -498,7 +504,7 @@ export function linesOf(openingId) {
   if (!cache.has(openingId)) {
     const lines = OPENINGS[openingId].lines.map(([name, text], i) => ({
       id: `${openingId}/${i}`,
-      name,
+      name: capital(readable(name)),
       moves: parseLine(text),
     }));
     cache.set(openingId, lines);

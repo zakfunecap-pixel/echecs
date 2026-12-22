@@ -1,5 +1,6 @@
 // Logique d'analyse, sans affichage : lecture des PGN, chances de gain, note et explication des coups.
 import { Chess } from '../../vendor/chess.js';
+import { capital, pieceOf, spoken } from './words.js';
 
 /**
  * @typedef {object} Game Partie lue depuis un PGN.
@@ -96,13 +97,6 @@ export function lastingGain(fen, line, side) {
 }
 
 // ---------- Textes ----------
-
-/** Notation française : K→R, Q→D, R→T, B→F, N→C. */
-export const french = (san) =>
-  (san || '').replace(/[KQRBN]/g, (piece) => ({ K: 'R', Q: 'D', R: 'T', B: 'F', N: 'C' })[piece]);
-
-/** « 14… Dc7 » */
-export const moveLabel = (move) => `${move.n}${move.color === 'w' ? '.' : '…'} ${french(move.san)}`;
 
 function duration(seconds) {
   if (seconds < 60) return `${Math.round(seconds)} s`;
@@ -330,7 +324,7 @@ function explain(move, before, after) {
   const side = move.color;
   const bestLine = playLine(move.before, before.pv, 10);
   const replies = playLine(move.after, after.pv, 10);
-  const best = french(bestLine[0]?.san);
+  const best = spoken(bestLine[0]?.san);
   const reply = replies[0];
   const sentences = [];
 
@@ -341,7 +335,7 @@ function explain(move, before, after) {
 
   if (matesAgainst(after, side) && !matesAgainst(before, side)) {
     sentences.push(
-      `Ce coup permet un mat en ${Math.abs(after.mate)}, en commençant par ${french(reply?.san)}.`,
+      `Ce coup permet un mat en ${Math.abs(after.mate)}, en commençant par ${spoken(reply?.san)}.`,
     );
   } else if (reply) {
     const lost = -lastingGain(move.after, replies, side);
@@ -352,20 +346,20 @@ function explain(move, before, after) {
       const subject = move.mine ? 'tu perds' : 'ton adversaire perd';
       sentences.push(
         losesPiece
-          ? `Ce coup laisse prendre ${PIECE_NAME[reply.captured]} en ${reply.to} par ${french(reply.san)}.`
-          : `Après ${french(reply.san)}, ${subject} ${describeMaterial(lost - taken)}.`,
+          ? `Ce coup laisse prendre ${PIECE_NAME[reply.captured]} en ${reply.to} par ${pieceOf(reply.san)}.`
+          : `Après ${spoken(reply.san)}, ${subject} ${describeMaterial(lost - taken)}.`,
       );
     }
   }
 
   if (!matesFor(before, side)) {
     const gain = lastingGain(move.before, bestLine, side);
-    if (gain >= 2) sentences.push(`${best} gagnait ${describeMaterial(gain)}.`);
+    if (gain >= 2) sentences.push(`${capital(best)} gagnait ${describeMaterial(gain)}.`);
   }
 
   if (!sentences.length) {
     const whose = move.mine ? 'tes' : 'ses';
-    const answer = reply ? `, la meilleure réponse étant ${french(reply.san)}` : '';
+    const answer = reply ? `, la meilleure réponse étant ${spoken(reply.san)}` : '';
     sentences.push(
       `Pas de perte immédiate, mais la position se dégrade : ${whose} chances passent de ` +
         `${Math.round(move.w0)} % à ${Math.round(move.w1)} %${answer}.`,
@@ -454,7 +448,7 @@ function explainResult(game, moves, errors, key, evs) {
 
   if (key) {
     sentences.push(
-      `${lost ? 'Le tournant' : 'Ta plus grosse erreur'} : ${moveLabel(key)}. Tes chances passent de ` +
+      `${lost ? 'Le tournant' : 'Ta plus grosse erreur'}, au coup ${key.n} : ${spoken(key.san)}. Tes chances passent de ` +
         `${Math.round(key.w0)} % à ${Math.round(key.w1)} %. ${key.text}`,
     );
   } else {

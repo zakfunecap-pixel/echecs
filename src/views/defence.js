@@ -1,12 +1,12 @@
 // « Me défendre » : les ouvertures que les adversaires jouent, et les positions à préparer.
 import { drawBoard } from '../board.js';
 import { facedOpenings } from '../chess/defence.js';
-import { french } from '../chess/analysis.js';
 import { OPENINGS } from '../chess/openings.js';
 import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { followedRivals } from '../data/history.js';
-import { $, esc, icon, plural } from '../dom.js';
+import { $, moveChips, esc, icon, plural } from '../dom.js';
 import { positionsToDefend, recentGames } from '../insights.js';
+import { capital, spoken } from '../chess/words.js';
 
 const SHOWN = 6;
 const percent = (value) => `${Math.round(100 * value)} %`;
@@ -25,18 +25,18 @@ function openingRow({ id, count, score, expected, opponents }, followed) {
     </button>`;
 }
 
-function positionRow({ key, text, count, elsewhere, score, blunders, habit }, i) {
+function positionRow({ key, path, count, elsewhere, score, blunders, habit }, i) {
   const facts = [
     count
       ? `Vue ${count} fois, ${percent(score)} des points pour toi.`
       : `Vue ${elsewhere} fois chez tes adversaires.`,
     blunders ? `${blunders} grosse${plural(blunders)} erreur${plural(blunders)} ici.` : '',
-    habit ? `D'habitude, tu joues ${french(habit)}.` : '',
+    habit ? `D'habitude, tu joues ${spoken(habit)}.` : '',
   ];
   return `
     <button class="row" data-go="seance-position-${encodeURIComponent(key)}">
       <span class="bd mini" data-board="${i}"></span>
-      <span><strong>${esc(text)}</strong><small>${esc(facts.filter(Boolean).join(' '))}</small></span>
+      <span><strong>${esc(capital(spoken(path.at(-1).san)))}</strong><small>${moveChips(path)}</small><small>${esc(facts.filter(Boolean).join(' '))}</small></span>
       ${icon('next')}
     </button>`;
 }

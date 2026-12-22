@@ -5,12 +5,12 @@ import { Chess, SQUARES } from '../../vendor/chess.js';
 import {
   chancesFor,
   describeMaterial,
-  french,
   materialBalance,
   lastingGain,
   PIECE_VALUE,
   playLine,
 } from './analysis.js';
+import { spoken } from './words.js';
 
 const SHOWN_MOVES = 8;
 const OPENING_MOVES = 12;
@@ -94,7 +94,7 @@ export function describeMove(move, previous) {
   else if (attacked.length) facts.push(`attaque ${at(attacked[0])}`);
 
   const mate = mateThreat(after, color);
-  if (mate) facts.push(`menace mat par ${french(mate)}`);
+  if (mate) facts.push(`menace mat par ${spoken(mate.replace('#', ''))}`);
 
   if (before.isCheck() && !facts.length) {
     if (piece === 'k') facts.push("sort le roi de l'échec");

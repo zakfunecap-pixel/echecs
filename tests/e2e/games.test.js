@@ -15,12 +15,20 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   app.months['2026/12'] = [first, lost];
   await app.leaveAndReturn(5);
   await app.waitText('#lastGame', /Perdu.*Alice|Alice/);
-  await app.waitText('#lastGame', /tournant : 3\. Dxf7\+/); // analysée sans rien toucher
+  await app.waitText('#lastGame', /tournant, au coup 3 : dame prend f7/); // analysée sans rien toucher
   assert.deepEqual(app.errors, []);
   await page.click('#lastGame');
   await app.waitText('#why', /Pourquoi tu as perdu/);
   await page.click('#errs [data-go^=seance-partie]');
-  await app.waitText('#xPanel', /tu as joué Dxf7\+\. Trouve mieux/);
+  await app.waitText('#xPanel', /Ton adversaire joue/); // les derniers coups sont rejoués
+  await app.waitText('#xPanel', /tu as joué la flèche rouge\. Trouve mieux/);
+  assert.equal(await page.locator('#xBoard [data-arrow=bad]').count(), 1);
+  await page.click('[data-act=past]');
+  await app.waitText('#xPanel', /Le coup de ton adversaire|Ton coup/);
+  await page.click('[data-act=present]');
+  await app.waitText('#xPanel', /À toi de jouer/);
+  await page.click('[data-act=solution]');
+  await page.waitForSelector('#xBoard [data-arrow=best]');
   await page.click('#back');
   await app.waitText('#why', /Pourquoi tu as perdu/);
   await app.close();
@@ -101,8 +109,16 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   const { page } = app;
   await app.waitText('#lastGame', /Alice/);
   await app.go('g-dame');
-  await app.waitText('#verdict', /3\. Dxf7\+ Gaffe/);
-  assert.match(await app.text('#verdict'), /La suite :/);
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
+  assert.match(await app.text('#verdict'), /Erreur 1 sur \d.*Il fallait jouer/);
+  assert.equal(await page.locator('#board [data-arrow]').count(), 2, 'coup joué et meilleur coup');
+  await page.click('[data-mode=moves]');
+  await app.waitText('#verdict', /Position de départ/);
+  await page.click('[data-n=err]'); // lecture automatique
+  await app.waitText('#verdict', /2\. /);
+  await page.click('[data-n=err]');
+  await page.click('[data-mode=errors]');
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
 
   await page.click('[data-act=best]');
   await app.waitText('#verdict', /Toute la suite/);
@@ -112,16 +128,16 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
 
   await page.click('[data-act=explore]');
   await app.tap('#board', 'h5', 'f7'); // la même faute
-  await app.waitText('#verdict', /Dxf7\+ Gaffe/);
-  await app.waitText('#verdict', /L'ordinateur répond Rxf7/);
+  await app.waitText('#verdict', /Dame prend f7 Gaffe/);
+  await app.waitText('#verdict', /L'ordinateur répond roi prend f7/);
   await page.click('[data-act=undo]');
   await app.tap('#board', 'f1', 'c4');
-  await app.waitText('#verdict', /Fc4 (Très bon|Bon) coup/);
+  await app.waitText('#verdict', /Fou c4 (Très bon|Bon) coup/);
   await app.waitText('#verdict', /À toi\./);
   await page.click('[data-act=hint]');
   await page.waitForSelector('#board > svg');
   await page.click('[data-act=quit]');
-  await app.waitText('#verdict', /3\. Dxf7\+ Gaffe/);
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

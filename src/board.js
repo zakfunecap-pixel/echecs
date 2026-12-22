@@ -22,7 +22,15 @@ function piecesOf(fen) {
   return squares;
 }
 
-function arrowSvg({ from, to }, flip) {
+/** Rôle d'une flèche : sa couleur, et ce que dit la légende. */
+const ARROWS = {
+  best: { color: '#00a896', label: 'Le meilleur coup' },
+  bad: { color: '#e5383b', label: 'Ton coup' },
+  reply: { color: '#f59f00', label: 'Sa réponse' },
+  plan: { color: '#3a86ff', label: 'Le coup envisagé' },
+};
+
+function arrowSvg({ from, to, role = 'best' }, flip) {
   const center = (square) => {
     const x = FILES.indexOf(square[0]);
     const y = 8 - square[1];
@@ -36,28 +44,79 @@ function arrowSvg({ from, to }, flip) {
   // Base de la pointe, un peu avant le centre de la case d'arrivée.
   const bx = x2 - ux * 0.42;
   const by = y2 - uy * 0.42;
+  const line = `x1="${x1 + ux * 0.25}" y1="${y1 + uy * 0.25}" x2="${bx}" y2="${by}"`;
   const head =
     `M${x2} ${y2}` + `L${bx - uy * 0.25} ${by + ux * 0.25}` + `L${bx + uy * 0.25} ${by - ux * 0.25}Z`;
+  const { color } = ARROWS[role];
   return `
-    <svg viewBox="0 0 8 8">
-      <g fill="#00a896" stroke="#00a896" opacity=".88">
-        <line x1="${x1 + ux * 0.25}" y1="${y1 + uy * 0.25}" x2="${bx}" y2="${by}" stroke-width=".17"/>
-        <path stroke="none" d="${head}"/>
-      </g>
-    </svg>`;
+    <g opacity=".92" data-arrow="${role}" stroke-linejoin="round">
+      <g fill="#fff" stroke="#fff"><line ${line} stroke-width=".25"/><path stroke-width=".08" d="${head}"/></g>
+      <g fill="${color}" stroke="${color}"><line ${line} stroke-width=".17"/><path stroke="none" d="${head}"/></g>
+    </g>`;
+}
+
+/** Légende des flèches affichées, à placer près de l'échiquier. */
+export const arrowLegend = (arrows) =>
+  arrows.length
+    ? `<p class="legend">${arrows
+        .map(
+          ({ role = 'best', label }) =>
+            `<span><i style="background:${ARROWS[role].color}"></i>${label || ARROWS[role].label}</span>`,
+        )
+        .join('')}</p>`
+    : '';
+
+const SLIDE = 380; // ms
+
+const shown = new WeakMap(); // dernière position dessinée dans chaque conteneur
+
+/** Fait glisser la pièce posée en `to`, depuis `from`. */
+function slide(element, { from, to }, flip) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const square = element.querySelector(`[data-s="${to}"]`);
+  const sign = flip ? -1 : 1;
+  const x = sign * (FILES.indexOf(from[0]) - FILES.indexOf(to[0]));
+  const y = sign * (to[1] - from[1]);
+  square.style.zIndex = 2; // passe au-dessus des autres pièces
+  square
+    .querySelector('svg')
+    ?.animate([{ transform: `translate(${100 * x}%, ${100 * y}%)` }, { transform: 'none' }], {
+      duration: SLIDE,
+      easing: 'ease-in-out',
+    });
+}
+
+/** Anime le passage d'une position à la suivante, ou à la précédente. */
+function animate(element, { fen, last, flip }) {
+  const before = shown.get(element);
+  shown.set(element, { fen, last });
+  if (!before) return;
+  if (last?.after === fen && last.before === before.fen) slide(element, last, flip);
+  else if (before.last?.before === fen && before.last.after === before.fen) {
+    slide(element, { from: before.last.to, to: before.last.from }, flip);
+  }
 }
 
 /**
- * Dessine une position. Chaque case porte data-s="e4" pour être retrouvée ou touchée.
+ * Dessine une position, et fait glisser la pièce si l'on vient de la position voisine. Chaque case porte data-s="e4" pour être retrouvée ou touchée.
  * @param {object} options
  * @param {HTMLElement} [options.element] conteneur, l'échiquier d'analyse par défaut
  * @param {string} options.fen position
  * @param {{from: string, to: string}} [options.last] dernier coup, surligné
  * @param {boolean} [options.bad] surligne le dernier coup en rouge
  * @param {{from: string, to: string}} [options.arrow] flèche verte
+ * @param {{from: string, to: string, role?: string, label?: string}[]} [options.arrows] flèches, voir ARROWS
  * @param {boolean} [options.flip] vue du côté des noirs
  */
-export function drawBoard({ element = $('board'), fen, last, bad, arrow, flip }) {
+export function drawBoard({
+  element = $('board'),
+  fen,
+  last,
+  bad,
+  arrow,
+  arrows = arrow ? [arrow] : [],
+  flip,
+}) {
   const pieces = piecesOf(fen);
   let html = '';
   for (let i = 0; i < 64; i++) {
@@ -74,5 +133,7 @@ export function drawBoard({ element = $('board'), fen, last, bad, arrow, flip })
     if (pieces[index]) html += `<svg viewBox="0 0 40 40"><use href="#${pieces[index]}"/></svg>`;
     html += '</div>';
   }
-  element.innerHTML = html + (arrow ? arrowSvg(arrow, flip) : '');
+  const drawn = arrows.map((item) => arrowSvg(item, flip)).join('');
+  element.innerHTML = html + (drawn && `<svg viewBox="0 0 8 8">${drawn}</svg>`);
+  animate(element, { fen, last, flip });
 }

@@ -4,7 +4,7 @@
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
-import { french, fromUci } from '../chess/analysis.js';
+import { fromUci } from '../chess/analysis.js';
 import { rushPuzzles } from '../chess/session.js';
 import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
@@ -12,6 +12,7 @@ import { storage } from '../data/storage.js';
 import { $, esc, plural } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
+import { spoken } from '../chess/words.js';
 
 const DURATION = 180_000;
 const LIVES = 3;
@@ -140,7 +141,7 @@ async function finish() {
         return `
           <div class="row">
             <span class="bd mini" data-board="${i}"></span>
-            <span><strong>Il fallait jouer ${esc(french(move.san))}</strong><small>${esc(PROMPTS[theme])}</small></span>
+            <span><strong>Il fallait jouer ${esc(spoken(move.san))}</strong><small>${esc(PROMPTS[theme])}</small></span>
           </div>`;
       })
       .join('')}</div>`;

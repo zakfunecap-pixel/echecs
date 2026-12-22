@@ -57,7 +57,7 @@ test('une dame perdue est une gaffe, classée « pièce posée sur une case atta
   const after = { cp: -800, best: 'e8f7', pv: ['e8f7', 'g1f3', 'g8f6', 'd2d3', 'd7d5'] };
   const graded = gradeMove({ ...move, uci: move.lan, mine: true }, before, after);
   assert.equal(graded.kind, 'blunder');
-  assert.match(graded.text, /laisse prendre la dame en f7 par Rxf7/);
+  assert.match(graded.text, /laisse prendre la dame en f7 par le roi/);
   assert.equal(classify(graded, before, after), 'piece_mal_posee');
 });
 
@@ -87,5 +87,5 @@ test('explique une défaite à partir du tournant', () => {
   const report = review(game, moves, evs);
   assert.equal(report.key.san, 'Qxf7+');
   assert.equal(report.errors.length, 1);
-  assert.match(report.why.join(' '), /3\. Dxf7\+/);
+  assert.match(report.why.join(' '), /au coup 3 : dame prend f7/);
 });

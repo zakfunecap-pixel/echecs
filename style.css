@@ -514,6 +514,52 @@ main {
 .bd > svg {
   pointer-events: none;
 }
+/* Coups en images : une petite pièce et sa case */
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  vertical-align: middle;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.chip svg {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #d9b8bd;
+}
+#pMoves .chip {
+  margin-right: 8px;
+}
+button.step .i {
+  width: 26px;
+  height: 26px;
+  margin: 0 auto;
+}
+#mode {
+  margin: 10px var(--gap);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  color: var(--mut);
+  font-size: 14px;
+}
+.legend i {
+  display: inline-block;
+  width: 18px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
 .bd .hl::before {
   content: '';
   position: absolute;
@@ -728,6 +774,7 @@ main {
 /* Pendant une suite ou un essai de coups, l'échiquier reste visible et le reste s'efface. */
 .focus .right > section,
 .focus .right > p,
+#game.focus #mode,
 .focus .pl {
   display: none;
 }

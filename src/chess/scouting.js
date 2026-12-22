@@ -3,9 +3,10 @@
 // Deux sources : les parties contre l'utilisateur, et pour les adversaires les plus fréquents leurs
 // parties récentes contre d'autres joueurs. Chaque conseil indique le nombre de parties sur lequel il
 // s'appuie. Rien de tout cela ne quitte l'appareil.
-import { french, isError, plies, review } from './analysis.js';
+import { isError, plies, review } from './analysis.js';
 import { classify, GROUP_OF } from './mistakes.js';
 import { firstMoves, openingOf } from './repertoire.js';
+import { spoken } from './words.js';
 
 const ENOUGH = 5; // parties d'une même situation avant d'en tirer un conseil
 const PHASES = {
@@ -36,8 +37,8 @@ function viewOf(game, name) {
 /** Début choisi par un joueur : premier coup avec les blancs, réponse au premier coup avec les noirs. */
 function systemOf({ side, moves }) {
   if (moves.length < 4) return null;
-  const [first, second] = moves.map((move) => french(move.san));
-  return side === 'w' ? `1. ${first}` : `1. ${first} ${second}`;
+  const [first, second] = moves.map((move) => spoken(move.san));
+  return side === 'w' ? first : `${second} contre ${first}`;
 }
 
 const scoreOf = (views) =>
