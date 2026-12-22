@@ -126,5 +126,8 @@ export function createExploration(fen, side, onChange) {
     }
   }
 
+  // Évalue la position de départ tout de suite : la barre est juste et le premier avis vient plus vite.
+  evaluationOf(fen).then(onChange, () => {});
+
   return exploration;
 }

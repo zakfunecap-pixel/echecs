@@ -18,14 +18,14 @@ const NAME = { p: 'le pion', n: 'le cavalier', b: 'le fou', r: 'la tour', q: 'la
 
 const other = (color) => (color === 'w' ? 'b' : 'w');
 const at = ({ type, square }) => (type === 'k' ? 'le roi' : `${NAME[type]} en ${square}`);
-const piecesOf = (chess, color) =>
+export const piecesOf = (chess, color) =>
   chess
     .board()
     .flat()
     .filter((piece) => piece?.color === color);
 
 /** Une pièce est en danger si une pièce moins chère l'attaque, ou si rien ne la protège. */
-function isInDanger(chess, piece, attackers = chess.attackers(piece.square, other(piece.color))) {
+export function isInDanger(chess, piece, attackers = chess.attackers(piece.square, other(piece.color))) {
   if (piece.type === 'k' || !attackers.length) return false;
   const cheapest = Math.min(...attackers.map((square) => PIECE_VALUE[chess.get(square).type] || 100));
   const isDefended = chess.attackers(piece.square, piece.color).length > 0;
@@ -33,7 +33,7 @@ function isInDanger(chess, piece, attackers = chess.attackers(piece.square, othe
 }
 
 /** Mat en un que le camp qui vient de jouer menace, si l'adversaire passait son tour. */
-function mateThreat(chess, color) {
+export function mateThreat(chess, color) {
   if (chess.isCheck() || chess.isGameOver()) return null;
   const fields = chess.fen().split(' ');
   fields[1] = color;

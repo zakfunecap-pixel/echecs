@@ -1,0 +1,23 @@
+{
+  "name": "echecs",
+  "private": true,
+  "type": "module",
+  "description": "Analyse de parties chess.com, exercices et ouvertures, dans le navigateur",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "node --test --test-concurrency=2 tests/e2e/*.test.js",
+    "check:openings": "node tools/check-content.mjs openings",
+    "check:lessons": "node tools/check-content.mjs lessons",
+    "format": "prettier --write src tests tools style.css",
+    "release": "node tools/version.mjs"
+  },
+  "prettier": {
+    "printWidth": 110,
+    "singleQuote": true
+  },
+  "devDependencies": {
+    "playwright": "^1.56.0",
+    "prettier": "^3.6.2"
+  }
+}

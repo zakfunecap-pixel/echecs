@@ -45,7 +45,7 @@ async function errorsOf(game, analyses) {
 
 /**
  * @param {string} [previousAdvice] dernier groupe conseillé, voir adviceFor
- * @returns {Promise<{analysed: number, pending: object[], errors: object[], counts: object, advice: string|null}>}
+ * @returns {Promise<{recent: object[], analysed: number, pending: object[], errors: object[], counts: object, advice: string|null}>}
  */
 export async function computeStats(games, analyses, previousAdvice) {
   precomputed ||= await loadPrecomputed();
@@ -66,5 +66,5 @@ export async function computeStats(games, analyses, previousAdvice) {
 
   const analysed = recent.length - pending.length;
   const advice = analysed >= STATS.minimum ? adviceFor(counts, previousAdvice) : null;
-  return { analysed, pending, errors, counts, advice };
+  return { recent, analysed, pending, errors, counts, advice };
 }

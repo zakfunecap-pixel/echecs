@@ -175,7 +175,8 @@ export function parseGame(pgn, username) {
   // « …/openings/Italian-Game-3...Nd4 » : on garde le nom, sans les coups.
   const opening = decodeURIComponent(header('ECOUrl').split('/openings/')[1] || '')
     .replace(/-?\.\.\..*$|-\d+\..*$/, '')
-    .replaceAll('-', ' ');
+    .replaceAll('-', ' ')
+    .replace(/^Undefined$/, 'Début inhabituel'); // chess.com n'a pas de nom pour 1. h3, par exemple
   const [wr, br] = [header('WhiteElo'), header('BlackElo')];
 
   return {

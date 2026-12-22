@@ -5,6 +5,7 @@
 import { SYNC, USERNAME } from '../config.js';
 import { formatTime, plural } from '../dom.js';
 import { byDate, emit, games, state } from '../state.js';
+import { fillHistory, stopFilling } from './history.js';
 import { loadMonth, monthsToRefresh } from './chesscom.js';
 import { addGame } from './collection.js';
 
@@ -50,6 +51,7 @@ export async function refresh({ isRetry = false } = {}) {
     emit('games');
     if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement
   }
+  if (!error) fillHistory();
   if (!error && !document.hidden && retries < SYNC.retryMinutes.length) {
     schedule(SYNC.retryMinutes[retries++] * 60_000);
   }
@@ -61,7 +63,11 @@ function schedule(delay) {
 
 /** Première recherche, puis une à chaque retour dans l'appli. */
 export function startSync() {
-  const onVisibility = () => (document.hidden ? clearTimeout(timer) : refresh());
+  const onVisibility = () => {
+    if (!document.hidden) return refresh();
+    clearTimeout(timer);
+    stopFilling();
+  };
   document.addEventListener('visibilitychange', onVisibility);
   addEventListener('pageshow', (event) => event.persisted && onVisibility());
   refresh();

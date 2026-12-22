@@ -1,0 +1,80 @@
+// Ouvre l'appli dans un vrai navigateur, à la taille d'un iPhone, avec un faux chess.com.
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { USERNAME } from '../../src/config.js';
+import { serve } from '../../tools/serve.mjs';
+
+// require() trouve aussi un Playwright installé globalement.
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+export const fingerprint = (id) => createHash('sha256').update(id).digest('hex').slice(0, 16);
+
+/**
+ * @param {object} options
+ * @param {Record<string, object[]>} options.months parties de l'utilisateur, par mois « 2026/12 »
+ * @param {Record<string, object[]>} options.rivals parties d'autres joueurs, par pseudo en minuscules
+ * @param {object} options.stats bilan précalculé : { [identifiant]: [[demi-coup, type], …] }
+ * @param {string} options.now date simulée au chargement
+ */
+export async function openApp({ months = {}, rivals = {}, stats = {}, now = '2026-12-22T12:00:00Z' } = {}) {
+  const { server, port } = await serve();
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'Europe/Paris',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.clock.install({ time: new Date(now) });
+
+  const app = { page, months, requests: [], errors: [], status: 200, url: `http://127.0.0.1:${port}/` };
+  page.on('pageerror', (error) => app.errors.push(error.message));
+
+  await context.route('https://api.chess.com/**', (route) => {
+    const [, player, month] = route
+      .request()
+      .url()
+      .match(/player\/([^/]+)\/games\/(.+)$/);
+    app.requests.push(`${player} ${month}`);
+    const games = player === USERNAME.toLowerCase() ? app.months[month] : rivals[player];
+    return route.fulfill({
+      status: app.status,
+      headers: { 'access-control-allow-origin': '*' },
+      json: { games: games || [] },
+    });
+  });
+  const hashed = Object.fromEntries(Object.entries(stats).map(([id, errors]) => [fingerprint(id), errors]));
+  await context.route('**/data/decembre-2026.json*', (route) => route.fulfill({ json: hashed }));
+
+  /** Change d'écran, comme le ferait un lien. */
+  app.go = (hash) => page.evaluate((value) => (location.hash = value), hash);
+  app.text = async (selector) => (await page.innerText(selector)).replace(/\s+/g, ' ');
+  app.waitText = (selector, pattern) =>
+    page.waitForFunction(
+      ([query, source]) => new RegExp(source).test(document.querySelector(query)?.innerText || ''),
+      [selector, pattern.source],
+    );
+  /** Touche des cases d'un échiquier. */
+  app.tap = async (board, ...squares) => {
+    for (const square of squares) await page.click(`${board} [data-s="${square}"]`);
+  };
+  /** Quitte l'appli puis y revient après un moment. */
+  app.leaveAndReturn = async (minutes) => {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.fastForward(minutes * 60_000);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
+  app.close = async () => {
+    await browser.close();
+    server.close();
+  };
+  await page.goto(app.url);
+  return app;
+}

@@ -1,12 +1,16 @@
-// Analyse en arrière-plan : la dernière partie d'abord, puis les parties de blitz du bilan.
+// Analyse en arrière-plan : dernière partie, bilan des erreurs, puis adversaires suivis.
 // Elle s'interrompt dès que le moteur est utile ailleurs ou que l'appli passe en arrière-plan.
 import { analyse } from './chess/engine.js';
 import { plies, positionsOf } from './chess/analysis.js';
-import { computeStats } from './chess/stats.js';
+import { RIVALS } from './config.js';
 import { saveAnalysis } from './data/collection.js';
-import { analyses, emit, games, newestGame, state } from './state.js';
+import { followedRivals } from './data/history.js';
+import { insights } from './insights.js';
+import { analyses, byDate, emit, games, newestGame, rivalGames, state } from './state.js';
 
 const RECENT = 48 * 3600_000; // au-delà, la dernière partie attend qu'on la touche
+
+const BUSY_VIEWS = ['game', 'play', 'practice']; // le moteur y sert à autre chose
 
 let current = { stopped: true };
 
@@ -14,12 +18,29 @@ export function stopBackground() {
   current.stopped = true;
 }
 
-const allowed = () => !document.hidden && (state.view === 'list' || state.view === 'errors');
+const allowed = () => !document.hidden && !BUSY_VIEWS.includes(state.view);
 
+const lastOf = (list, count) => [...list].sort(byDate).slice(0, count);
+
+/** Parties utiles à la fiche d'un adversaire et pas encore analysées. */
+export function pendingFor(name) {
+  const duels = [...games.values()].filter((game) => game.opp === name);
+  return [
+    ...lastOf(duels, RIVALS.analysedDuels),
+    ...lastOf(rivalGames.get(name) || [], RIVALS.analysedOthers),
+  ].filter((game) => !analyses.has(game.id));
+}
+
+/** Ordre : dernière partie, fiche ouverte, bilan des erreurs, puis adversaires suivis. */
 async function nextGame() {
   const newest = newestGame();
   if (newest && !analyses.has(newest.id) && Date.now() - newest.end < RECENT) return newest;
-  return (await computeStats(games, analyses)).pending[0];
+  if (state.rival) {
+    const [game] = pendingFor(state.rival);
+    if (game) return game;
+  }
+  const { pending } = await insights();
+  return pending[0] || followedRivals().flatMap(pendingFor)[0];
 }
 
 export async function runBackground() {

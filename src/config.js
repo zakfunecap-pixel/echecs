@@ -9,6 +9,9 @@ export const FIRST_MONTH = new Date(2025, 4, 1);
 /** Bilan déjà calculé, pour ne pas tout refaire sur le téléphone. */
 export const PRECOMPUTED_STATS_URL = 'data/decembre-2026.json';
 
+/** Exercices de tactique, fabriqués par tools/make-puzzles.mjs. */
+export const PUZZLES_URL = 'data/exercices.json';
+
 /** Le moteur étudie chaque position jusqu'à cette profondeur ou cette durée (ms), au premier atteint. */
 export const ANALYSIS = { depth: 16, movetime: 450 };
 
@@ -16,8 +19,13 @@ export const ANALYSIS = { depth: 16, movetime: 450 };
 export const SYNC = {
   minInterval: 60_000, // chess.com garde sa réponse 60 s : demander plus tôt ne sert à rien
   retryMinutes: [1, 2, 4, 8], // nouveaux essais tant que l'écran reste allumé
+  fillDelay: 30_000, // entre deux mois d'historique ou deux adversaires
+  rivalMaxAge: 12 * 3600_000, // les parties des adversaires suivis sont relues deux fois par jour au plus
   pauseAfterRefusal: 6 * 3600_000, // après un 403 ou un 429
 };
+
+/** Adversaires suivis : les plus fréquents, dont on lit aussi les parties contre d'autres joueurs. */
+export const RIVALS = { count: 4, minimumGames: 3, keptGames: 60, analysedDuels: 12, analysedOthers: 12 };
 
 /** Bilan des erreurs : nombre de parties de blitz prises en compte, et minimum pour donner un conseil. */
 export const STATS = { window: 200, minimum: 30 };

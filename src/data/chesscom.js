@@ -17,16 +17,16 @@ export const monthUrl = (username, month) =>
 let queue = Promise.resolve();
 
 /**
- * Lit un mois, l'enregistre et rend ses PGN.
+ * Lit un mois, l'enregistre sous la clé donnée et rend ses PGN.
  * En cas d'échec, l'erreur porte un message destiné à l'écran.
  */
-export function loadMonth(username, month) {
-  const result = queue.then(() => fetchMonth(username, month));
+export function loadMonth(username, month, key = `mois/${month}`) {
+  const result = queue.then(() => fetchMonth(username, month, key));
   queue = result.catch(() => {});
   return result;
 }
 
-async function fetchMonth(username, month) {
+async function fetchMonth(username, month, key) {
   if (Date.now() < ((await storage.get('pause')) || 0)) throw new Error(WAIT_MESSAGE);
 
   let response;
@@ -39,12 +39,12 @@ async function fetchMonth(username, month) {
     await storage.set('pause', Date.now() + SYNC.pauseAfterRefusal);
     throw new Error(WAIT_MESSAGE);
   }
-  if (response.status === 404) return []; // aucun jeu ce mois-là
-  if (!response.ok) throw new Error(`chess.com a répondu par une erreur (${response.status}).`);
+  const isEmpty = response.status === 404; // aucune partie ce mois-là
+  if (!response.ok && !isEmpty) throw new Error(`chess.com a répondu par une erreur (${response.status}).`);
 
-  const { games = [] } = await response.json();
+  const { games = [] } = isEmpty ? {} : await response.json();
   const pgns = games.filter((game) => game.pgn && game.rules === 'chess').map((game) => game.pgn);
-  await storage.set(`mois/${month}`, { pgns, at: Date.now() });
+  await storage.set(key, { pgns, at: Date.now() });
   return pgns;
 }
 

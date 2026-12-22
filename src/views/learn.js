@@ -1,0 +1,225 @@
+// « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
+import { drawBoard } from '../board.js';
+import { french, moveLabel, START_FEN } from '../chess/analysis.js';
+import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
+import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
+import { ENOUGH_GAMES } from '../chess/repertoire.js';
+import { LESSONS } from '../chess/themes.js';
+import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
+import { $, esc, plural } from '../dom.js';
+import { insights, openingsToLearn } from '../insights.js';
+import { startTraining } from './play.js';
+
+const percent = (value) => `${Math.round(100 * value)} %`;
+
+/** Trois traits : le niveau de révision atteint. */
+function levels(ids) {
+  const level = ids.length ? Math.min(...ids.map((id) => reviewOf(id).level)) : 0;
+  const marks = Array.from({ length: KNOWN_LEVEL }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`);
+  return `<span class="levels" role="img" aria-label="Niveau ${level} sur ${KNOWN_LEVEL}">${marks.join('')}</span>`;
+}
+
+const lineIds = (openingId) => linesOf(openingId).map((line) => `ouv/${line.id}`);
+
+/** Pourquoi cette ouverture est proposée, avec les chiffres. */
+function reasonFor({ id, reason }, { openings, advice }) {
+  const result = openings.get(id);
+  if (reason === 'new') return ADVICE[advice].why;
+  const facts = `${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}`;
+  if (reason === 'weak') {
+    return `Ton point faible : ${facts}, alors que le niveau de tes adversaires laissait attendre ${percent(result.expected)}.`;
+  }
+  return `Pas de vraie faiblesse ici. C'est la plus fréquente dans tes parties : ${facts}.`;
+}
+
+const REASON_TAG = { weak: 'À renforcer', frequent: 'À consolider', new: 'Nouvelle, selon tes erreurs' };
+
+function openingCard(choice, info) {
+  const { name, side } = OPENINGS[choice.id];
+  return `
+    <button class="card" data-go="ouverture-${choice.id}">
+      <span class="tag">${REASON_TAG[choice.reason]}</span>
+      <h3>${esc(name)}</h3>
+      <small>Avec les ${side === 'w' ? 'blancs' : 'noirs'}</small>
+      <p>${esc(reasonFor(choice, info))}</p>
+    </button>`;
+}
+
+const lessonRow = ([id, { name, goal }]) => `
+  <button class="row plain" data-go="lecon-${id}">
+    <span><strong>${esc(name)}</strong><small>${esc(goal)}</small></span>
+    <span class="end">${levels([`lecon/${id}`])}</span>
+  </button>`;
+
+export async function drawLearn() {
+  const info = await insights();
+  const choices = openingsToLearn(info);
+  // Les leçons qui corrigent les erreurs les plus fréquentes passent devant.
+  const weight = ([, { group }]) => info.counts[group] || 0;
+  const lessons = Object.entries(LESSONS).sort((a, b) => weight(b) - weight(a));
+  const tactics = lessons.filter(([, lesson]) => !lesson.isStrategy);
+  const strategy = lessons.filter(([, lesson]) => lesson.isStrategy);
+  const due = Object.keys(OPENINGS)
+    .flatMap(lineIds)
+    .filter((id) => reviewOf(id).tries && isDue(id)).length;
+  return `
+    <div class="card cta">
+      <span class="tag">Environ 10 minutes</span>
+      <h2>Ta séance du jour</h2>
+      <p>Une ouverture à travailler, tes propres fautes et des exercices de tactique à ton niveau.
+        ${due ? `${due} variante${plural(due)} à réviser aujourd'hui.` : ''}</p>
+      <button class="main big" data-go="seance-jour">Commencer</button>
+    </div>
+    <h2>Tes ouvertures à travailler</h2>
+    <p class="hint">Choisies d'après tes parties de blitz. Elles changent avec tes résultats et laissent la
+      place aux suivantes quand tu les sais.</p>
+    <div style="margin-top:12px">
+      ${choices.map((choice) => openingCard(choice, info)).join('') || '<p class="empty">Il me faut quelques parties de blitz pour choisir.</p>'}
+    </div>
+    <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>
+    <h2>Tactique</h2>
+    <p class="hint">${info.advice ? `Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.` : ''}</p>
+    <div class="group" style="margin-top:12px">${tactics.map(lessonRow).join('')}</div>
+    <h2>Stratégie et finales</h2>
+    <div class="group">${strategy.map(lessonRow).join('')}</div>`;
+}
+
+export async function drawOpenings() {
+  const { openings } = await insights();
+  const section = (title, side) => {
+    const rows = Object.entries(OPENINGS)
+      .filter(([, opening]) => opening.side === side)
+      .sort(([a], [b]) => (openings.get(b)?.count || 0) - (openings.get(a)?.count || 0))
+      .map(([id, { name }]) => {
+        const result = openings.get(id);
+        const few = result && result.count < ENOUGH_GAMES ? ', trop peu pour conclure' : '';
+        const text = result
+          ? `${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}${few}`
+          : 'Pas encore jouée';
+        const color = result?.isWeak ? 'class="bad"' : '';
+        return `
+          <button class="row plain" data-go="ouverture-${id}">
+            <span><strong>${esc(name)}</strong><small ${color}>${text}</small></span>
+            <span class="end">${levels(lineIds(id))}</span>
+          </button>`;
+      });
+    return `<h2>${title}</h2><div class="group">${rows.join('')}</div>`;
+  };
+  return `
+    <p class="hint">Résultats de tes dernières parties de blitz. En rouge : tu fais moins bien que ce que le
+      niveau de tes adversaires laissait attendre.</p>
+    ${section('Avec les blancs', 'w')}
+    ${section('Avec les noirs', 'b')}`;
+}
+
+export async function drawOpening(id) {
+  const { name, side, idea, plan } = OPENINGS[id];
+  const { openings } = await insights();
+  const result = openings.get(id);
+  const lines = linesOf(id);
+  const personal = result && [
+    `Tu as marqué ${percent(result.score)} des points en ${result.count} partie${plural(result.count)} de blitz, pour ${percent(result.expected)} attendus.`,
+    result.count < ENOUGH_GAMES ? "C'est trop peu de parties pour conclure." : '',
+    result.recentScore == null ? '' : `Sur les 10 dernières : ${percent(result.recentScore)}.`,
+    result.earlyErrors
+      ? `${result.earlyErrors} grosse${plural(result.earlyErrors)} erreur${plural(result.earlyErrors)} avant le 12e coup.`
+      : '',
+  ];
+  const { deviation } = result || {};
+  const habit =
+    deviation &&
+    `${deviation.count} fois, tu as joué ${moveLabel(deviation.played)} ici. La variante à apprendre joue ` +
+      `${french(deviation.expected.san)} : ${deviation.expected.note}`;
+  const html = `
+    <p>${esc(idea)}</p>
+    <p><strong>Ensuite :</strong> ${esc(plan)}</p>
+    <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">Apprendre et réviser</button>
+    <button class="wide" style="margin-top:8px" data-act="play">La jouer contre l'ordinateur</button>
+    ${personal ? `<h2>Dans tes parties</h2><p>${personal.filter(Boolean).join(' ')}</p>` : ''}
+    ${habit ? `<div class="card demo" style="margin-top:12px"><div class="bd" data-board></div><div><p>${esc(habit)}</p></div></div>` : ''}
+    <h2>Les variantes</h2>
+    <div class="group">${lines
+      .map(
+        (line) => `
+          <div class="row plain">
+            <span><strong>${esc(line.name)}</strong><small>${textOf(line.moves)}</small></span>
+            <span class="end">${levels([`ouv/${line.id}`])}</span>
+          </div>`,
+      )
+      .join('')}</div>
+    <p class="hint" style="margin-top:10px">Trois réussites espacées de quelques jours et une variante est sue.</p>`;
+  const draw = () => {
+    const element = $('page').querySelector('[data-board]');
+    if (!element) return;
+    const { played, expected } = deviation;
+    drawBoard({ element, fen: played.before, arrow: expected, flip: side === 'b' });
+  };
+  const play = () => {
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    startTraining({ side, name, book: line.moves.map((move) => move.san) });
+  };
+  return { html, draw, title: name, actions: { play } };
+}
+
+const textOf = (moves) =>
+  moves.map((move, i) => (move.color === 'w' || !i ? `${move.n}. ` : '') + esc(french(move.san))).join(' ');
+
+export async function drawLesson(id) {
+  const { name, goal, method, demo, play, puzzles } = LESSONS[id];
+  const moves = demo ? parseLine(demo.moves, demo.fen) : [];
+  let index = 0;
+  const html = `
+    <p>${esc(goal)}</p>
+    <h2>Ce qu'il faut regarder</h2>
+    <ol>${method.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
+    ${
+      demo
+        ? `<h2>L'exemple</h2>
+      <div class="card demo">
+        <div class="bd" data-board></div>
+        <div>
+          <p class="mv"></p>
+          <div class="two"><button data-act="previous">Coup précédent</button><button data-act="next" class="main">Coup suivant</button></div>
+        </div>
+      </div>`
+        : ''
+    }
+    ${puzzles ? `<h2>À toi</h2><button class="main big" data-go="seance-lecon-${id}">Faire une série d'exercices</button>` : ''}
+    ${
+      play
+        ? `<h2>À toi</h2><p>${esc(play.goal)}</p>
+      <button class="main big" style="margin-top:12px" data-act="play">Jouer cette position</button>`
+        : ''
+    }`;
+  const draw = () => {
+    if (!demo) return;
+    const page = $('page');
+    const last = moves[index - 1];
+    drawBoard({
+      element: page.querySelector('[data-board]'),
+      fen: last?.after || demo.fen || START_FEN,
+      last,
+      arrow: moves[index],
+      flip: moves[0].color === 'b',
+    });
+    page.querySelector('.mv').innerHTML = last
+      ? `<strong>${esc(moveLabel(last))}</strong> ${esc(last.note || 'La réponse de l’adversaire.')}`
+      : 'Touche « Coup suivant » pour suivre l’exemple.';
+    page.querySelector('[data-act=previous]').disabled = index === 0;
+    page.querySelector('[data-act=next]').disabled = index === moves.length;
+  };
+  const step = (delta) => () => {
+    index = Math.max(0, Math.min(moves.length, index + delta));
+    draw();
+  };
+  return {
+    html,
+    draw,
+    title: name,
+    actions: {
+      previous: step(-1),
+      next: step(1),
+      play: () => startTraining({ fen: play.fen, side: play.side, name: play.goal, level: 3 }),
+    },
+  };
+}

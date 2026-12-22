@@ -5,6 +5,9 @@ export const $ = (id) => document.getElementById(id);
 /** À utiliser pour TOUT texte venu de l'extérieur (pseudos, ouvertures…) avant de l'insérer en HTML. */
 export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Icône du jeu dessiné dans index.html. */
+export const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 export const plural = (count) => (count > 1 ? 's' : '');
 
 export const OUTCOME = { win: 'Gagné', loss: 'Perdu', draw: 'Nulle' };
@@ -15,27 +18,42 @@ export const formatDate = (time, month = 'short') =>
 export const formatTime = (time) =>
   new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
+export const resultTag = (outcome) => `<span class="res ${outcome}">${OUTCOME[outcome]}</span>`;
+
 /** Lignes cliquables d'une liste de parties. */
 export function gameRows(list) {
   return list
     .map(
       (game) => `
         <button class="row" data-id="${esc(game.id)}">
-          <span class="res ${game.outcome}">${OUTCOME[game.outcome]}</span>
+          ${resultTag(game.outcome)}
           <span>
-            <strong>${esc(game.opp)} ${game.oppElo ? `(${esc(game.oppElo)})` : ''}</strong>
-            <small>${esc(game.opening || 'Ouverture inconnue')}</small>
+            <strong class="clip">${esc(game.opp)} ${game.oppElo ? `<small>(${esc(game.oppElo)})</small>` : ''}</strong>
+            <small class="clip">${esc(game.opening || 'Ouverture inconnue')}</small>
           </span>
-          <span class="r">${game.end ? formatDate(game.end) : ''}<br>${esc(game.tc)}</span>
+          <span class="end">${game.end ? formatDate(game.end) : ''}<br>${esc(game.tc)}</span>
         </button>`,
     )
     .join('');
 }
 
+/** Bilan chiffré d'une liste de parties. */
+export function recordOf(list) {
+  const count = (outcome) => list.filter((game) => game.outcome === outcome).length;
+  const [win, draw, loss] = [count('win'), count('draw'), count('loss')];
+  return { win, draw, loss, score: list.length ? Math.round((100 * (win + draw / 2)) / list.length) : 0 };
+}
+
+export const recordText = ({ win, draw, loss }) =>
+  `${win} gagnée${plural(win)}, ${draw} nulle${plural(draw)}, ${loss} perdue${plural(loss)}`;
+
+export const recordBar = ({ win, draw, loss }) =>
+  `<span class="wdl">${[win, draw, loss].map((n) => `<i style="flex:${n}"></i>`).join('')}</span>`;
+
 /** Ouvre la partie de la ligne touchée. */
 export function openRow(event) {
   const row = event.target.closest('.row');
-  if (row) location.hash = `g-${row.dataset.id}`;
+  if (row?.dataset.id) location.hash = `g-${row.dataset.id}`;
 }
 
 /** Sélection d'un seul bouton dans un groupe. */

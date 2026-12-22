@@ -1,161 +1,123 @@
-// Écran « Mes erreurs » : bilan, exemples et ouvertures conseillées.
-import { Chess } from '../../vendor/chess.js';
+// « Erreurs » : bilan par type, puis la liste détaillée de chaque type.
 import { drawBoard } from '../board.js';
-import { french, moveLabel, plies, START_FEN } from '../chess/analysis.js';
-import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
-import { OPENINGS } from '../chess/openings.js';
-import { computeStats } from '../chess/stats.js';
+import { moveLabel, plies } from '../chess/analysis.js';
+import { GROUP_HELP, GROUP_NAME, TYPE_NAME } from '../chess/mistakes.js';
+import { LESSONS } from '../chess/themes.js';
 import { STATS } from '../config.js';
-import { storage } from '../data/storage.js';
-import { $, esc, formatDate, plural } from '../dom.js';
-import { analyses, games, on, state } from '../state.js';
-import { startTraining } from './play.js';
+import { isKnown, reviewOf } from '../data/progress.js';
+import { $, esc, formatDate, icon, plural } from '../dom.js';
+import { insights } from '../insights.js';
 
-let request = 0; // un calcul plus récent annule l'affichage du précédent
-let shownAdvice = null; // évite de remettre les échiquiers au début à chaque mise à jour
+const PAGE = 15;
+const TREND_GAMES = 50;
 
-/** Met à jour le bandeau de l'accueil et, s'il est ouvert, l'écran du bilan. */
+/** Identifiant de révision d'une faute, partagé avec les exercices. */
+export const errorId = ({ game, ply }) => `exo/${game.id}-${ply}`;
+
+/** « position » est un fourre-tout : toujours en dernier. */
+export const rankedGroups = (counts) =>
+  Object.keys(counts).sort((a, b) => (a === 'position') - (b === 'position') || counts[b] - counts[a]);
+
+/** Compare les 50 dernières parties aux 50 d'avant. Rien si l'écart est trop petit pour compter. */
+function trendOf(group, { recent, errors }) {
+  if (recent.length < 2 * TREND_GAMES) return '';
+  const count = (list) => {
+    const ids = new Set(list.map((game) => game.id));
+    return errors.filter((error) => error.group === group && ids.has(error.game.id)).length;
+  };
+  const now = count(recent.slice(0, TREND_GAMES));
+  const before = count(recent.slice(TREND_GAMES, 2 * TREND_GAMES));
+  if (Math.abs(now - before) < Math.max(4, 0.3 * before)) return 'stable';
+  return now < before ? `en baisse : ${now} contre ${before}` : `en hausse : ${now} contre ${before}`;
+}
+
+const pendingNote = (count) =>
+  count
+    ? `<p class="note">${count} partie${plural(count)} de blitz à analyser. Garde l'appli ouverte, le bilan se complète tout seul.</p>`
+    : '';
+
 export async function drawErrors() {
-  const my = ++request;
-  const previous = await storage.get('conseil');
-  const stats = await computeStats(games, analyses, previous);
-  if (my !== request) return;
-  if (stats.advice && stats.advice !== previous) storage.set('conseil', stats.advice);
-
-  drawBanner(stats.advice);
-  if (state.view !== 'errors') return;
-  const waiting = stats.pending.length;
-  $('todo').hidden = !waiting;
-  $('todo').textContent =
-    `${waiting} partie${plural(waiting)} de blitz à analyser. ` +
-    "Garde l'appli ouverte, le bilan se complète tout seul.";
-  if (stats.advice) {
-    drawReport(stats);
-    if (shownAdvice !== stats.advice) drawOpenings(stats.advice);
-  } else {
-    $('bilan').innerHTML = `
+  const stats = await insights();
+  const { advice, counts, errors, analysed, pending } = stats;
+  if (!advice) {
+    return `
+      ${pendingNote(pending.length)}
       <h2>Bilan en préparation</h2>
-      <p>Il faut au moins ${STATS.minimum} parties de blitz analysées. Il y en a ${stats.analysed} pour l'instant.</p>`;
-    $('learn').innerHTML = '';
+      <p>Il faut au moins ${STATS.minimum} parties de blitz analysées. Il y en a ${analysed} pour l'instant.</p>`;
   }
-  shownAdvice = stats.advice;
-}
-
-function drawBanner(advice) {
-  $('tip').hidden = !games.size;
-  $('tip').innerHTML = advice
-    ? `<strong>Ton erreur n° 1 : ${esc(GROUP_NAME[advice].toLowerCase())}</strong>
-       <span>Vois l'ouverture et la défense à apprendre</span>`
-    : `<strong>Mes erreurs les plus fréquentes</strong><span>Et les ouvertures à apprendre</span>`;
-}
-
-function drawReport({ advice, counts, errors, analysed }) {
-  // « position » est un fourre-tout : toujours en dernier.
-  const rows = Object.entries(counts).sort(
-    ([a, countA], [b, countB]) => (a === 'position') - (b === 'position') || countB - countA,
-  );
   const max = Math.max(...Object.values(counts));
-  const bars = rows.map(
-    ([group, count]) => `
-      <div>
-        <span>${esc(GROUP_NAME[group])}</span><b>${count}</b>
-        <i class="${group === advice ? 'top' : ''}" style="width:${(100 * count) / max}%"></i>
-      </div>`,
-  );
-  const examples = errors
-    .filter((error) => error.group === advice)
-    .slice(0, 5)
-    .map(
-      ({ game, ply }) => `
-        <button class="er" data-id="${esc(game.id)}" data-ply="${ply}">
+  const rows = rankedGroups(counts).map((group) => {
+    const trend = trendOf(group, stats);
+    return `
+      <button class="row plain" data-go="erreurs-${group}">
+        <span>
+          <strong>${esc(GROUP_NAME[group])}</strong>
+          ${trend ? `<small>${trend}</small>` : ''}
+          <span class="meter" style="display:block"><i style="width:${(100 * counts[group]) / max}%"></i></span>
+        </span>
+        <span class="end"><span class="count">${counts[group]}</span></span>
+      </button>`;
+  });
+  return `
+    <div class="card cta">
+      <span class="tag">Ton erreur n° 1</span>
+      <h2>${esc(GROUP_NAME[advice])}</h2>
+      <p>${esc(GROUP_HELP[advice])}</p>
+      <button class="main big" data-go="seance-erreurs-${advice}">M'entraîner sur mes propres fautes</button>
+    </div>
+    ${pendingNote(pending.length)}
+    <h2>Toutes tes grosses erreurs</h2>
+    <p class="hint">${errors.length} erreurs dans tes ${analysed} dernières parties de blitz analysées.
+      Touche une ligne pour voir le détail. La tendance compare tes ${TREND_GAMES} dernières parties aux
+      ${TREND_GAMES} précédentes.</p>
+    <div class="group" style="margin-top:12px">${rows.join('')}</div>`;
+}
+
+let shown = PAGE;
+let shownGroup = '';
+
+/** @param {string} group clé de GROUP_NAME */
+export async function drawErrorGroup(group) {
+  if (group !== shownGroup) shown = PAGE;
+  shownGroup = group;
+  const { errors } = await insights();
+  const list = errors.filter((error) => error.group === group);
+  const known = list.filter((error) => isKnown(errorId(error))).length;
+  const types = Object.keys(TYPE_NAME)
+    .map((type) => [TYPE_NAME[type], list.filter((error) => error.type === type).length])
+    .filter(([, count]) => count);
+  const lessons = Object.entries(LESSONS).filter(([, lesson]) => lesson.group === group);
+  const rows = list.slice(0, shown).map((error, i) => {
+    const { game, ply, type } = error;
+    const detail = TYPE_NAME[type] ? `Pièce ${TYPE_NAME[type]}. ` : '';
+    const done = reviewOf(errorId(error)).tries ? '<span class="good">Déjà travaillée. </span>' : '';
+    return `
+      <button class="row" data-game="${esc(game.id)}" data-ply="${ply}">
+        <span class="bd mini" data-board="${i}"></span>
+        <span>
           <strong>${esc(moveLabel(plies(game)[ply - 1]))}</strong>
-          contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}
-        </button>`,
-    );
-  $('bilan').innerHTML = `
-    <h2>${esc(GROUP_NAME[advice])}</h2>
-    <p>C'est ton erreur la plus fréquente : ${counts[advice]} fois sur ${errors.length} grosses erreurs,
-      dans tes ${analysed} dernières parties de blitz analysées.</p>
-    <div class="bars">${bars.join('')}</div>
-    <h2>Exemples récents</h2>
-    ${examples.join('')}`;
-}
-
-function drawOpenings(advice) {
-  const { white, black, why } = ADVICE[advice];
-  const lessons = [
-    ['Avec les blancs', OPENINGS[white]],
-    ['Avec les noirs, contre e4', OPENINGS[black]],
-    ['Avec les noirs, contre d4', OPENINGS.slave],
-  ];
-  const cards = lessons.map(
-    ([when, { name }]) => `
-      <article>
-        <small>${when}</small>
-        <h3>${esc(name)}</h3>
-        <div class="bd" role="img" aria-label="Échiquier : ${esc(name)}"></div>
-        <p class="mv"></p>
-        <div class="two">
-          <button data-step="-1">Coup précédent</button>
-          <button data-step="1" class="main">Coup suivant</button>
-          <button data-go class="wide">Jouer cette ouverture contre l'ordinateur</button>
-        </div>
-      </article>`,
-  );
-  $('learn').innerHTML = `
-    <h2>À apprendre</h2>
-    <p>${esc(why)} C'est un conseil d'entraînement, pas une garantie de résultat.</p>
-    <div class="les">${cards.join('')}</div>`;
-  $('learn')
-    .querySelectorAll('article')
-    .forEach((card, i) => setUpLesson(card, lessons[i][1]));
-}
-
-/** Fait défiler les coups d'une ouverture dans sa carte. */
-function setUpLesson(card, { name, side, moves }) {
-  const chess = new Chess();
-  const line = moves.split(' ').map((san) => chess.move(san));
-  const [previous, next] = card.querySelectorAll('[data-step]');
-  let index = 0;
-
-  const show = () => {
-    const last = line[index - 1];
-    drawBoard({
-      element: card.querySelector('.bd'),
-      fen: last ? last.after : START_FEN,
-      last,
-      arrow: line[index],
-      flip: side === 'b',
-    });
-    card.querySelector('.mv').innerHTML = line
-      .map((move, i) => {
-        const number = i % 2 ? '' : `${i / 2 + 1}. `;
-        const san = esc(french(move.san));
-        return number + (i === index - 1 ? `<strong>${san}</strong>` : san);
-      })
-      .join(' ');
-    previous.disabled = index === 0;
-    next.disabled = index === line.length;
+          <small>${done}${detail}</small>
+          <small>Contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}</small>
+        </span>
+        ${icon('next')}
+      </button>`;
+  });
+  const draw = () => {
+    for (const element of $('page').querySelectorAll('[data-board]')) {
+      const { game, ply } = list[element.dataset.board];
+      const move = plies(game)[ply - 1];
+      drawBoard({ element, fen: move.after, last: move, bad: true, flip: game.side === 'b' });
+    }
   };
-
-  card.onclick = (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    if ('go' in button.dataset) return startTraining({ side, name, book: moves.split(' ') });
-    index = Math.max(0, Math.min(line.length, index + Number(button.dataset.step)));
-    show();
-  };
-  show();
-}
-
-/** @param {(id: string, ply: number) => void} openAt ouvre une partie à un demi-coup donné */
-export function initErrorsView(openAt) {
-  $('tip').onclick = () => (location.hash = 'erreurs');
-  $('bilan').onclick = (event) => {
-    const button = event.target.closest('.er');
-    if (button) openAt(button.dataset.id, +button.dataset.ply);
-  };
-  const refreshIfVisible = () => (state.view === 'list' || state.view === 'errors') && drawErrors();
-  on('games', refreshIfVisible);
-  on('analysis', refreshIfVisible);
+  const html = `
+    <p>${esc(GROUP_HELP[group])}</p>
+    ${types.length ? `<ul>${types.map(([name, count]) => `<li>${count} fois : pièce ${name}</li>`).join('')}</ul>` : ''}
+    <button class="main big" style="margin-top:16px" data-go="seance-erreurs-${group}">M'entraîner sur ces positions</button>
+    ${known ? `<p class="hint" style="margin-top:8px">${known} position${plural(known)} déjà sue${plural(known)}.</p>` : ''}
+    ${lessons.length ? '<h2>Leçons pour la corriger</h2>' : ''}
+    ${lessons.length ? `<div class="group">${lessons.map(([id, { name, goal }]) => `<button class="row plain" data-go="lecon-${id}"><span><strong>${esc(name)}</strong><small>${esc(goal)}</small></span>${icon('next')}</button>`).join('')}</div>` : ''}
+    <h2>${list.length} erreur${plural(list.length)}, les plus récentes d'abord</h2>
+    <div class="group">${rows.join('')}</div>
+    ${list.length > shown ? '<button class="wide" style="margin-top:12px" data-more>Voir plus</button>' : ''}`;
+  return { html, draw, title: GROUP_NAME[group], more: () => (shown += PAGE) };
 }

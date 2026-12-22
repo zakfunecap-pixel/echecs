@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const page = 'index.html';
 const html = readFileSync(page, 'utf8');
-const version = Number(html.match(/style\.css\?v=(\d+)/)?.[1] || 0) + (process.argv[2] === "--same" ? 0 : 1);
+const version = Number(html.match(/style\.css\?v=(\d+)/)?.[1] || 0) + (process.argv[2] === '--same' ? 0 : 1);
 
 const files = readdirSync('src', { recursive: true })
   .map((file) => `./src/${file.replaceAll('\\', '/')}`)

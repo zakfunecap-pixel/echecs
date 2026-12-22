@@ -1,0 +1,88 @@
+# Architecture
+
+## Principes
+
+- **Pas de serveur.** Tout tourne dans le navigateur : lecture de chess.com, analyse, stockage.
+- **Pas de compilation.** Des modules JavaScript standard, chargés tels quels.
+- **Le code est en anglais, les commentaires et l'appli en français.**
+- **Le dépôt est public.** Aucune partie réelle, aucun nom d'adversaire, aucune adresse. Les tests utilisent des parties inventées (`tests/games.js`).
+
+## Dossiers
+
+```
+index.html            écrans et icônes
+style.css             toute l'apparence, sommaire en tête de fichier
+src/
+  app.js              point d'entrée : adresses, navigation, retour
+  config.js           réglages
+  state.js            état partagé et événements
+  insights.js         bilan de l'utilisateur, gardé en mémoire
+  background.js       analyse automatique en arrière-plan
+  board.js            dessin de l'échiquier
+  moveInput.js        jouer un coup en touchant l'échiquier
+  period.js, dom.js   filtre par date, petits outils d'affichage
+  data/               chess.com, stockage, révisions
+  chess/              règles, analyse, textes, contenu à apprendre (aucun affichage)
+  views/              un fichier par écran
+data/                 bilan précalculé et exercices
+vendor/               Stockfish, chess.js, pièces
+tools/                serveur local, mise en ligne, fabrication et contrôle du contenu
+tests/                unit (logique) et e2e (écrans)
+```
+
+`chess/` ne touche jamais à la page. `views/` ne parle jamais directement à chess.com ni au moteur sans passer par les modules prévus.
+
+## Le trajet d'une partie
+
+1. `data/sync.js` demande le mois en cours à l'ouverture et à chaque retour dans l'appli.
+2. `data/collection.js` lit chaque PGN (`parseGame`) et l'ajoute à `state.games`.
+3. `background.js` analyse la plus récente, puis ce qui manque au bilan, puis les parties des adversaires suivis.
+4. `chess/engine.js` donne une évaluation par position. **Elles sont toujours du point de vue des blancs.**
+5. `chess/analysis.js` note chaque coup selon la baisse des chances de gain et explique les erreurs.
+6. `chess/mistakes.js` range les grosses erreurs par type, `chess/stats.js` fait le bilan.
+
+Notes d'un coup, en points de chances perdus : moins de 2 très bon, moins de 5 bon, moins de 10 imprécision, moins de 20 erreur, au-delà gaffe.
+
+## Les écrans
+
+L'adresse après `#` désigne l'écran (liste en tête de `src/app.js`). Les écrans de lecture sont des fonctions qui rendent du HTML dans `#page`. Tout élément portant `data-go="…"` mène à un écran.
+
+Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'entrer dans la page.
+
+## Ce que l'appli recommande
+
+- **Erreur n° 1** : type le plus fréquent dans les 200 dernières parties de blitz. Elle ne change que si un autre type la dépasse de 20 %.
+- **Ouverture à renforcer** (`chess/repertoire.js`) : on compare les points marqués à ceux que l'écart Elo laissait attendre. Il faut 8 parties, et les petits nombres sont ramenés vers zéro. Une ouverture sue laisse la place à la suivante.
+- **Révisions** (`data/progress.js`) : 1, 3, 7, 16 puis 35 jours. C'est su après trois réussites espacées.
+- **Plan contre un adversaire** (`chess/scouting.js`) : chaque phrase demande au moins 5 cas et cite le nombre de parties.
+
+## Données sur l'appareil
+
+IndexedDB, base `echecs`. Les clés sont listées en tête de `src/data/storage.js`. **Ne pas les renommer** : elles contiennent l'historique et les analyses déjà enregistrés. Supprimer l'appli de l'écran d'accueil peut effacer ces données.
+
+`data/decembre-2026.json` évite de refaire l'analyse de décembre sur le téléphone : types d'erreurs et numéros de coups, rangés par empreinte de partie, sans nom ni coup.
+
+## Règles de chess.com
+
+L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà provoqué un refus (403, « Archive crawl was too heavy »).
+
+- Une seule requête à la fois, jamais en parallèle.
+- Un mois terminé n'est lu qu'une fois. Le mois en cours, au plus une fois par minute.
+- L'historique et les adversaires suivis (4 au plus, deux fois par jour) se chargent à une requête toutes les 30 secondes, après les parties de l'utilisateur.
+- Au premier 403 ou 429, tout s'arrête pendant 6 heures. **Ne pas contourner cette pause.**
+- chess.com publie une partie terminée avec un délai variable, qu'on ne maîtrise pas. D'où le bouton « Coller un PGN ».
+
+## Mise en cache
+
+Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` à tous les modules, dans l'`importmap` de `index.html`. Sans cela, un téléphone peut mélanger anciens et nouveaux fichiers. **À refaire à chaque ajout de module.**
+
+## Contenu
+
+- `npm run check:openings` et `npm run check:lessons` font relire les coups conseillés par Stockfish.
+- `node tools/make-puzzles.mjs 600 /tmp/a.json 1` fabrique des exercices pendant 600 secondes, puis `node tools/select-puzzles.mjs /tmp/a.json` les réunit. Les positions viennent de parties inventées par le moteur.
+
+## Limites connues
+
+- Les textes expliquent ce qui est vérifiable (prise, menace, protection). Un coup purement stratégique reçoit une phrase simple.
+- L'analyse s'arrête quand l'appli n'est plus à l'écran : iOS ne permet pas de continuer.
+- Les niveaux de l'ordinateur n'ont pas d'Elo mesuré.

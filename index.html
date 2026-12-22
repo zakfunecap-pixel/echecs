@@ -5,101 +5,155 @@
     <title>Mes parties d'échecs</title>
     <meta
       name="description"
-      content="Analyse de parties chess.com : meilleurs coups, erreurs et ouvertures à apprendre."
+      content="Analyse de parties chess.com : meilleurs coups, erreurs, tactique et ouvertures à apprendre."
     />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Échecs" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#7a2540" />
+    <meta name="theme-color" content="#f6f4f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141011" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" href="icon.png" />
-    <meta name="apple-mobile-web-app-title" content="Échecs" />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap"
-    />
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="stylesheet" href="style.css?v=6" />
   </head>
   <body>
+    <!-- Icônes, utilisées par <use href="#i-…"> et par icon() dans src/dom.js -->
+    <svg hidden>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+      <symbol id="i-first" viewBox="0 0 24 24"><path d="M18 5l-7 7 7 7M7 5v14" /></symbol>
+      <symbol id="i-last" viewBox="0 0 24 24"><path d="M6 5l7 7-7 7M17 5v14" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4.5h-4.5" />
+      </symbol>
+      <symbol id="i-paste" viewBox="0 0 24 24">
+        <path d="M9 5H6v15h12V5h-3M9 3.5h6v3H9zM9 11h6M9 15h4" />
+      </symbol>
+      <symbol id="i-people" viewBox="0 0 24 24">
+        <circle cx="9" cy="8.5" r="3.5" />
+        <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.4c2 .7 3.5 2.3 3.5 4.6" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5" />
+      </symbol>
+      <symbol id="i-target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="4.5" />
+        <circle cx="12" cy="12" r=".6" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13" />
+      </symbol>
+      <symbol id="i-pawn" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="3.2" />
+        <path d="M9 11.5h6M10.5 11.5c0 3-1.5 4.5-3 6h9c-1.5-1.5-3-3-3-6M6 20.5h12" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+    </svg>
+
     <header id="top">
-      <button id="back" class="ico" aria-label="Retour aux parties" hidden>‹</button>
+      <button id="back" class="ico" aria-label="Retour" hidden>
+        <svg><use href="#i-back" /></svg>
+      </button>
       <h1 id="title">Mes parties</h1>
-      <button id="goPlay">Jouer</button><button id="add" class="soft">Ajouter</button>
+      <button id="check" class="ico" aria-label="Chercher de nouvelles parties">
+        <svg><use href="#i-refresh" /></svg>
+      </button>
+      <button id="add" class="ico" aria-label="Ajouter des parties">
+        <svg><use href="#i-plus" /></svg>
+      </button>
     </header>
+
     <main>
+      <!-- Accueil : liste des parties -->
       <section id="list">
-        <div id="latest" hidden>
-          <button id="lastGame"></button>
-          <div class="two">
-            <button id="check">Vérifier maintenant</button><button id="clip">Coller une partie</button>
-          </div>
-        </div>
-        <div id="tabs" role="group" aria-label="Filtrer">
-          <button data-f="all" aria-pressed="true">Toutes</button
-          ><button data-f="loss" aria-pressed="false">Défaites</button
-          ><button data-f="win" aria-pressed="false">Victoires</button
-          ><button data-f="draw" aria-pressed="false">Nulles</button>
-        </div>
-        <button id="tip" hidden></button>
         <p id="info" role="status">Chargement de tes parties…</p>
-        <div id="rows"></div>
-        <button id="more" class="soft" hidden>Voir plus de parties</button>
+        <button id="lastGame" class="card" hidden></button>
+        <div class="shortcuts">
+          <button data-go="adversaires">
+            <svg><use href="#i-people" /></svg>Adversaires
+          </button>
+          <button id="clip">
+            <svg><use href="#i-paste" /></svg>Coller un PGN
+          </button>
+        </div>
+        <h2>Toutes les parties</h2>
+        <div id="filters"></div>
+        <div id="rows" class="group"></div>
+        <button id="more" class="wide" hidden>Voir plus de parties</button>
         <p class="fine">
           Analyse : Stockfish 18 (GPLv3), calculée sur ton téléphone. Pièces : Cburnett, CC BY-SA 3.0.
         </p>
       </section>
-      <section id="errors" hidden>
-        <p id="todo" role="status" hidden></p>
-        <div id="bilan"><p>Calcul du bilan…</p></div>
-        <div id="learn"></div>
+
+      <!-- Erreurs, apprendre, adversaires… : écrans de lecture, remplis par src/views/ -->
+      <section id="page" hidden></section>
+
+      <!-- Exercices et entraînement aux ouvertures -->
+      <section id="practice" class="split" hidden>
+        <div class="left">
+          <div id="xProgress" class="meter"><i></i></div>
+          <div id="xBoard" class="bd"></div>
+        </div>
+        <div class="right">
+          <div id="xPanel" aria-live="polite"></div>
+          <div id="xButtons" class="two"></div>
+        </div>
       </section>
+
+      <!-- Partie contre l'ordinateur -->
       <section id="play" hidden>
         <div id="setup">
-          <h2>Contre l'ordinateur</h2>
-          <h3>Ta couleur</h3>
+          <h2>Ta couleur</h2>
           <div id="sSide" class="seg">
-            <button data-i="0" aria-pressed="true">Blancs</button
-            ><button data-i="1" aria-pressed="false">Noirs</button
-            ><button data-i="2" aria-pressed="false">Au hasard</button>
+            <button data-i="0" aria-pressed="true">Blancs</button>
+            <button data-i="1" aria-pressed="false">Noirs</button>
+            <button data-i="2" aria-pressed="false">Au hasard</button>
           </div>
-          <h3>Niveau</h3>
+          <h2>Niveau</h2>
           <div id="sLevel" class="seg"></div>
-          <button id="sGo" class="main big">Commencer</button>
-          <p>
-            Tu peux aussi partir d'une ouverture dans « Mes erreurs », ou d'une de tes erreurs dans une
-            partie.
+          <button id="sGo" class="main big">Commencer la partie</button>
+          <p class="hint">
+            Tu peux aussi partir d'une ouverture, dans « Apprendre », ou d'une de tes fautes, dans une partie
+            analysée.
           </p>
           <h2 id="oTitle" hidden>Tes parties contre l'ordinateur</h2>
-          <div id="oRows"></div>
+          <div id="oRows" class="group"></div>
         </div>
-        <div id="table" hidden>
-          <div>
+        <div id="table" class="split" hidden>
+          <div class="left">
             <p id="pInfo"></p>
             <div id="pBoard" class="bd"></div>
           </div>
-          <div id="pSide">
-            <p id="pState" role="status"></p>
-            <p id="pNote" role="status" hidden></p>
+          <div class="right">
+            <h2 id="pState" role="status"></h2>
+            <p id="pNote" class="note" role="status" hidden></p>
             <button id="pReview" class="main big" hidden>Analyser cette partie</button>
             <div class="two">
-              <button id="pUndo">Annuler</button><button id="pHint">Indice</button
-              ><button id="pResign">Abandonner</button><button id="pNew">Nouvelle partie</button>
+              <button id="pUndo">Annuler</button>
+              <button id="pHint">Indice</button>
+              <button id="pResign">Abandonner</button>
+              <button id="pNew">Nouvelle partie</button>
             </div>
-            <p id="pMoves"></p>
+            <p id="pMoves" class="line"></p>
           </div>
         </div>
       </section>
-      <section id="game" hidden>
-        <div id="left">
+
+      <!-- Analyse d'une partie -->
+      <section id="game" class="split" hidden>
+        <div class="left">
           <div class="pl" id="pTop"></div>
           <div id="bar" aria-hidden="true"><i></i><b></b></div>
           <div id="board" class="bd" role="img" aria-label="Échiquier"></div>
           <div class="pl" id="pBot"></div>
         </div>
-        <div id="right">
+        <div class="right">
           <div id="prog" role="status" hidden>
             <span></span>
-            <div><i></i></div>
+            <div class="meter"><i></i></div>
           </div>
           <div id="verdict" aria-live="polite"></div>
           <section id="why"></section>
@@ -116,63 +170,102 @@
         </div>
       </section>
     </main>
+
     <button id="toast" role="status" hidden></button>
-    <nav id="nav" hidden>
-      <button data-n="first" aria-label="Début">⏮︎</button
-      ><button data-n="prev" aria-label="Coup précédent">◀︎</button
-      ><button data-n="next" aria-label="Coup suivant">▶︎</button
-      ><button data-n="last" aria-label="Fin">⏭︎</button
-      ><button data-n="err" class="err">Erreur suivante</button>
+
+    <!-- Navigation principale, puis navigation dans une partie : une seule des deux est visible -->
+    <nav id="tabs" class="bottom" aria-label="Écrans">
+      <button data-go="" data-tab="list">
+        <svg><use href="#i-list" /></svg>Parties
+      </button>
+      <button data-go="erreurs" data-tab="erreurs">
+        <svg><use href="#i-target" /></svg>Erreurs
+      </button>
+      <button data-go="apprendre" data-tab="apprendre">
+        <svg><use href="#i-book" /></svg>Apprendre
+      </button>
+      <button data-go="jouer" data-tab="jouer">
+        <svg><use href="#i-pawn" /></svg>Jouer
+      </button>
     </nav>
+    <nav id="nav" class="bottom" aria-label="Coups de la partie" hidden>
+      <button data-n="first" aria-label="Début">
+        <svg><use href="#i-first" /></svg>
+      </button>
+      <button data-n="prev" aria-label="Coup précédent">
+        <svg><use href="#i-back" /></svg>
+      </button>
+      <button data-n="next" aria-label="Coup suivant">
+        <svg><use href="#i-next" /></svg>
+      </button>
+      <button data-n="last" aria-label="Fin">
+        <svg><use href="#i-last" /></svg>
+      </button>
+      <button data-n="err" class="err main">Erreur suivante</button>
+    </nav>
+
     <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" hidden>
       <div>
         <h2 id="dlgT">Ajouter des parties</h2>
-        <label for="month">Mois à charger</label>
+        <label for="month">Charger un mois de chess.com</label>
         <div class="two">
-          <select id="month"></select
-          ><button id="load" class="main">Charger ce mois</button>
+          <select id="month"></select>
+          <button id="load" class="main">Charger ce mois</button>
         </div>
-        <p>Tu peux aussi coller le PGN d'une partie.</p>
-        <label for="paste">PGN copié</label><textarea id="paste" rows="6"></textarea>
+        <label for="paste">Ou coller le PGN d'une partie</label>
+        <textarea id="paste" rows="5"></textarea>
         <p id="msg" role="status"></p>
         <div class="two">
-          <button id="close" class="soft">Fermer</button><button id="save" class="main">Ajouter</button>
+          <button id="close">Fermer</button>
+          <button id="save" class="main">Ajouter</button>
         </div>
       </div>
     </div>
+
     <!-- versions:start -->
 <script type="importmap">
 {
   "imports": {
-    "./src/app.js": "./src/app.js?v=5",
-    "./src/background.js": "./src/background.js?v=5",
-    "./src/board.js": "./src/board.js?v=5",
-    "./src/chess/analysis.js": "./src/chess/analysis.js?v=5",
-    "./src/chess/engine.js": "./src/chess/engine.js?v=5",
-    "./src/chess/explore.js": "./src/chess/explore.js?v=5",
-    "./src/chess/lines.js": "./src/chess/lines.js?v=5",
-    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=5",
-    "./src/chess/openings.js": "./src/chess/openings.js?v=5",
-    "./src/chess/opponent.js": "./src/chess/opponent.js?v=5",
-    "./src/chess/stats.js": "./src/chess/stats.js?v=5",
-    "./src/config.js": "./src/config.js?v=5",
-    "./src/data/chesscom.js": "./src/data/chesscom.js?v=5",
-    "./src/data/collection.js": "./src/data/collection.js?v=5",
-    "./src/data/storage.js": "./src/data/storage.js?v=5",
-    "./src/data/sync.js": "./src/data/sync.js?v=5",
-    "./src/dom.js": "./src/dom.js?v=5",
-    "./src/moveInput.js": "./src/moveInput.js?v=5",
-    "./src/state.js": "./src/state.js?v=5",
-    "./src/views/errors.js": "./src/views/errors.js?v=5",
-    "./src/views/game.js": "./src/views/game.js?v=5",
-    "./src/views/importDialog.js": "./src/views/importDialog.js?v=5",
-    "./src/views/list.js": "./src/views/list.js?v=5",
-    "./src/views/play.js": "./src/views/play.js?v=5",
-    "./vendor/chess.js": "./vendor/chess.js?v=5"
+    "./src/app.js": "./src/app.js?v=6",
+    "./src/background.js": "./src/background.js?v=6",
+    "./src/board.js": "./src/board.js?v=6",
+    "./src/chess/analysis.js": "./src/chess/analysis.js?v=6",
+    "./src/chess/engine.js": "./src/chess/engine.js?v=6",
+    "./src/chess/explore.js": "./src/chess/explore.js?v=6",
+    "./src/chess/lines.js": "./src/chess/lines.js?v=6",
+    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=6",
+    "./src/chess/openings.js": "./src/chess/openings.js?v=6",
+    "./src/chess/opponent.js": "./src/chess/opponent.js?v=6",
+    "./src/chess/repertoire.js": "./src/chess/repertoire.js?v=6",
+    "./src/chess/scouting.js": "./src/chess/scouting.js?v=6",
+    "./src/chess/session.js": "./src/chess/session.js?v=6",
+    "./src/chess/stats.js": "./src/chess/stats.js?v=6",
+    "./src/chess/themes.js": "./src/chess/themes.js?v=6",
+    "./src/config.js": "./src/config.js?v=6",
+    "./src/data/chesscom.js": "./src/data/chesscom.js?v=6",
+    "./src/data/collection.js": "./src/data/collection.js?v=6",
+    "./src/data/history.js": "./src/data/history.js?v=6",
+    "./src/data/progress.js": "./src/data/progress.js?v=6",
+    "./src/data/storage.js": "./src/data/storage.js?v=6",
+    "./src/data/sync.js": "./src/data/sync.js?v=6",
+    "./src/dom.js": "./src/dom.js?v=6",
+    "./src/insights.js": "./src/insights.js?v=6",
+    "./src/moveInput.js": "./src/moveInput.js?v=6",
+    "./src/period.js": "./src/period.js?v=6",
+    "./src/state.js": "./src/state.js?v=6",
+    "./src/views/errors.js": "./src/views/errors.js?v=6",
+    "./src/views/game.js": "./src/views/game.js?v=6",
+    "./src/views/importDialog.js": "./src/views/importDialog.js?v=6",
+    "./src/views/learn.js": "./src/views/learn.js?v=6",
+    "./src/views/list.js": "./src/views/list.js?v=6",
+    "./src/views/opponents.js": "./src/views/opponents.js?v=6",
+    "./src/views/play.js": "./src/views/play.js?v=6",
+    "./src/views/practice.js": "./src/views/practice.js?v=6",
+    "./vendor/chess.js": "./vendor/chess.js?v=6"
   }
 }
 </script>
 <!-- versions:end -->
-    <script type="module" src="src/app.js?v=5"></script>
+    <script type="module" src="src/app.js?v=6"></script>
   </body>
 </html>

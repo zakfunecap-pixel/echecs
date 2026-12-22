@@ -1,7 +1,8 @@
 // État partagé par les écrans, et petit système d'événements pour les tenir à jour.
 //
 // Événements : 'games' (liste modifiée), 'analysis' (analyse enregistrée), 'sync' (message de
-// synchronisation), 'progress' (avancement de l'analyse en arrière-plan), 'newGame' (partie arrivée).
+// synchronisation), 'progress' (avancement de l'analyse en arrière-plan), 'newGame' (partie arrivée),
+// 'rivals' (parties d'un adversaire lues), 'progressMade' (exercice ou variante travaillé).
 
 /** @type {Map<string, import('./chess/analysis.js').Game>} Parties chess.com, par identifiant. */
 export const games = new Map();
@@ -12,9 +13,13 @@ export const trainingGames = new Map();
 /** @type {Map<string, {evs: import('./chess/analysis.js').Evaluation[]}>} Analyses, par partie. */
 export const analyses = new Map();
 
+/** @type {Map<string, object[]>} Parties des adversaires suivis contre d'autres joueurs, par pseudo. */
+export const rivalGames = new Map();
+
 export const state = {
-  view: 'list', // 'list' | 'errors' | 'play' | 'game'
+  view: 'list', // écran affiché, voir app.js
   syncMessage: '',
+  rival: '', // adversaire dont la fiche est ouverte : ses parties passent devant à l'analyse
   progress: null, // { id, done, total }
 };
 

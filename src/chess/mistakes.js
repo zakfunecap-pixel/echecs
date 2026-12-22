@@ -61,6 +61,26 @@ export const GROUP_NAME = {
   position: 'Autres erreurs de position',
 };
 
+/** Ce qu'il faut comprendre de chaque type d'erreur. */
+export const GROUP_HELP = {
+  pieces:
+    'Une pièce est partie sur une case attaquée, a été laissée attaquée, ou a perdu sa défense. Avant chaque coup, regarde ce que ton adversaire peut prendre.',
+  tactique:
+    "Ton coup a permis une combinaison : fourchette, clouage, échec suivi d'une prise. Avant chaque coup, cherche les échecs et les prises de ton adversaire.",
+  mat: 'Ton coup a permis un mat forcé. Dès que la dame adverse approche de ton roi, compte ses cases de fuite.',
+  occasion:
+    'Tu pouvais gagner du matériel ou mater, et tu as joué autre chose. Avant de suivre ton plan, regarde tous les échecs et toutes les prises.',
+  position:
+    "Ta position s'est nettement dégradée sans perte immédiate : mauvais échange, roi affaibli, pièce passive. Le détail est dans chaque partie.",
+};
+
+/** Détail affiché dans un groupe qui en réunit plusieurs. */
+export const TYPE_NAME = {
+  piece_mal_posee: 'posée sur une case attaquée',
+  menace_ignoree: 'déjà attaquée, laissée sur place',
+  piece_decouverte: 'privée de sa défense',
+};
+
 /** Ouvertures (voir openings.js) à apprendre selon le groupe d'erreurs dominant. */
 export const ADVICE = {
   pieces: {
@@ -70,17 +90,17 @@ export const ADVICE = {
   },
   tactique: {
     white: 'londres',
-    black: 'caro-kann-avance',
+    black: 'caro-kann',
     why: "Le centre reste solide et peu de lignes s'ouvrent tôt : tu as moins de coups tactiques à surveiller en début de partie.",
   },
   mat: {
     white: 'londres',
-    black: 'e5-roque',
+    black: 'e5',
     why: 'Tu roques vite et un cavalier garde ton roi : les attaques de mat arrivent plus tard.',
   },
   occasion: {
     white: 'italienne',
-    black: 'e5-classique',
+    black: 'e5',
     why: "Le jeu est ouvert et les combinaisons arrivent souvent : tu t'entraînes à repérer les coups gagnants.",
   },
 };

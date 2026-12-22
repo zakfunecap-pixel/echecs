@@ -6,6 +6,7 @@ import {
   chancesFor,
   formatScore,
   french,
+  matesAgainst,
   moveLabel,
   plies,
   positionsOf,
@@ -285,19 +286,20 @@ function drawMovePanel(move) {
   $('verdict').innerHTML = `
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(comment)}</p>
-    ${isBest || !move.text ? '' : bestLineText(move, before)}
+    ${isBest || !move.text ? '' : bestLineText(move, before, after)}
     <div class="two">${buttons.join('')}</div>`;
 }
 
 const lineText = (moves) => moves.map((move) => esc(french(move.san))).join(' ');
 
 /** Résumé du meilleur coup, sans avoir à ouvrir la suite. */
-function bestLineText(move, evaluation) {
+function bestLineText(move, evaluation, after) {
   const { moves, notes, summary } = explainLine(move.before, evaluation, view.game.side);
   if (!moves.length) return '';
+  const avoidsMate = matesAgainst(after, move.color) && !matesAgainst(evaluation, move.color);
   const idea = notes[0].replace(/^(Ton coup|Sa réponse) /, '');
   return `
-    <p><strong>${esc(french(moves[0].san))}</strong> ${esc(idea)} ${esc(summary)}</p>
+    <p><strong>${esc(french(moves[0].san))}</strong> ${esc(idea)} ${avoidsMate ? 'Il évite le mat. ' : ''}${esc(summary)}</p>
     <p class="line">La suite : ${lineText(moves)}</p>`;
 }
 

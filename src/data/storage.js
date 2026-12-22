@@ -3,11 +3,13 @@
 // Clés utilisées. Ne pas les renommer : elles contiennent les données déjà enregistrées.
 //   mois/AAAA/MM   { pgns, at }   parties d'un mois lues sur chess.com
 //   mois/ajouts    { pgns, at }   parties collées à la main
+//   joueur/<nom>/AAAA/MM   { pgns, at }   parties d'un adversaire suivi
 //   an/<partie>    { evs }        analyse Stockfish
 //   ordi/<partie>  partie jouée contre l'ordinateur
 //   jeu            partie en cours contre l'ordinateur
 //   niveau         dernier niveau choisi
 //   conseil        dernier groupe d'erreurs conseillé
+//   rev/<exercice> révision espacée, voir progress.js
 //   pause          date avant laquelle ne plus interroger chess.com
 
 const database = new Promise((resolve, reject) => {

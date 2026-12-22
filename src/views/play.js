@@ -303,7 +303,6 @@ export async function initPlayView() {
     const side = ['w', 'b', Math.random() < 0.5 ? 'w' : 'b'][chosen('sSide')];
     startTraining({ side, level: chosen('sLevel') });
   };
-  $('goPlay').onclick = () => (location.hash = 'jouer');
   $('oRows').onclick = openRow;
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;

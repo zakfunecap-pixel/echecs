@@ -1,0 +1,101 @@
+// Liste, chargement automatique, analyse et essai de coups.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { makeGame, makeHistory, QUEEN_BLUNDER } from '../games.js';
+import { openApp } from './helpers.js';
+
+test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli', async () => {
+  const first = makeGame({ id: 'premiere', opponent: 'Bruno', outcome: 'win' });
+  const app = await openApp({ months: { '2026/12': [first] } });
+  const { page } = app;
+  await app.waitText('#lastGame', /Bruno/);
+  assert.deepEqual(app.requests, ['smarter_93 2026/12']);
+
+  const lost = makeGame({ id: 'nouvelle', moves: QUEEN_BLUNDER, date: '2026.12.22' });
+  app.months['2026/12'] = [first, lost];
+  await app.leaveAndReturn(5);
+  await app.waitText('#lastGame', /Perdu.*Alice|Alice/);
+  await app.waitText('#lastGame', /tournant : 3\. Dxf7\+/); // analysée sans rien toucher
+  assert.deepEqual(app.errors, []);
+  await page.click('#lastGame');
+  await app.waitText('#why', /Pourquoi tu as perdu/);
+  await app.close();
+});
+
+test('s’arrête plusieurs heures quand chess.com refuse', async () => {
+  const app = await openApp({ months: { '2026/12': [makeGame({ id: 'une' })] } });
+  await app.waitText('#lastGame', /Alice/);
+  app.status = 403;
+  await app.leaveAndReturn(5);
+  await app.waitText('#info', /demande de patienter/);
+  const count = app.requests.length;
+  await app.leaveAndReturn(30);
+  await app.waitText('#info', /demande de patienter/);
+  assert.equal(app.requests.length, count, 'aucune requête pendant la pause');
+  app.status = 200;
+  await app.leaveAndReturn(6 * 60);
+  await app.waitText('#info', /vérifié à/);
+  await app.close();
+});
+
+test('colle une partie sans créer de doublon', async () => {
+  const app = await openApp({ months: { '2026/12': [makeGame({ id: 'une' })] } });
+  const { page } = app;
+  await app.waitText('#lastGame', /Alice/);
+  const pasted = makeGame({ id: 'copie', opponent: 'Chloe', moves: QUEEN_BLUNDER, date: '2026.12.21' });
+  const text = pasted.pgn.replace(/\[Link.*\n/, '');
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+  await page.click('#clip');
+  await app.waitText('#lastGame', /Chloe/);
+  assert.equal(await page.locator('#rows .row').count(), 2);
+  app.months['2026/12'].push(pasted);
+  await app.leaveAndReturn(5);
+  await app.waitText('#info', /1 nouvelle, vérifié/);
+  assert.equal(await page.locator('#rows .row').count(), 2);
+  await app.close();
+});
+
+test('filtre par période et par résultat', async () => {
+  const history = makeHistory();
+  const app = await openApp({ months: { '2026/12': history } });
+  const { page } = app;
+  await app.waitText('#filters', /40 parties/);
+  await page.selectOption('#filters select', '2026/11');
+  await app.waitText('#filters', /10 parties/);
+  await page.click('#filters [data-outcome=win]');
+  const results = await page.locator('#rows .res').allInnerTexts();
+  assert.ok(results.length > 0 && results.every((text) => text === 'Gagné'));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await app.close();
+});
+
+test('depuis une faute : suite expliquée, puis essai de ses propres coups', async () => {
+  const game = makeGame({ id: 'dame', moves: QUEEN_BLUNDER, date: '2026.12.20' });
+  const app = await openApp({ months: { '2026/12': [game] } });
+  const { page } = app;
+  await app.waitText('#lastGame', /Alice/);
+  await app.go('g-dame');
+  await app.waitText('#verdict', /3\. Dxf7\+ Gaffe/);
+  assert.match(await app.text('#verdict'), /La suite :/);
+
+  await page.click('[data-act=best]');
+  await app.waitText('#verdict', /Toute la suite/);
+  await page.click('[data-act=step]');
+  assert.match(await app.text('#verdict'), /Ton coup/);
+  await page.click('[data-act=quit]');
+
+  await page.click('[data-act=explore]');
+  await app.tap('#board', 'h5', 'f7'); // la même faute
+  await app.waitText('#verdict', /Dxf7\+ Gaffe/);
+  await app.waitText('#verdict', /L'ordinateur répond Rxf7/);
+  await page.click('[data-act=undo]');
+  await app.tap('#board', 'f1', 'c4');
+  await app.waitText('#verdict', /Fc4 (Très bon|Bon) coup/);
+  await app.waitText('#verdict', /À toi\./);
+  await page.click('[data-act=hint]');
+  await page.waitForSelector('#board > svg');
+  await page.click('[data-act=quit]');
+  await app.waitText('#verdict', /3\. Dxf7\+ Gaffe/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});

@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseGame } from '../../src/chess/analysis.js';
+import { explainLine } from '../../src/chess/lines.js';
+import { adviceFor } from '../../src/chess/mistakes.js';
+import { pickMove } from '../../src/chess/opponent.js';
+import { chooseOpenings, openingOf, openingResults } from '../../src/chess/repertoire.js';
+import { planAgainst, scout } from '../../src/chess/scouting.js';
+import { USERNAME } from '../../src/config.js';
+import { monthKey } from '../../src/data/chesscom.js';
+import { pastMonths } from '../../src/data/history.js';
+import { nextReview } from '../../src/data/progress.js';
+import { makeGame, makeHistory } from '../games.js';
+
+const history = makeHistory()
+  .map(({ pgn }) => parseGame(pgn, USERNAME))
+  .sort((a, b) => b.end - a.end);
+const DAY = 24 * 3600_000;
+
+test('reconnaît l’ouverture d’une partie', () => {
+  const idOf = (side, moves) =>
+    openingOf(parseGame(makeGame({ id: moves.replaceAll(' ', '-'), side, moves }).pgn, USERNAME));
+  assert.equal(idOf('w', 'd4 e5 dxe5 Nc6'), 'englund');
+  assert.equal(idOf('w', 'd4 e6 c4 d5'), 'gambit-dame');
+  assert.equal(idOf('b', 'e4 c5 Nf3 Nc6 d4 cxd4'), 'sicilienne-ouverte');
+  assert.equal(idOf('b', 'e4 c5 Nf3 Nc6 Bc4 e6'), 'sicilienne-fou');
+  assert.equal(idOf('b', 'h3 c5 Nf3 Nc6'), 'debuts-rares');
+});
+
+test('met en avant l’ouverture où les résultats sont faibles, et l’écart habituel', async () => {
+  const results = await openingResults({ recent: history, errors: [] });
+  const weak = results.get('d4-e6');
+  assert.equal(weak.count, 10);
+  assert.equal(weak.score, 0);
+  assert.ok(weak.isWeak);
+  assert.equal(weak.deviation.played.san, 'e3');
+  assert.equal(weak.deviation.expected.san, 'c4');
+
+  const choices = chooseOpenings(results, 'pieces', () => false);
+  assert.deepEqual(choices[0], { id: 'd4-e6', reason: 'weak' });
+  assert.ok(choices.some((choice) => choice.id === 'caro-kann' && choice.reason === 'new'));
+  // Une fois sue, elle laisse la place à une autre.
+  const later = chooseOpenings(results, 'pieces', (id) => id === 'd4-e6');
+  assert.ok(!later.some((choice) => choice.id === 'd4-e6'));
+});
+
+test('le conseil ne change pas pour un petit écart', () => {
+  assert.equal(adviceFor({ pieces: 30, tactique: 33 }, 'pieces'), 'pieces');
+  assert.equal(adviceFor({ pieces: 30, tactique: 40 }, 'pieces'), 'tactique');
+  assert.equal(adviceFor({ position: 90, mat: 2 }), 'mat');
+});
+
+test('espace les révisions réussies et ramène vite les échecs', () => {
+  const start = { level: 0, due: 0, tries: 0, last: 0 };
+  const first = nextReview(start, true, 1000);
+  assert.deepEqual([first.level, first.due], [1, 1000 + DAY]);
+  const early = nextReview(first, true, 2000);
+  assert.equal(early.level, 1, 'réviser en avance ne fait pas monter');
+  const second = nextReview(first, true, first.due);
+  assert.equal(second.due, first.due + 3 * DAY);
+  assert.deepEqual([nextReview(second, false, 5).level, nextReview(second, false, 5).due], [1, 5]);
+});
+
+test('explique une suite sans inventer', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
+  const { notes } = explainLine(fen, { cp: 20, best: 'f1c4', pv: ['f1c4', 'g7g6', 'h5f3'] }, 'w');
+  assert.match(notes[0], /menace mat par Dxf7#/);
+  assert.match(notes[1], /Sa réponse attaque la dame en h5/);
+  assert.match(notes[2], /met la dame à l'abri/);
+});
+
+test('l’ordinateur le plus fort joue toujours le meilleur coup', () => {
+  const moves = [
+    { move: 'a', cp: 50 },
+    { move: 'b', cp: -300 },
+  ];
+  assert.equal(pickMove(moves, 0, 0.99), 'a');
+  assert.equal(pickMove(moves, 1000, 0.99), 'b');
+  assert.equal(pickMove(moves, 10, 0.99), 'a');
+});
+
+test('ne donne pas de conseil contre un adversaire sans assez de parties', () => {
+  const duels = history.filter((game) => game.opp === 'David').slice(0, 3);
+  assert.deepEqual(planAgainst(scout('David', duels, [], new Map())), { attack: [], defend: [] });
+});
+
+test('repère le début le moins réussi d’un adversaire', () => {
+  const games = Array.from({ length: 12 }, (_, i) =>
+    makeGame({
+      id: `duel${i}`,
+      side: 'w',
+      moves: i < 6 ? 'd4 e6 c4 d5' : 'd4 d5 c4 c6',
+      outcome: i < 6 ? 'win' : 'loss',
+    }),
+  ).map(({ pgn }) => parseGame(pgn, USERNAME));
+  const portrait = scout('Alice', games, [], new Map());
+  assert.equal(portrait.asBlack.length, 2);
+  const { attack, defend } = planAgainst(portrait);
+  assert.match(attack.join(), /1\. d4 e6 \(0 % des points sur 6 parties/);
+  assert.match(defend.join(), /1\. d4 d5 \(100 % des points sur 6 parties/);
+});
+
+test('liste les mois de l’historique, sans le mois en cours', () => {
+  const now = new Date('2026-12-22T10:00:00Z');
+  const months = pastMonths(now);
+  assert.equal(monthKey(now), '2026/12');
+  assert.equal(months[0], '2026/11');
+  assert.equal(months.at(-1), '2025/05');
+});

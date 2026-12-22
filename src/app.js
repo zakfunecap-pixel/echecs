@@ -1,62 +1,207 @@
 // Point d'entrée : prépare les écrans, puis affiche celui que désigne l'adresse.
 //
-//   #            liste des parties
-//   #erreurs     bilan des erreurs
-//   #jouer       partie contre l'ordinateur
-//   #g-<partie>  analyse d'une partie
+//   #                        liste des parties
+//   #g-<partie>              analyse d'une partie
+//   #adversaires             liste des adversaires, puis #adversaire-<pseudo>
+//   #erreurs                 bilan des erreurs, puis #erreurs-<type>
+//   #apprendre               séance du jour, ouvertures et leçons
+//   #ouvertures              tout le répertoire, puis #ouverture-<ouverture>
+//   #lecon-<leçon>           leçon de tactique ou de stratégie
+//   #seance-<source>         entraînement, voir chess/session.js
+//   #jouer                   partie contre l'ordinateur
 import { restartBackground, runBackground, stopBackground } from './background.js';
 import { loadPieces } from './board.js';
+import { GROUP_NAME } from './chess/mistakes.js';
+import { OPENINGS } from './chess/openings.js';
+import { LESSONS } from './chess/themes.js';
 import { loadStored } from './data/collection.js';
+import { loadRivals } from './data/history.js';
+import { loadProgress } from './data/progress.js';
 import { startSync } from './data/sync.js';
-import { $, OUTCOME } from './dom.js';
-import { findGame, on, state, trainingGames } from './state.js';
-import { drawErrors, initErrorsView } from './views/errors.js';
+import { $, openRow, OUTCOME } from './dom.js';
+import { findGame, on, state } from './state.js';
+import { drawErrorGroup, drawErrors } from './views/errors.js';
 import { closeGame, gameTitle, initGameView, openGame } from './views/game.js';
 import { initImportDialog } from './views/importDialog.js';
+import { drawLearn, drawLesson, drawOpening, drawOpenings } from './views/learn.js';
 import { drawList, initListView } from './views/list.js';
+import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { initPlayView, openPlay } from './views/play.js';
+import { closePractice, initPracticeView, openPractice } from './views/practice.js';
 
-const TITLES = { list: 'Mes parties', errors: 'Mes erreurs', play: 'Jouer' };
-const HASH_OF = { list: '', errors: 'erreurs', play: 'jouer' };
+/**
+ * Écrans de lecture, affichés dans #page. Chaque fonction rend du HTML, ou :
+ *   { html, title, draw (après affichage), actions (boutons data-act), more, filter }
+ * ou null si l'élément demandé n'existe pas.
+ */
+const PAGES = {
+  erreurs: (group) => (group ? GROUP_NAME[group] && drawErrorGroup(group) : drawErrors()),
+  apprendre: drawLearn,
+  ouvertures: drawOpenings,
+  ouverture: (id) => OPENINGS[id] && drawOpening(id),
+  lecon: (id) => LESSONS[id] && drawLesson(id),
+  adversaires: drawOpponents,
+  adversaire: (name) => drawOpponent(decodeURIComponent(name)),
+};
+const TITLES = { erreurs: 'Mes erreurs', apprendre: 'Apprendre', ouvertures: 'Mes ouvertures' };
+const TABS = ['', 'erreurs', 'apprendre', 'jouer'];
+const SECTIONS = { list: 'list', page: 'page', practice: 'practice', play: 'play', game: 'game' };
 
-let listScroll = 0;
-let backTo = 'list'; // écran où ramène « retour » depuis une partie
+let trail = ['']; // écrans traversés depuis l'onglet, pour le bouton retour
+const scrolls = new Map(); // position de défilement par écran
+let page = null; // écran de lecture affiché : { hash, … }
+let drawing = 0;
 let wantedPly = null; // demi-coup à montrer dans la prochaine partie ouverte
+
+const go = (hash) => (location.hash = hash);
+
+function openAt(gameId, ply) {
+  wantedPly = ply;
+  go(`g-${gameId}`);
+}
+
+/** Tient à jour le chemin de retour. @returns {boolean} true si on revient en arrière */
+function updateTrail(hash) {
+  if (TABS.includes(hash)) {
+    const isBack = trail.at(-2) === hash;
+    trail = [hash];
+    return isBack;
+  }
+  if (trail.at(-2) === hash) {
+    trail.pop();
+    return true;
+  }
+  if (trail.at(-1) !== hash) trail.push(hash);
+  return false;
+}
+
+function showSection(view, { title, tab = null }) {
+  state.view = view;
+  for (const [name, id] of Object.entries(SECTIONS)) $(id).hidden = name !== view;
+  $('title').textContent = title;
+  $('tabs').hidden = tab === null;
+  for (const button of $('tabs').children) {
+    if (button.dataset.go === tab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  $('nav').hidden = view !== 'game';
+  $('back').hidden = tab !== null;
+  $('check').hidden = $('add').hidden = view !== 'list';
+  $('toast').hidden = true;
+}
+
+let currentHash = null;
 
 function route() {
   const hash = location.hash.slice(1);
-  const game = hash.startsWith('g-') && findGame(hash.slice(2));
-  const next = game ? 'game' : hash === 'erreurs' ? 'errors' : hash === 'jouer' ? 'play' : 'list';
-  const previous = state.view;
-  if (previous === 'list' && next !== 'list') listScroll = scrollY;
-  if (game && previous !== 'game') {
-    backTo = trainingGames.has(game.id) ? 'play' : previous;
-  }
-  state.view = next;
+  if (currentHash !== null) scrolls.set(currentHash, scrollY);
+  currentHash = hash;
+  const isBack = updateTrail(hash);
+  const [, name, key] = hash.match(/^([a-z]*)-?(.*)$/);
+  const scroll = isBack || hash === '' ? scrolls.get(hash) || 0 : 0;
 
-  for (const view of ['list', 'errors', 'play', 'game']) $(view).hidden = view !== next;
-  $('nav').hidden = next !== 'game';
-  $('back').hidden = next === 'list';
-  $('add').hidden = $('goPlay').hidden = next !== 'list';
-  $('toast').hidden = true;
-  $('title').textContent = game ? gameTitle(game) : TITLES[next];
+  page = null;
+  $('dlg').hidden = true;
+  if (name !== 'g') closeGame();
+  if (name !== 'seance' && name !== 'g') closePractice();
+  if (name !== 'adversaire') state.rival = '';
 
+  const game = name === 'g' && findGame(key);
   if (game) {
+    showSection('game', { title: gameTitle(game) });
     openGame(game, wantedPly);
     wantedPly = null;
     return;
   }
-  closeGame();
-  if (next === 'play') {
+  if (name === 'seance') {
+    showSection('practice', { title: 'Entraînement' });
+    scrollTo(0, 0);
+    openPractice(key).then((title) => title && currentHash === hash && ($('title').textContent = title));
+    return;
+  }
+  if (name === 'jouer') {
+    showSection('play', { title: 'Jouer', tab: 'jouer' });
     scrollTo(0, 0);
     stopBackground();
     openPlay();
     return;
   }
-  if (next === 'list') drawList();
-  scrollTo(0, next === 'list' ? listScroll : 0);
-  drawErrors();
+  if (PAGES[name]) {
+    const isTab = TABS.includes(hash);
+    showSection('page', { title: TITLES[name] || '', tab: isTab ? hash : null });
+    $('page').innerHTML = '<p class="empty">Un instant…</p>';
+    page = { hash, name, key };
+    drawPage(scroll);
+  } else {
+    showSection('list', { title: 'Mes parties', tab: '' });
+    drawList();
+    scrollTo(0, scroll);
+  }
   runBackground();
+}
+
+/** @param {number} [scroll] position à rétablir ; sans elle, l'écran est redessiné sur place */
+async function drawPage(scroll) {
+  const target = page;
+  const my = ++drawing;
+  const result = await PAGES[target.name](target.key);
+  if (my !== drawing || page !== target) return;
+  if (!result) {
+    go('');
+    return;
+  }
+  const content = typeof result === 'string' ? { html: result } : result;
+  Object.assign(target, { draw: null, actions: {}, more: null, filter: null }, content);
+  const position = scroll ?? scrollY;
+  $('page').innerHTML = content.html;
+  content.draw?.();
+  if (content.title) $('title').textContent = content.title;
+  scrollTo(0, position);
+}
+
+/** Redessine l'écran de lecture quand ses données changent, sans gêner une saisie en cours. */
+let refreshTimer = 0;
+function refreshPage() {
+  // Une leçon ou une ouverture garde sa place dans l'exemple : rien n'y change en direct.
+  if (!page || ['lecon', 'ouverture'].includes(page.name)) return;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (page && !$('page').contains(document.activeElement?.closest('select,input'))) drawPage();
+  }, 400);
+}
+
+function initPage() {
+  // Tout élément portant data-go mène à un écran.
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-go]');
+    if (link) go(link.dataset.go);
+  });
+  $('page').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || !page) return;
+    const { act, game, ply, id } = button.dataset;
+    if (act) page.actions[act]?.();
+    else if (game) openAt(game, +ply);
+    else if (id) openRow(event);
+    else if ('more' in button.dataset) {
+      page.more();
+      drawPage();
+    }
+  });
+  $('page').addEventListener('change', (event) => {
+    if (event.target.dataset.filter !== 'period') return;
+    page.filter({ period: event.target.value });
+    event.target.blur();
+    drawPage();
+  });
+  $('page').addEventListener('input', async (event) => {
+    if (event.target.id !== 'search') return;
+    page.filter({ name: event.target.value });
+    await drawPage();
+    const search = $('search');
+    search?.focus();
+    search?.setSelectionRange(search.value.length, search.value.length);
+  });
 }
 
 /** Prévient qu'une partie est arrivée pendant qu'on regarde autre chose. */
@@ -65,24 +210,25 @@ function announce(game) {
   $('toast').textContent =
     `Nouvelle partie : ${OUTCOME[game.outcome].toLowerCase()} contre ${game.opp}. Voir l'analyse`;
   $('toast').hidden = false;
-  $('toast').onclick = () => (location.hash = `g-${game.id}`);
+  $('toast').onclick = () => go(`g-${game.id}`);
 }
 
 async function start() {
   loadPieces();
+  initPage();
   initListView();
   initImportDialog();
   initGameView();
   initPlayView();
-  initErrorsView((id, ply) => {
-    wantedPly = ply;
-    location.hash = `g-${id}`;
-  });
-  $('back').onclick = () => (location.hash = state.view === 'game' ? HASH_OF[backTo] : '');
+  initPracticeView(openAt);
+  $('back').onclick = () => go(trail.at(-2) ?? '');
 
-  await loadStored();
+  await Promise.all([loadStored(), loadProgress()]);
+  await loadRivals();
   addEventListener('hashchange', route);
   on('games', restartBackground);
+  on('rivals', restartBackground);
+  for (const event of ['games', 'analysis', 'rivals']) on(event, refreshPage);
   on('newGame', announce);
   document.addEventListener('visibilitychange', () => !document.hidden && runBackground());
   route();
