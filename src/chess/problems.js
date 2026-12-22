@@ -15,23 +15,64 @@ const NEAR_BANDS = 4; // tranches les plus proches du score
 const NEAR_PACKS = 5;
 const WEAK_SHARE = 0.5; // part des problèmes choisis dans les points faibles, en mélange
 
-/** Thèmes proposés : nom affiché, et type d'erreur qu'ils corrigent (voir GROUP_NAME dans mistakes.js). */
+/** Thèmes proposés : nom affiché, type d'erreur qu'ils corrigent (GROUP_NAME dans
+ * mistakes.js), et idée à retenir. */
 export const THEMES = {
-  hangingPiece: { name: 'Pièce sans défense', groups: ['occasion', 'pieces'] },
-  fork: { name: 'Fourchette', groups: ['tactique', 'occasion'] },
-  pin: { name: 'Clouage', groups: ['tactique'] },
-  skewer: { name: 'Enfilade', groups: ['tactique'] },
-  discoveredAttack: { name: 'Découverte', groups: ['tactique'] },
-  trappedPiece: { name: 'Pièce piégée', groups: ['pieces', 'tactique'] },
-  defensiveMove: { name: 'Bien défendre', groups: ['pieces', 'position'] },
-  deflection: { name: 'Déviation', groups: ['tactique'] },
-  sacrifice: { name: 'Sacrifice', groups: ['occasion'] },
+  hangingPiece: {
+    name: 'Pièce sans défense',
+    groups: ['occasion', 'pieces'],
+    idea: 'Une pièce que rien ne protège se prend.',
+  },
+  fork: {
+    name: 'Fourchette',
+    groups: ['tactique', 'occasion'],
+    idea: 'C’est une fourchette : une seule pièce attaque deux cibles à la fois.',
+  },
+  pin: {
+    name: 'Clouage',
+    groups: ['tactique'],
+    idea: 'C’est un clouage : la pièce ne peut pas bouger sans découvrir plus important derrière elle.',
+  },
+  skewer: {
+    name: 'Enfilade',
+    groups: ['tactique'],
+    idea: 'C’est une enfilade : la pièce attaquée doit partir, et celle de derrière tombe.',
+  },
+  discoveredAttack: {
+    name: 'Découverte',
+    groups: ['tactique'],
+    idea: 'C’est une découverte : une pièce s’écarte et ouvre la ligne d’une autre.',
+  },
+  trappedPiece: {
+    name: 'Pièce piégée',
+    groups: ['pieces', 'tactique'],
+    idea: 'La pièce attaquée n’a plus de case sûre où aller.',
+  },
+  defensiveMove: {
+    name: 'Bien défendre',
+    groups: ['pieces', 'position'],
+    idea: 'Ici, la priorité était de bien défendre.',
+  },
+  deflection: {
+    name: 'Déviation',
+    groups: ['tactique'],
+    idea: 'C’est une déviation : tu forces une pièce à quitter ce qu’elle gardait.',
+  },
+  sacrifice: {
+    name: 'Sacrifice',
+    groups: ['occasion'],
+    idea: 'C’est un sacrifice : tu donnes du matériel, et la suite te rend plus.',
+  },
   mateIn1: { name: 'Mat en 1', groups: ['mat'] },
   mateIn2: { name: 'Mat en 2', groups: ['mat'] },
   mateIn3: { name: 'Mat en 3', groups: ['mat'] },
-  backRankMate: { name: 'Mat du couloir', groups: ['mat'] },
+  backRankMate: {
+    name: 'Mat du couloir',
+    groups: ['mat'],
+    idea: 'Le roi est coincé sur sa dernière rangée par ses propres pions.',
+  },
   kingsideAttack: { name: 'Attaque du roi', groups: ['mat'] },
-  promotion: { name: 'Promotion', groups: ['finale'] },
+  promotion: { name: 'Promotion', groups: ['finale'], idea: 'Le pion qui arrive au bout change tout.' },
   endgame: { name: 'Finale', groups: ['finale'] },
 };
 
@@ -125,10 +166,14 @@ export async function findProblem({ id, pack }) {
   return (await loadPack(pack)).find((problem) => problem.id === id);
 }
 
-/**
- * Problèmes de plus en plus durs pour la série éclair, au format des exercices : on ne demande que le premier
- * coup, et `last` est celui de l'adversaire juste avant.
- */
+/** Un problème au format des exercices ; `last` est le coup de l'adversaire juste avant. */
+export function toExercise({ fen, moves }) {
+  const chess = new Chess(fen);
+  const last = chess.move(fromUci(moves[0]));
+  return { fen: chess.fen(), line: moves.slice(1), last };
+}
+
+/** Problèmes de plus en plus durs, pour la série éclair. */
 export async function risingProblems(rating, count, random = Math.random) {
   const seen = new Set();
   const list = [];
@@ -138,11 +183,7 @@ export async function risingProblems(rating, count, random = Math.random) {
     seen.add(problem.id);
     list.push(problem);
   }
-  return list.map(({ fen, moves }) => {
-    const chess = new Chess(fen);
-    const last = chess.move(fromUci(moves[0]));
-    return { fen: chess.fen(), line: moves.slice(1), last };
-  });
+  return list.map(toExercise);
 }
 
 /** Vitesse d'ajustement : rapide au début, le temps de trouver le bon niveau. */

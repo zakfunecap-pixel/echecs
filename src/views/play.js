@@ -1,4 +1,5 @@
 // Écran « Jouer » : partie contre l'ordinateur, libre, depuis une ouverture ou depuis une position.
+import { sentence } from '../chess/why.js';
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
@@ -240,10 +241,11 @@ async function showHint() {
   table.isHelped = true;
   save();
   try {
-    const move = expected ? new Chess(chess.fen()).move(expected) : fromUci(await hintMove(chess.fen()));
+    const move = new Chess(chess.fen()).move(expected || fromUci(await hintMove(chess.fen())));
     if (my !== token) return;
     back = 0;
     arrow = { from: move.from, to: move.to };
+    note = sentence(move, chess.history({ verbose: true }).at(-1));
   } catch {
     note = "L'indice n'a pas pu être calculé.";
   }

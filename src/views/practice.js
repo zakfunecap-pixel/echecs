@@ -2,14 +2,15 @@
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { arrowLegend, drawBoard } from '../board.js';
-import { finalEvaluation, fromUci, gradeMove, matesFor } from '../chess/analysis.js';
+import { fromUci, gradeMove, matesFor } from '../chess/analysis.js';
 import { createContinuation } from '../chess/continuation.js';
-import { evaluate } from '../chess/engine.js';
 import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { recordReview, reviewOf } from '../data/progress.js';
 import { $, esc, stepButtons } from '../dom.js';
+import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
+import { createWhy } from '../chess/why.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { startTraining } from './play.js';
@@ -123,13 +124,12 @@ function browse(back) {
   draw();
 }
 
-/** Coups qui mènent à la position : ceux de la variante récitée, ou ceux de la partie. */
-const pastMoves = () =>
-  item().kind === 'line' ? session.chess.history({ verbose: true }) : item().history || [];
+/** Tous les coups qui mènent à la position affichée : ceux de la partie, puis ceux de l'exercice. */
+const pastMoves = () => [...(item().history || []), ...session.chess.history({ verbose: true })];
 
 /** Position passée à montrer, ou null si l'on est sur celle de l'exercice. */
 function pastView() {
-  if (session.mode !== 'play' || !session.back) return null;
+  if (!session.back) return null;
   const history = pastMoves();
   const index = history.length - session.back; // coups déjà joués à cet endroit
   const last = history[index - 1];
@@ -138,7 +138,7 @@ function pastView() {
     last,
     arrow: null,
     title: last ? capital(spoken(last.san)) : 'Début de la partie',
-    text: last ? (last.color === item().side ? 'Ton coup.' : 'Le coup de ton adversaire.') : '',
+    text: last ? (last.color === sideOf(item()) ? 'Ton coup.' : 'Le coup de ton adversaire.') : '',
   };
 }
 
@@ -151,7 +151,13 @@ function skipLead() {
 
 function finishItem(title, text) {
   const { epilogue } = item();
-  Object.assign(session, { mode: 'done', title, text: epilogue ? `${text} ${epilogue}` : text, arrow: null });
+  Object.assign(session, {
+    mode: 'done',
+    back: 0,
+    title,
+    text: epilogue ? `${text} ${epilogue}` : text,
+    arrow: null,
+  });
   if (session.clean) session.right++;
   recordReview(item().id, session.clean);
   draw();
@@ -176,15 +182,6 @@ function next() {
 }
 
 // ---------- Trouver le bon coup ----------
-
-const evaluations = new Map();
-async function analysisOf(fen) {
-  if (!evaluations.has(fen)) {
-    const known = finalEvaluation(fen);
-    evaluations.set(fen, known ? { ...known, over: true, best: '', pv: [] } : await evaluate(fen));
-  }
-  return evaluations.get(fen);
-}
 
 /** Nombre de demi-coups à trouver : jusqu'au mat pour un mat, un seul sinon. */
 const isMateTheme = () => item().needsMate;
@@ -226,6 +223,7 @@ async function tryPuzzleMove(move) {
   }
   session.clean = false;
   session.isBad = true;
+  if (played.before === item().fen) session.tried = played.lan;
   session.title = `${session.title} : pas encore`;
   session.text =
     graded.text?.replace(/ ?Le meilleur coup était [^.]*\.| ?[^.]* gagnait [^.]*\./g, '') || 'Il y a mieux.';
@@ -253,7 +251,7 @@ async function replyToMate(my) {
 
 /** Explication du meilleur coup et de sa suite, en rappelant le coup joué s'il est différent. */
 function solutionText(fen, played = null) {
-  const evaluation = evaluations.get(fen);
+  const evaluation = knownAnalysis(fen);
   if (!evaluation?.pv.length) return '';
   const { moves, notes, summary } = explainLine(fen, evaluation, item().side);
   const best = spoken(moves[0].san);
@@ -291,6 +289,7 @@ async function showSolution() {
   const fen = chess.fen();
   Object.assign(session, {
     mode: 'wait',
+    back: 0,
     clean: false,
     last: null,
     arrow: null,
@@ -455,12 +454,38 @@ function follow() {
   const fen = session.chess.fen();
   session.follow = createContinuation({
     fen,
-    pv: evaluations.get(fen)?.pv,
+    pv: knownAnalysis(fen)?.pv,
     side: sideOf(item()),
     onChange: draw,
   });
-  Object.assign(session, { mode: 'follow', arrow: null });
+  Object.assign(session, { mode: 'follow', back: 0, arrow: null });
   session.follow.next();
+}
+
+// ---------- Pourquoi ce coup ? ----------
+
+/** Position et coup dont on demande la raison. */
+function whyOptions() {
+  const { kind, line, move } = item();
+  if (kind === 'line') {
+    const rest = line.moves.slice(session.step);
+    return { fen: session.chess.fen(), moves: rest.map(({ lan }) => lan), idea: rest[0].note };
+  }
+  if (kind === 'judge') return { fen: move.before, tried: move.uci };
+  return { fen: item().fen, tried: session.tried || item().played?.uci || '' };
+}
+
+function openWhy() {
+  const { mode } = session;
+  input.reset();
+  session.why = createWhy({ ...whyOptions(), analyse: analysisOf, onChange: () => session?.why && draw() });
+  Object.assign(session, { mode: 'why', back: 0, modeBefore: mode });
+  draw();
+}
+
+function closeWhy() {
+  Object.assign(session, { mode: session.modeBefore, back: 0, why: null });
+  draw();
 }
 
 /** Texte et position à afficher pendant la lecture de la suite. */
@@ -491,43 +516,65 @@ const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openin
 const button = (action, text, className = '', isDisabled = false) =>
   `<button data-act="${action}" class="${className}"${isDisabled ? ' disabled' : ''}>${text}</button>`;
 
+/** ◀ ▶, au même endroit à chaque étape. Dit clairement quand il n'y a rien avant. */
+function pastButtons() {
+  const { back, mode } = session;
+  const count = pastMoves().length;
+  if (!count)
+    return ['<p class="hint wide">L’exercice commence sur cette position : il n’y a pas de coup avant.</p>'];
+  const isBusy = mode === 'wait';
+  const steps = stepButtons({
+    back: 'past',
+    forward: 'present',
+    noBack: isBusy || back === count,
+    noForward: isBusy || !back,
+  });
+  return back ? [steps, button('now', 'Revenir à la position', 'wide')] : [steps];
+}
+
 function buttonsFor() {
-  const { mode, index, items } = session;
+  const { mode, index, items, back, guided, arrow } = session;
   const isLast = index + 1 === items.length;
   const nextButton = (className) =>
     button('next', isLast ? 'Voir mon résultat' : 'Exercice suivant', className);
   const current = item();
+  const isLine = current.kind === 'line';
   if (mode === 'end') {
     return [button('again', 'Encore une série', 'main'), button('leave', 'Terminer')];
   }
-  if (mode === 'done') {
-    const extra = [];
-    if (!session.chess.isGameOver()) extra.push(button('follow', 'Voir la suite'));
-    if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
-    if (current.kind === 'line') extra.push(button('play', "Jouer contre l'ordinateur"));
-    return [...extra, nextButton(extra.length === 2 ? 'main wide' : 'main')];
+  if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
+  if (mode === 'why') {
+    const { isFirst, isLast: isEnd } = session.why;
+    const steps = stepButtons({ back: 'whyBack', forward: 'whyNext', noBack: isFirst, noForward: isEnd });
+    return [steps, button('whyClose', 'Fermer l’explication', 'wide')];
   }
   if (mode === 'follow') {
     const { busy, isOver, index: read } = session.follow;
+    const noBack = busy || (!read && !pastMoves().length);
     return [
-      stepButtons({ back: 'previous', forward: 'forward', noBack: busy || !read, noForward: busy || isOver }),
+      stepButtons({ back: 'previous', forward: 'forward', noBack, noForward: busy || isOver }),
       nextButton('wide'),
     ];
   }
-  if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
-  if (mode === 'retry') return [button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
-  if (mode !== 'play') return [];
-  const { back } = session;
-  const history = pastMoves().length;
-  const past = history
-    ? [stepButtons({ back: 'past', forward: 'present', noBack: back === history, noForward: !back })]
-    : [];
-  if (back) return [...past, button('now', 'Revenir à la position', 'wide')];
-  if (current.kind === 'judge') return [button('safe', 'Coup sûr'), button('blunder', 'Gaffe'), ...past];
-  if (session.guided) return past;
-  return current.kind === 'line'
-    ? [button('hint', 'Montrer le coup', 'wide'), ...past]
-    : [button('hint', 'Indice'), button('solution', 'Voir la solution'), ...past];
+  const past = pastButtons();
+  if (back || mode === 'wait') return past;
+  if (mode === 'done') {
+    const extra = [];
+    if (!isLine) extra.push(button('why', 'Pourquoi ?'));
+    if (!session.chess.isGameOver()) extra.push(button('follow', 'Voir la suite'));
+    if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
+    if (isLine) extra.push(button('play', "Jouer contre l'ordinateur"));
+    return [...past, ...extra, nextButton(extra.length % 2 ? 'main' : 'main wide')];
+  }
+  if (mode === 'retry') {
+    return [...past, button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
+  }
+  if (current.kind === 'judge') return [...past, button('safe', 'Coup sûr'), button('blunder', 'Gaffe')];
+  if (!isLine) return [...past, button('hint', 'Indice'), button('solution', 'Voir la solution')];
+  // Dès que le coup est montré, on peut demander pourquoi.
+  return guided || arrow
+    ? [...past, button('why', 'Pourquoi ce coup ?', 'wide')]
+    : [...past, button('hint', 'Montrer le coup', 'wide')];
 }
 
 function draw() {
@@ -536,34 +583,51 @@ function draw() {
   const { fen, last, arrow, title, text } =
     mode === 'follow'
       ? followView()
-      : {
-          ...session,
-          fen: chess.fen(),
-          ...(mode === 'lead' && { last: null, ...session.lead }),
-          ...pastView(),
-        };
+      : mode === 'why'
+        ? session.why.step
+        : {
+            ...session,
+            fen: chess.fen(),
+            ...(mode === 'lead' && { last: null, ...session.lead }),
+            ...pastView(),
+          };
   const { played } = item();
-  const arrows = [
-    // Le coup joué dans la partie reste visible tant qu'on est dans la position de départ.
-    played &&
-      mode !== 'lead' &&
-      fen === item().fen && { ...played, role: 'bad', label: 'Ton coup dans la partie' },
-    arrow,
-  ].filter(Boolean);
-  const done = mode === 'end' ? items.length : index + (/done|follow/.test(mode) ? 1 : 0);
+  const arrows =
+    mode === 'why'
+      ? session.why.step.arrows
+      : [
+          // Le coup joué dans la partie reste visible tant qu'on est dans la position de départ.
+          played &&
+            mode !== 'lead' &&
+            fen === item().fen && { ...played, role: 'bad', label: 'Ton coup dans la partie' },
+          arrow,
+        ].filter(Boolean);
+  const done =
+    mode === 'end'
+      ? items.length
+      : index + (/done|follow/.test(mode === 'why' ? session.modeBefore : mode) ? 1 : 0);
   $('xProgress').firstElementChild.style.width = `${(100 * done) / items.length}%`;
   drawBoard({
     element: $('xBoard'),
     fen,
     last,
-    bad: isBad,
+    bad: isBad && mode !== 'why' && !session.back,
     arrows,
     flip: sideOf(item()) === 'b',
   });
-  if (mode !== 'lead' && !session.back) input.decorate(); // la position affichée n'est pas encore celle à jouer
+  if (!/lead|why/.test(mode) && !session.back) input.decorate(); // la position affichée n'est pas encore celle à jouer
   const left = items.length - index;
-  const color =
-    mode === 'retry' ? 'bad' : mode === 'done' ? (session.clean ? 'good' : session.isBad ? 'bad' : '') : '';
+  const color = session.back
+    ? ''
+    : mode === 'retry'
+      ? 'bad'
+      : mode === 'done'
+        ? session.clean
+          ? 'good'
+          : session.isBad
+            ? 'bad'
+            : ''
+        : '';
   $('xPanel').innerHTML = `
     ${arrowLegend(arrows)}
     <small>${mode === 'end' ? 'Séance terminée' : `Exercice ${index + 1} sur ${items.length}${left === 1 ? ', le dernier' : ''}. Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
@@ -583,8 +647,19 @@ export function initPracticeView(openAt) {
     now: () => browse(0),
     skip: skipLead,
     follow,
+    why: openWhy,
+    whyClose: closeWhy,
+    whyBack: () => session.why.move(-1),
+    whyNext: () => session.why.move(1),
     forward: () => session.follow.next(),
-    previous: () => session.follow.previous(),
+    // Avant la suite, on continue de remonter dans l'exercice et la partie.
+    previous: () => {
+      if (session.follow.index) session.follow.previous();
+      else {
+        session.mode = 'done';
+        browse(1);
+      }
+    },
     solution: showSolution,
     again: () => openPractice(session.source),
     leave: () => $('back').click(),

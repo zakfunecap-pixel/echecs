@@ -29,6 +29,10 @@ test('trouve toute la suite, gagne des points, puis tout est vu', async () => {
   await app.waitText('#qBar', /930 \+30[\s\S]*Série.: 1/);
   await page.click('[data-act=past]');
   await page.click('[data-act=present]');
+  await page.click('[data-act=why]');
+  await app.waitText('#qPanel', /Le bon coup/);
+  await page.click('[data-act=whyNext]');
+  await app.waitText('#qPanel', /Il répond/);
   await page.click('[data-act=next]');
   await app.waitText('#qPanel', /Tu as fait tous les problèmes/);
   assert.deepEqual(app.errors, []);

@@ -4,9 +4,10 @@ import { stopBackground } from '../background.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { lineChart } from '../chart.js';
 import { fromUci } from '../chess/analysis.js';
-import { describeMove } from '../chess/lines.js';
+import { analysisOf } from '../chess/evaluations.js';
 import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
 import { ratings } from '../chess/trends.js';
+import { createWhy, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
 import { $, esc, plural, stepButtons } from '../dom.js';
@@ -161,6 +162,7 @@ async function tryMove(move) {
   Object.assign(run, { marked: null, arrow: null, isBad: !isRight });
   if (!isRight) {
     settle(false);
+    if (run.step === 1) run.tried = played.lan;
     Object.assign(run, { mode: 'retry', title: 'Pas celui-là', text: 'Il y a plus fort. Regarde encore.' });
     draw();
     return;
@@ -183,12 +185,10 @@ async function tryMove(move) {
 function finish(title) {
   const history = run.chess.history({ verbose: true });
   const key = history[1];
-  // « Dame h5 fait échec », mais « Dame prend le fou en a3 » : la prise est déjà dans la description.
-  const subject = key.captured ? spoken(key.san).split(/\s/)[0] : spoken(key.san);
   Object.assign(run, {
     mode: 'done',
     title,
-    text: `${capital(subject)} ${describeMove(key, history[0])}.`,
+    text: sentence(key, history[0]),
     arrow: null,
     isBad: false,
   });
@@ -230,6 +230,28 @@ async function showSolution() {
   finish('La solution');
 }
 
+/** Explication du premier coup de la solution, image par image. */
+function openWhy() {
+  const { problem, tried } = run;
+  const chess = new Chess(problem.fen);
+  chess.move(fromUci(problem.moves[0]));
+  const my = run;
+  run.why = createWhy({
+    fen: chess.fen(),
+    moves: problem.moves.slice(1),
+    tried,
+    idea: problem.themes.map((theme) => THEMES[theme]?.idea).find(Boolean),
+    analyse: analysisOf,
+    onChange: () => run === my && draw(),
+  });
+  draw();
+}
+
+function closeWhy() {
+  Object.assign(run, { why: null, back: 0 });
+  draw();
+}
+
 function browse(back) {
   input.reset();
   run.back = back;
@@ -249,15 +271,30 @@ const button = (action, text, className = '') =>
   `<button data-act="${action}" class="${className}">${text}</button>`;
 
 function buttonsFor(length) {
-  const { mode, back } = run;
-  if (mode === 'wait') return '';
-  const steps = stepButtons({ back: 'past', forward: 'present', noBack: back === length, noForward: !back });
-  if (mode === 'done') return steps + button('next', 'Problème suivant', 'main wide');
+  const { mode, back, why } = run;
+  if (why) {
+    const { isFirst, isLast } = why;
+    return (
+      stepButtons({ back: 'whyBack', forward: 'whyNext', noBack: isFirst, noForward: isLast }) +
+      button('whyClose', 'Fermer') +
+      button('next', 'Problème suivant', 'main')
+    );
+  }
+  const isBusy = mode === 'wait';
+  const steps = stepButtons({
+    back: 'past',
+    forward: 'present',
+    noBack: isBusy || back === length,
+    noForward: isBusy || !back,
+  });
+  if (isBusy) return steps;
+  if (mode === 'done')
+    return steps + button('why', 'Pourquoi ?') + button('next', 'Problème suivant', 'main');
   if (back) return steps + button('now', 'Revenir à la position', 'wide');
   const solution = button('solution', 'Voir la solution');
   return mode === 'play'
-    ? button('hint', 'Indice') + solution + steps
-    : solution + button('retry', 'Réessayer', 'main') + steps;
+    ? steps + button('hint', 'Indice') + solution
+    : steps + solution + button('retry', 'Réessayer', 'main');
 }
 
 function drawBar() {
@@ -272,8 +309,17 @@ function drawBar() {
     : `<strong>${record.rating} ${points}</strong><span>Série : ${record.streak}</span>`;
 }
 
+function drawWhy() {
+  const { fen, last, arrows, title, text } = run.why.step;
+  drawBoard({ element: $('qBoard'), fen, last, arrows, flip: run.side === 'b' });
+  $('qPanel').innerHTML =
+    `${arrowLegend(arrows)}<small>Pourquoi ce coup ?</small><h2>${esc(title)}</h2><p>${esc(text)}</p>`;
+  $('qButtons').innerHTML = buttonsFor(0);
+}
+
 function draw() {
   if (!run || state.view !== 'problems') return;
+  if (run.why) return drawWhy();
   const { chess, side, mode, arrow, marked, isBad, back, problem } = run;
   const history = chess.history({ verbose: true });
   const shown = history.length - back; // coups déjà joués à l'endroit affiché
@@ -319,6 +365,10 @@ export function initProblemsView() {
     past: () => browse(run.back + 1),
     present: () => browse(run.back - 1),
     now: () => browse(0),
+    why: openWhy,
+    whyClose: closeWhy,
+    whyBack: () => run.why.move(-1),
+    whyNext: () => run.why.move(1),
     next: () => startProblem(run.theme, run.isReplay),
   };
   $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();

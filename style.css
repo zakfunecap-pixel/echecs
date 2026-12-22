@@ -1024,23 +1024,34 @@ button.step .i {
   color: #4a1226;
 }
 
-/* Accès direct aux parties d'un long écran */
+/* Barre des rubriques : reste en haut et défile de gauche à droite */
 .chips {
+  position: sticky;
+  top: calc(56px + var(--top));
+  z-index: 3;
   display: flex;
   gap: 6px;
-  margin-bottom: 14px;
+  margin: calc(-1 * var(--gap)) calc(-1 * var(--gap)) 14px;
+  padding: 10px var(--gap);
+  overflow-x: auto;
+  background: var(--bg);
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
 }
 .chips button {
-  flex: 1 1 auto;
-  min-height: 38px;
-  padding: 4px 6px;
-  border-radius: 19px;
-  font-size: 14px;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 15px;
 }
-#page h2 {
-  scroll-margin-top: calc(68px + var(--top));
+.chips [aria-current] {
+  border-color: transparent;
+  background: var(--brand);
+  color: #fff;
 }
-
 /* Tuiles d'entraînement */
 .tiles {
   display: grid;

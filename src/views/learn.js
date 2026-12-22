@@ -9,8 +9,10 @@ import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, moveChips, stepButtons, esc, plural } from '../dom.js';
 import { insights, openingsToLearn } from '../insights.js';
+import { drawDefence } from './defence.js';
 import { trainingTiles } from './home.js';
 import { startTraining } from './play.js';
+import { link } from './progress.js';
 import { capital, spoken } from '../chess/words.js';
 
 const percent = (value) => `${Math.round(100 * value)} %`;
@@ -54,21 +56,72 @@ const lessonRow = ([id, { name, goal }]) => `
     <span class="end">${levels([`lecon/${id}`])}</span>
   </button>`;
 
-export async function drawLearn() {
-  const info = await insights();
-  const choices = openingsToLearn(info);
-  // Les leçons qui corrigent les erreurs les plus fréquentes passent devant.
-  const weight = ([, { group }]) => info.counts[group] || 0;
-  const lessons = Object.entries(LESSONS).sort((a, b) => weight(b) - weight(a));
-  const tactics = lessons.filter(([, lesson]) => !lesson.isStrategy && !lesson.isEndgame);
-  const strategy = lessons.filter(([, lesson]) => lesson.isStrategy);
-  const endgames = Object.entries(LESSONS).filter(([, lesson]) => lesson.isEndgame); // du plus simple au plus dur
+/** Rubriques d'« Apprendre » : une page chacune, #apprendre-<clé>. */
+const SECTIONS = {
+  ouvertures: {
+    name: 'Ouvertures',
+    icon: 'book',
+    text: 'Celles à travailler selon tes résultats',
+    draw: openingsSection,
+  },
+  tactique: { name: 'Tactique', icon: 'bolt', text: 'Fourchette, clouage, mats…', draw: tacticsSection },
+  strategie: {
+    name: 'Stratégie',
+    icon: 'target',
+    text: 'Où placer tes pièces, quel plan suivre',
+    draw: strategySection,
+  },
+  finales: {
+    name: 'Finales',
+    icon: 'flag',
+    text: 'Gagner quand il reste peu de pièces',
+    draw: endgamesSection,
+  },
+  defense: {
+    name: 'Me défendre',
+    icon: 'shield',
+    text: 'Répondre à ce que jouent tes adversaires',
+    draw: () => drawDefence(),
+  },
+  exercices: {
+    name: 'Exercices',
+    icon: 'puzzle',
+    text: 'Problèmes, série éclair, coup sûr ou gaffe',
+    draw: trainingTiles,
+  },
+};
+
+/** @param {string} [key] rubrique, ou rien pour le menu */
+export async function drawLearn(key) {
+  if (!key) return drawMenu();
+  if (!SECTIONS[key]) return null;
+  const { name, draw } = SECTIONS[key];
+  const content = await draw(await insights());
+  const page = typeof content === 'string' ? { html: content } : content;
+  const chips = Object.entries(SECTIONS).map(
+    ([id, section]) =>
+      `<button data-go="apprendre-${id}"${id === key ? ' aria-current="page"' : ''}>${section.name}</button>`,
+  );
+  return {
+    ...page,
+    title: name,
+    html: `<nav class="chips" aria-label="Rubriques">${chips.join('')}</nav>${page.html}`,
+    draw() {
+      // La rubrique ouverte reste visible dans la barre, qui défile de gauche à droite.
+      $('page').querySelector('.chips [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
+      page.draw?.();
+    },
+  };
+}
+
+function drawMenu() {
   const due = Object.keys(OPENINGS)
     .flatMap(lineIds)
     .filter((id) => reviewOf(id).tries && isDue(id)).length;
-  const sections = ['Ouvertures', 'Tactique', 'Stratégie', 'Finales'];
-  const html = `
-    <div class="chips">${sections.map((name) => `<button data-act="${name}">${name}</button>`).join('')}</div>
+  const rows = Object.entries(SECTIONS).map(([id, section]) =>
+    link(`apprendre-${id}`, section.icon, section.name, section.text),
+  );
+  return `
     <div class="card cta">
       <span class="tag">Environ 10 minutes</span>
       <h2>Ta séance du jour</h2>
@@ -76,27 +129,50 @@ export async function drawLearn() {
         ${due ? `${due} variante${plural(due)} à réviser aujourd'hui.` : ''}</p>
       <button class="main big" data-go="seance-jour">Commencer</button>
     </div>
-    <h2>S'entraîner</h2>
-    ${trainingTiles()}
-    <h2 id="Ouvertures">Tes ouvertures à travailler</h2>
+    <h2>Les rubriques</h2>
+    <div class="group">${rows.join('')}</div>`;
+}
+
+function openingsSection(info) {
+  const choices = openingsToLearn(info);
+  return `
     <p class="hint">Choisies d'après tes parties de blitz. Elles changent avec tes résultats et laissent la
       place aux suivantes quand tu les sais.</p>
     <div style="margin-top:12px">
       ${choices.map((choice) => openingCard(choice, info)).join('') || '<p class="empty">Il me faut quelques parties de blitz pour choisir.</p>'}
     </div>
-    <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>
-    <h2 id="Tactique">Tactique</h2>
-    <p class="hint">${info.advice ? `Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.` : ''}</p>
-    <div class="group" style="margin-top:12px">${tactics.map(lessonRow).join('')}</div>
-    <h2 id="Stratégie">Stratégie</h2>
-    <div class="group">${strategy.map(lessonRow).join('')}</div>
-    <h2 id="Finales">Finales</h2>
-    <p class="hint">À jouer contre l'ordinateur, de la plus simple à la plus difficile. Réussies : ${endgames.filter(([id]) => reviewOf(`lecon/${id}`).level).length} sur ${endgames.length}.</p>
-    <div class="group" style="margin-top:12px">${endgames.map(lessonRow).join('')}</div>`;
-  const actions = Object.fromEntries(
-    sections.map((name) => [name, () => $(name).scrollIntoView({ behavior: 'smooth' })]),
-  );
-  return { html, actions };
+    <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>`;
+}
+
+/** Leçons d'un type ; celles qui corrigent les erreurs les plus fréquentes passent devant. */
+function lessonsOf(isWanted, { counts }) {
+  const weight = ([, { group }]) => counts[group] || 0;
+  return Object.entries(LESSONS)
+    .filter(([, lesson]) => isWanted(lesson))
+    .sort((a, b) => weight(b) - weight(a));
+}
+
+const lessonGroup = (lessons) =>
+  `<div class="group" style="margin-top:12px">${lessons.map(lessonRow).join('')}</div>`;
+
+function tacticsSection(info) {
+  const lessons = lessonsOf((lesson) => !lesson.isStrategy && !lesson.isEndgame, info);
+  const hint = info.advice
+    ? `<p class="hint">Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.</p>`
+    : '';
+  return hint + lessonGroup(lessons);
+}
+
+function strategySection(info) {
+  return lessonGroup(lessonsOf((lesson) => lesson.isStrategy, info));
+}
+
+function endgamesSection() {
+  const endgames = Object.entries(LESSONS).filter(([, lesson]) => lesson.isEndgame); // du plus simple au plus dur
+  const known = endgames.filter(([id]) => reviewOf(`lecon/${id}`).level).length;
+  return `
+    <p class="hint">À jouer contre l'ordinateur, de la plus simple à la plus difficile. Réussies : ${known} sur ${endgames.length}.</p>
+    ${lessonGroup(endgames)}`;
 }
 
 export async function drawOpenings() {

@@ -5,7 +5,7 @@
 //   #g-<partie>              analyse d'une partie
 //   #adversaires             liste des adversaires, puis #adversaire-<pseudo>
 //   #erreurs                 bilan des erreurs, puis #erreurs-<type>
-//   #apprendre               séance du jour, ouvertures et leçons
+//   #apprendre               séance du jour et menu, puis #apprendre-<rubrique>
 //   #ouvertures              tout le répertoire, puis #ouverture-<ouverture>
 //   #variante-<variante>     une variante coup par coup, et sa suite
 //   #defense                 ce que jouent les adversaires, et comment répondre
@@ -94,6 +94,8 @@ function openAt(gameId, ply) {
   go(`g-${gameId}`);
 }
 
+const isLearning = (hash) => hash.startsWith('apprendre-');
+
 /** Tient à jour le chemin de retour. @returns {boolean} true si on revient en arrière */
 function updateTrail(hash) {
   if (TABS.includes(hash)) {
@@ -105,6 +107,8 @@ function updateTrail(hash) {
     trail.pop();
     return true;
   }
+  // D'une rubrique d'« Apprendre » à l'autre, le retour mène toujours au menu.
+  if (isLearning(trail.at(-1)) && isLearning(hash)) trail.pop();
   if (trail.at(-1) !== hash) trail.push(hash);
   return false;
 }
@@ -132,7 +136,7 @@ function route() {
   currentHash = hash;
   const isBack = updateTrail(hash);
   const [, name, key] = hash.match(/^([a-z]*)-?(.*)$/);
-  const scroll = isBack || hash === '' ? scrolls.get(hash) || 0 : 0;
+  const scroll = isBack || hash === '' || isLearning(hash) ? scrolls.get(hash) || 0 : 0;
 
   page = null;
   $('dlg').hidden = true;

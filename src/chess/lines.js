@@ -54,6 +54,17 @@ const isOpenFile = (chess, file) =>
 const joined = (names) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0];
 
+/** Pièces visées par celle qui vient de jouer. Aucune si elle va être reprise : la menace n'existe pas vraiment. */
+export function targetsOf(move, after = new Chess(move.after)) {
+  const { color, to } = move;
+  if (isInDanger(after, { type: move.promotion || move.piece, square: to, color })) return [];
+  return piecesOf(after, other(color)).filter((enemy) => {
+    if (!after.attackers(enemy.square, color).includes(to)) return false;
+    if (enemy.type === 'k') return true;
+    return isInDanger(after, enemy, [to]) && (enemy.type !== 'p' || !move.captured);
+  });
+}
+
 /**
  * Ce que fait un coup, en une phrase sans sujet : « prend le cavalier en f6 et menace la dame en d8 ».
  * @param {import('../../vendor/chess.js').Move} move
@@ -78,16 +89,9 @@ export function describeMove(move, previous) {
   }
   if (move.promotion) facts.push(`transforme le pion en ${NAME[type].split(' ')[1]}`);
 
-  // Attaques de la pièce jouée, sauf si elle va être reprise aussitôt : la menace n'existe pas vraiment.
-  const played = { type, square: to, color };
-  const holds = !isInDanger(after, played);
-  const enemies = holds ? piecesOf(after, other(color)) : [];
-  const targets = enemies.filter((enemy) => {
-    if (!after.attackers(enemy.square, color).includes(to)) return false;
-    return enemy.type === 'k' || isInDanger(after, enemy, [to]);
-  });
+  const holds = !isInDanger(after, { type, square: to, color });
   const checks = after.isCheck();
-  const attacked = targets.filter((target) => target.type !== 'k' && (target.type !== 'p' || !move.captured));
+  const attacked = targetsOf(move, after).filter(({ type: target }) => target !== 'k');
   if (checks && attacked.length) facts.push(`fait échec et attaque aussi ${joined(attacked.map(at))}`);
   else if (checks) facts.push('fait échec');
   else if (attacked.length > 1) facts.push(`attaque à la fois ${joined(attacked.map(at))}`);
@@ -231,7 +235,7 @@ export function explainLine(fen, evaluation, side) {
 }
 
 /** Où mène la suite, du point de vue de l'utilisateur. */
-function summarize(fen, evaluation, side) {
+export function summarize(fen, evaluation, side) {
   if (evaluation.mate) {
     const isMine = evaluation.mate > 0 === (side === 'w');
     const count = Math.abs(evaluation.mate);

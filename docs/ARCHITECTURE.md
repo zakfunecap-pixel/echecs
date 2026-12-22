@@ -60,6 +60,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Séance du jour** (`chess/session.js`) : d'abord les fautes de l'utilisateur, puis ses coups à juger, les positions de ses adversaires, ses ouvertures, et deux tactiques.
 - **Gagner mes parties gagnées** (`chess/conversion.js`) : une partie compte quand l'utilisateur a eu au moins une pièce de plus pendant deux coups de suite. Le matériel suffit pour les repérer. Au moment de rejouer, le moteur choisit une position avec au moins 75 % de chances.
 - **Coup sûr ou gaffe** (`chess/session.js`, `views/practice.js`) : de vrais coups de l'utilisateur, moitié grosses erreurs, moitié coups sans erreur connue. Le moteur tranche : moins de 5 points de chances perdus, le coup est sûr ; plus de 15, c'est une gaffe ; entre les deux, les deux réponses sont acceptées.
+- **Pourquoi ce coup ?** (`chess/why.js`) : danger, coup, suite, résultat, puis ce que coûte le coup essayé. Le danger vient du moteur, à qui l'on fait passer le tour. Aucune raison n'est affichée sans suite ou calcul derrière.
+- **Apprendre** (`views/learn.js`) : un menu et une page par rubrique (`SECTIONS`), reliées par une barre en haut.
 - **Problèmes** (`views/problems.js`, `chess/problems.js`, `data/problemRecord.js`) : base de Lichess, rangée par
   tranche de 100 points en paquets de 1000 chargés à la demande. Score de type Elo, rapide au début ; un indice
   annule le gain ; un raté va dans « à refaire », sans effet sur le score. En mélange, la moitié des problèmes

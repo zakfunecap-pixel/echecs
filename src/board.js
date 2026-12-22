@@ -49,7 +49,7 @@ function arrowSvg({ from, to, role = 'best' }, flip) {
     `M${x2} ${y2}` + `L${bx - uy * 0.25} ${by + ux * 0.25}` + `L${bx + uy * 0.25} ${by - ux * 0.25}Z`;
   const { color } = ARROWS[role];
   return `
-    <g opacity=".92" data-arrow="${role}" stroke-linejoin="round">
+    <g opacity=".92" data-arrow="${role}" data-move="${from}${to}" stroke-linejoin="round">
       <g fill="#fff" stroke="#fff"><line ${line} stroke-width=".25"/><path stroke-width=".08" d="${head}"/></g>
       <g fill="${color}" stroke="${color}"><line ${line} stroke-width=".17"/><path stroke="none" d="${head}"/></g>
     </g>`;
@@ -58,7 +58,7 @@ function arrowSvg({ from, to, role = 'best' }, flip) {
 /** Légende des flèches affichées, à placer près de l'échiquier. */
 export const arrowLegend = (arrows) =>
   arrows.length
-    ? `<p class="legend">${arrows
+    ? `<p class="legend">${[...new Map(arrows.map((item) => [item.label || item.role, item])).values()] // une fois chacune
         .map(
           ({ role = 'best', label }) =>
             `<span><i style="background:${ARROWS[role].color}"></i>${label || ARROWS[role].label}</span>`,

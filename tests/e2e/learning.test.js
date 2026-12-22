@@ -41,6 +41,7 @@ test('l’ouverture perdante est proposée, apprise puis récitée', async () =>
   const { page } = app;
   await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
+  await page.click('[data-go=apprendre-ouvertures]');
   await app.waitText('#page', /À renforcer\s+Contre pion e6/);
   await page.click('[data-go=ouverture-d4-e6]');
   await app.waitText('#page', /10 fois, tu as joué pion e3 ici/);
@@ -145,7 +146,11 @@ test('« Me défendre » part des parties jouées, et montre la suite de la rép
   const { page } = app;
   await page.waitForSelector('#lastGame');
   await page.click('[data-tab=apprendre]');
-  await page.click('[data-go=defense]');
+  await page.click('[data-go=apprendre-tactique]');
+  await page.click('.chips [data-go=apprendre-defense]');
+  await page.click('#back'); // d'une rubrique à l'autre, le retour mène au menu
+  await app.waitText('#page', /Les rubriques/);
+  await page.click('[data-go=apprendre-defense]');
   await app.waitText('#page', /Pion d5[\s\S]*Vue 10 fois, 0 % des points/);
   await app.waitText('#page', /Quand ils ont les blancs/);
   await page.locator('#page .row[data-board], #page .row:has([data-board])').first().click();

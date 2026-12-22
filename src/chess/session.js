@@ -6,18 +6,20 @@
 //   { kind: 'judge', id, fen, side, move, history }                          coup sûr ou gaffe ?
 // `played` est le coup de la partie, `history` les coups qui mènent à la position.
 import { PUZZLES_URL } from '../config.js';
-import { isKnown, sortForPractice } from '../data/progress.js';
+import { isKnown, reviewOf, sortForPractice } from '../data/progress.js';
+import { storage } from '../data/storage.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
 import { analyses, findGame } from '../state.js';
 import { plies, review } from './analysis.js';
 import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
 import { linesOf, OPENINGS } from './openings.js';
-import { risingProblems } from './problems.js';
+import { pickProblem, risingProblems, toExercise } from './problems.js';
 import { LESSONS, PROMPTS } from './themes.js';
 import { spoken } from './words.js';
 
 const SIZE = 8;
+const PROBLEM_RATING = 1000; // avant le premier passage dans « Problèmes »
 const JUDGED = 24; // coups de chaque sorte à trier dans « Coup sûr ou gaffe »
 
 let puzzles = null;
@@ -139,6 +141,32 @@ const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }
   epilogue: habit && `D'habitude, tu joues ${spoken(habit)} ici.`,
 });
 
+/** Problèmes de Lichess sur l'erreur la plus fréquente, au score de l'utilisateur, avec le coup juste avant. */
+async function problemItems(group, count) {
+  const { rating = PROBLEM_RATING, seen = [] } = (await storage.get('problemes')) || {};
+  const taken = new Set(seen);
+  const items = [];
+  while (items.length < count) {
+    const problem = await pickProblem({ rating, seen: taken, weakness: group });
+    if (!problem) break;
+    taken.add(problem.id);
+    const id = `exo/lichess-${problem.id}`;
+    if (reviewOf(id).tries) continue;
+    const { fen, line, last } = toExercise(problem);
+    items.push({
+      kind: 'puzzle',
+      id,
+      fen,
+      side: fen.split(' ')[1],
+      history: [last],
+      prompt: `Ton adversaire vient de jouer ${spoken(last.san)}. Trouve le meilleur coup.`,
+      line,
+      needsMate: problem.themes.some((theme) => /^mateIn/.test(theme)),
+    });
+  }
+  return items;
+}
+
 const openingItems = (openingId) =>
   linesOf(openingId).map((line) => ({ kind: 'line', id: `ouv/${line.id}`, openingId, line }));
 
@@ -163,7 +191,9 @@ async function dailyItems() {
     .sort((a, b) => (LESSONS[b].group === group) - (LESSONS[a].group === group));
   const lesson = lessons.find((id) => !isKnown(`lecon/${id}`)) || lessons[0];
   const costly = (await positionsToDefend()).filter(({ cost }) => cost > 0).map(defenceItem);
-  return [...errors, ...judged, ...pick(costly, 2), ...lines, ...pick(await lessonItems(lesson), 2)];
+  const tactics = await problemItems(group, 2).catch(() => []);
+  if (!tactics.length) tactics.push(...pick(await lessonItems(lesson), 2));
+  return [...errors, ...judged, ...pick(costly, 2), ...lines, ...tactics];
 }
 
 /**

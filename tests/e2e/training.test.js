@@ -152,7 +152,7 @@ test('une finale réussie est enregistrée, et une défense tenue donne la nulle
   await app.tap('#pBoard', 'a6', 'a8');
   await app.waitText('#pState', /Gagné : mat/);
   await app.waitText('#pNote', /Objectif atteint/);
-  await app.go('apprendre');
+  await app.go('apprendre-finales');
   await app.waitText('#page', /Réussies : 1 sur/);
   await app.page.evaluate(() => (location.hash = 'jouer'));
   await app.page.click('#pNew');
