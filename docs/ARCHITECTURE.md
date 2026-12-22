@@ -56,7 +56,7 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Mon profil** (`chess/habits.js`) : chaque coup de l'utilisateur reçoit des traits (pièce, recul, phase…). Un trait est montré quand son taux de grosses erreurs dépasse la moyenne d'au moins 20 %, avec 12 erreurs ou plus et deux écarts types. C'est ce qui évite d'annoncer un défaut dû au hasard.
 - **Ordinateur** (`chess/opponent.js`) : 20 niveaux. Le réglage de départ est un cran au-dessus du classement blitz, puis suit les résultats (+1 après une victoire, −1 après deux défaites de suite). Il reprend les débuts joués par les vrais adversaires. `node tools/measure-levels.mjs humains parties.json` compare ses fautes à celles de vrais joueurs, `duels 10 11` mesure l'écart entre deux niveaux. Aucun Elo n'est affiché : l'équivalence est une estimation.
 - **Coups à l'écran** (`chess/words.js`, `board.js`) : pas de notation « Txd4 ». Un coup se dit (« tour prend d4 »), se montre par une flèche (rouge : joué, vert : meilleur, orange : réponse adverse, bleu : envisagé) ou par une petite pièce dans les listes. Les textes d'`openings.js` restent en notation : `readable()` les traduit.
-- **Derniers coups rejoués** (`views/practice.js`, `playLead`) : avant de répondre, on voit les deux coups qui mènent à la position, si elle vient d'une partie ou d'une ouverture. ◀ ▶ remontent ensuite toute la partie.
+- **Derniers coups rejoués** (`views/practice.js`, `playLead`) : avant de répondre, on voit les deux coups qui mènent à la position, si elle vient d'une partie ou d'une ouverture. ◀ ▶ remontent ensuite toute la partie. Les mêmes boutons existent dans les Problèmes, la série éclair, les variantes et contre l'ordinateur ; ils ne comptent ni erreur ni indice.
 - **Séance du jour** (`chess/session.js`) : d'abord les fautes de l'utilisateur, puis ses coups à juger, les positions de ses adversaires, ses ouvertures, et deux tactiques.
 - **Gagner mes parties gagnées** (`chess/conversion.js`) : une partie compte quand l'utilisateur a eu au moins une pièce de plus pendant deux coups de suite. Le matériel suffit pour les repérer. Au moment de rejouer, le moteur choisit une position avec au moins 75 % de chances.
 - **Coup sûr ou gaffe** (`chess/session.js`, `views/practice.js`) : de vrais coups de l'utilisateur, moitié grosses erreurs, moitié coups sans erreur connue. Le moteur tranche : moins de 5 points de chances perdus, le coup est sûr ; plus de 15, c'est une gaffe ; entre les deux, les deux réponses sont acceptées.
@@ -93,7 +93,15 @@ L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà prov
 
 ## Mise en cache
 
-Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` à tous les modules, dans l'`importmap` de `index.html`. Sans cela, un téléphone peut mélanger anciens et nouveaux fichiers. **À refaire à chaque ajout de module.**
+Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` à tous les modules, dans l'`importmap` de `index.html`. Sans cela, un téléphone peut mélanger anciens et nouveaux fichiers. **À refaire à chaque ajout de module.** La même commande écrit la version et la liste des fichiers dans `sw.js`.
+
+## Hors ligne
+
+- `sw.js` garde l'appli de la version en cours (réserve `appli-<version>`) et la sert d'abord depuis l'appareil. Seule la page vient du réseau quand il répond en moins de 3 secondes : une nouvelle version arrive donc à l'ouverture suivante.
+- `data/offline.js` remplit deux réserves gardées d'une version à l'autre : le moteur (7 Mo) et environ 34 000 problèmes (un paquet par tranche, cinq pour les quatre tranches les plus proches du score). **Changer leur nom, dans `sw.js` et `config.js`, si ces fichiers changent.**
+- Une réserve incomplète est reprise à chaque ouverture. L'accueil dit où on en est, et signale une nouvelle version déjà téléchargée.
+- iOS : la règle des 7 jours sans usage ne vise pas les applis de l'écran d'accueil (webkit.org/blog/10218), mais le système peut effacer des données s'il manque de place. `navigator.storage.persist()` demande à l'éviter.
+- Les parties chess.com restent en ligne seulement. Le retour du réseau relance la recherche.
 
 ## Contenu
 

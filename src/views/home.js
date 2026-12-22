@@ -6,6 +6,7 @@ import { HABITS, habitsSoon } from '../chess/habits.js';
 import { GROUP_HELP, GROUP_NAME } from '../chess/mistakes.js';
 import { ratings } from '../chess/trends.js';
 import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
+import { offline } from '../data/offline.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
@@ -171,6 +172,28 @@ function levelCard() {
     </button>`;
 }
 
+/** Nouvelle version déjà téléchargée : iOS garde l'appli ouverte longtemps, autant le dire. */
+const updateCard = () =>
+  offline.hasUpdate
+    ? '<button class="wide main" style="margin-bottom:12px" data-act="update">Nouvelle version prête : l’ouvrir</button>'
+    : '';
+
+function offlineCard() {
+  const { status, percent, size } = offline;
+  const text = {
+    loading: `Je prépare l’appli pour fonctionner sans Internet : ${percent} %. Garde-la ouverte.`,
+    ready: `Prêt : tu peux tout utiliser sans Internet.${size ? ` Place prise : ${Math.round(size / 1e6)} Mo.` : ''}`,
+    missing: 'Pas encore prêt. Rouvre l’appli avec Internet pour finir le téléchargement.',
+  }[status];
+  if (!text) return '';
+  return `
+    <h2>Hors ligne</h2>
+    <div class="card">
+      <p style="margin:0">${text}</p>
+      ${status === 'loading' ? `<span class="meter" style="display:block;margin-top:10px"><i style="width:${percent}%"></i></span>` : ''}
+    </div>`;
+}
+
 export function drawHome() {
   const game = newestGame();
   const latest = game && latestCard(game);
@@ -178,13 +201,16 @@ export function drawHome() {
   return {
     title: 'Échecs',
     html: `
+      ${updateCard()}
       ${heroCard()}
       ${latest ? `<h2>Ta dernière partie</h2>${latest.html}` : ''}
       ${profileCard(stats)}
       ${goalCard(stats)}
       <h2>S'entraîner</h2>
       ${trainingTiles()}
-      ${levelCard()}`,
+      ${levelCard()}
+      ${offlineCard()}`,
+    actions: { update: () => location.reload() },
     draw: latest?.draw,
   };
 }

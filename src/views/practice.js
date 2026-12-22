@@ -123,10 +123,14 @@ function browse(back) {
   draw();
 }
 
+/** Coups qui mènent à la position : ceux de la variante récitée, ou ceux de la partie. */
+const pastMoves = () =>
+  item().kind === 'line' ? session.chess.history({ verbose: true }) : item().history || [];
+
 /** Position passée à montrer, ou null si l'on est sur celle de l'exercice. */
 function pastView() {
-  const { history } = item();
   if (session.mode !== 'play' || !session.back) return null;
+  const history = pastMoves();
   const index = history.length - session.back; // coups déjà joués à cet endroit
   const last = history[index - 1];
   return {
@@ -328,6 +332,7 @@ async function continueLine() {
   const { line, openingId } = item();
   const { side, name } = OPENINGS[openingId];
   const move = line.moves[session.step];
+  session.back = 0;
   if (!move) {
     if (session.guided) {
       // Première fois : on vient de la découvrir, on la refait tout de suite de mémoire.
@@ -511,16 +516,17 @@ function buttonsFor() {
   }
   if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
   if (mode === 'retry') return [button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
-  if (mode !== 'play' || session.guided) return [];
+  if (mode !== 'play') return [];
   const { back } = session;
-  const history = current.history?.length || 0;
+  const history = pastMoves().length;
   const past = history
     ? [stepButtons({ back: 'past', forward: 'present', noBack: back === history, noForward: !back })]
     : [];
   if (back) return [...past, button('now', 'Revenir à la position', 'wide')];
   if (current.kind === 'judge') return [button('safe', 'Coup sûr'), button('blunder', 'Gaffe'), ...past];
+  if (session.guided) return past;
   return current.kind === 'line'
-    ? [button('hint', 'Montrer le coup')]
+    ? [button('hint', 'Montrer le coup', 'wide'), ...past]
     : [button('hint', 'Indice'), button('solution', 'Voir la solution'), ...past];
 }
 

@@ -33,6 +33,10 @@ export async function refresh({ isRetry = false } = {}) {
   if (!isRetry) retries = 0;
   clearTimeout(timer);
   if (running) return;
+  if (!navigator.onLine) {
+    setSyncMessage('Hors ligne. Tes nouvelles parties arriveront avec Internet.');
+    return;
+  }
   if (checkedRecently()) {
     schedule(lastRequest + SYNC.minInterval - Date.now());
     return;
@@ -76,5 +80,6 @@ export function startSync() {
   };
   document.addEventListener('visibilitychange', onVisibility);
   addEventListener('pageshow', (event) => event.persisted && onVisibility());
+  addEventListener('online', () => refresh());
   refresh();
 }

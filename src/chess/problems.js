@@ -11,6 +11,8 @@ import { fromUci } from './analysis.js';
 export const FIRST_BAND = 400;
 export const LAST_BAND = 2100;
 const BAND = 100;
+const NEAR_BANDS = 4; // tranches les plus proches du score
+const NEAR_PACKS = 5;
 const WEAK_SHARE = 0.5; // part des problèmes choisis dans les points faibles, en mélange
 
 /** Thèmes proposés : nom affiché, et type d'erreur qu'ils corrigent (voir GROUP_NAME dans mistakes.js). */
@@ -70,12 +72,8 @@ async function loadPack(pack) {
   return loaded.get(pack);
 }
 
-/** Paquets d'une tranche : ceux déjà chargés d'abord, puis les autres dans un ordre au hasard. */
-function packsOf(band, random) {
-  const all = Array.from({ length: packs[band] || 0 }, (_, i) => `${band}/${i}`);
-  const order = new Map(all.map((pack) => [pack, loaded.has(pack) ? -1 : random()]));
-  return all.sort((x, y) => order.get(x) - order.get(y));
-}
+/** Paquets d'une tranche, les premiers d'abord : ce sont ceux de la réserve hors ligne. */
+const packsOf = (band) => Array.from({ length: packs[band] || 0 }, (_, i) => `${band}/${i}`);
 
 const bandOf = (rating) => Math.min(LAST_BAND, Math.max(FIRST_BAND, Math.floor(rating / BAND) * BAND));
 
@@ -86,6 +84,14 @@ export function bandsAround(rating) {
   for (let band = FIRST_BAND; band <= LAST_BAND; band += BAND) all.push(band);
   return all.sort((a, b) => Math.abs(a - start) - Math.abs(b - start) || a - b);
 }
+
+/** Paquets gardés pour jouer sans réseau : un par tranche, et davantage autour du score. */
+export async function reservePacks(rating) {
+  packs ||= await read('index');
+  return bandsAround(rating).flatMap((band, i) => packsOf(band).slice(0, i < NEAR_BANDS ? NEAR_PACKS : 1));
+}
+
+const isStored = async (pack) => Boolean(await globalThis.caches?.match(`${PROBLEMS_URL}${pack}.json`));
 
 /**
  * Prochain problème, proche du score et jamais vu.
@@ -98,12 +104,20 @@ export async function pickProblem({ rating, seen, theme = '', weakness = '' }, r
     !seen.has(id) &&
     (theme ? themes.includes(theme) : !wantsWeak || themes.some((key) => weakThemes.includes(key)));
   packs ||= await read('index');
+  let failure = null;
   for (const band of bandsAround(rating)) {
-    for (const pack of packsOf(band, random)) {
-      const list = (await loadPack(pack)).filter(fits);
+    for (const pack of packsOf(band)) {
+      // Réseau coupé : inutile d'attendre un échec pour chacun des paquets suivants.
+      if (failure && !loaded.has(pack) && !(await isStored(pack))) continue;
+      const rows = await loadPack(pack).catch((error) => {
+        failure = error;
+        return [];
+      });
+      const list = rows.filter(fits);
       if (list.length) return list[Math.floor(random() * list.length)];
     }
   }
+  if (failure) throw failure;
   return null;
 }
 

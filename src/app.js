@@ -27,6 +27,7 @@ import { loadActivity } from './data/activity.js';
 import { loadStored } from './data/collection.js';
 import { loadRivals } from './data/history.js';
 import { loadProgress } from './data/progress.js';
+import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
 import { findGame, newestGame, on, state } from './state.js';
@@ -292,8 +293,10 @@ async function start() {
   });
   on('newGame', announce);
   document.addEventListener('visibilitychange', () => !document.hidden && runBackground());
+  on('offline', () => page?.name === 'accueil' && refreshPage());
   route();
   startSync();
+  startOffline().catch(() => {});
 }
 
 start();

@@ -26,4 +26,22 @@ writeFileSync(
     .replace(/style\.css(\?v=\d+)?"/, `style.css?v=${version}"`)
     .replace(/src\/app\.js(\?v=\d+)?"><\/script>/, `src/app.js?v=${version}"></script>`),
 );
+// Le mode hors ligne garde exactement les fichiers de cette version.
+const data = readdirSync('data').filter((file) => file.endsWith('.json'));
+const kept = [
+  `./style.css?v=${version}`,
+  './icon.png',
+  './vendor/pieces.svg',
+  './vendor/stockfish/stockfish.js',
+  ...data.map((file) => `./data/${file}`),
+  ...Object.values(imports),
+];
+const worker = 'sw.js';
+writeFileSync(
+  worker,
+  readFileSync(worker, 'utf8').replace(
+    /\/\* versions:start \*\/[\s\S]*\/\* versions:end \*\//,
+    `/* versions:start */\nconst VERSION = ${version};\nconst FILES = ${JSON.stringify(kept, null, 2)};\n/* versions:end */`,
+  ),
+);
 console.log(`Version ${version} : ${files.length} modules.`);

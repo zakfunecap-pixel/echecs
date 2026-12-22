@@ -26,7 +26,7 @@ const START_BONUS = 150; // un problème se cherche sans pendule : on part un pe
  *   mode      'wait' (l'adversaire ou la solution joue), 'play', 'retry', 'done'
  *   isSettled le résultat est déjà compté ; change : points gagnés ou perdus
  *   isHelped  indice demandé
- *   back      coups remontés avec ◀, une fois fini
+ *   back      coups remontés avec ◀, sans effet sur le résultat
  */
 let run = null;
 let record = null;
@@ -96,7 +96,7 @@ async function startProblem(theme, isReplay = false) {
       ? record.missed.length && (await findProblem(record.missed.at(-1)))
       : await pickProblem({ rating: record.rating, seen: new Set(record.seen), theme, weakness: advice });
   } catch {
-    if (my === token) say('Les problèmes ne se chargent pas. Vérifie ta connexion.');
+    if (my === token) say('Il me faut Internet pour charger d’autres problèmes de ce type.');
     return;
   }
   if (my !== token) return;
@@ -141,7 +141,7 @@ function say(text) {
 const playNext = () => run.chess.move(fromUci(run.problem.moves[run.step++]));
 
 function ask(title, text) {
-  Object.assign(run, { mode: 'play', title, text, isBad: false, arrow: null, marked: null });
+  Object.assign(run, { mode: 'play', title, text, back: 0, isBad: false, arrow: null, marked: null });
   draw();
 }
 
@@ -231,6 +231,7 @@ async function showSolution() {
 }
 
 function browse(back) {
+  input.reset();
   run.back = back;
   draw();
 }
@@ -239,7 +240,7 @@ function browse(back) {
 
 const input = createMoveInput($('qBoard'), {
   position: () => run.chess,
-  side: () => (run?.mode === 'play' ? run.side : null),
+  side: () => (run?.mode === 'play' && !run.back ? run.side : null),
   onMove: tryMove,
   redraw: () => draw(),
 });
@@ -249,13 +250,14 @@ const button = (action, text, className = '') =>
 
 function buttonsFor(length) {
   const { mode, back } = run;
-  if (mode === 'play') return button('hint', 'Indice') + button('solution', 'Voir la solution');
-  if (mode === 'retry') return button('solution', 'Voir la solution') + button('retry', 'Réessayer', 'main');
-  if (mode !== 'done') return '';
-  return (
-    stepButtons({ back: 'past', forward: 'present', noBack: back === length, noForward: !back }) +
-    button('next', 'Problème suivant', 'main wide')
-  );
+  if (mode === 'wait') return '';
+  const steps = stepButtons({ back: 'past', forward: 'present', noBack: back === length, noForward: !back });
+  if (mode === 'done') return steps + button('next', 'Problème suivant', 'main wide');
+  if (back) return steps + button('now', 'Revenir à la position', 'wide');
+  const solution = button('solution', 'Voir la solution');
+  return mode === 'play'
+    ? button('hint', 'Indice') + solution + steps
+    : solution + button('retry', 'Réessayer', 'main') + steps;
 }
 
 function drawBar() {
@@ -272,17 +274,20 @@ function drawBar() {
 
 function draw() {
   if (!run || state.view !== 'problems') return;
-  const { chess, side, mode, title, text, arrow, marked, isBad, back, problem } = run;
+  const { chess, side, mode, arrow, marked, isBad, back, problem } = run;
   const history = chess.history({ verbose: true });
   const shown = history.length - back; // coups déjà joués à l'endroit affiché
   const last = history[shown - 1];
   const fen = last ? last.after : problem.fen;
-  const arrows = arrow ? [arrow] : [];
+  const isPast = back > 0 && mode !== 'done';
+  const title = !isPast ? run.title : last ? capital(spoken(last.san)) : 'Juste avant';
+  const text = isPast ? 'Rejoue le coup avec la flèche de droite.' : run.text;
+  const arrows = arrow && !back ? [arrow] : [];
   drawBoard({
     element: $('qBoard'),
     fen,
-    last: marked || last,
-    bad: isBad,
+    last: (!back && marked) || last,
+    bad: isBad && !back,
     arrows,
     flip: side === 'b',
   });
@@ -313,6 +318,7 @@ export function initProblemsView() {
     solution: showSolution,
     past: () => browse(run.back + 1),
     present: () => browse(run.back - 1),
+    now: () => browse(0),
     next: () => startProblem(run.theme, run.isReplay),
   };
   $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();

@@ -15,6 +15,11 @@ export const PUZZLES_URL = 'data/exercices.json';
 /** Problèmes de Lichess, triés par tools/select-problems.mjs. */
 export const PROBLEMS_URL = 'data/problemes/';
 
+/** Réserves du mode hors ligne : mêmes noms dans sw.js. En changer quand les fichiers changent. */
+export const PROBLEMS_CACHE = 'problemes-1';
+export const ENGINE_CACHE = 'moteur-18';
+export const ENGINE_FILE = 'vendor/stockfish/stockfish.wasm';
+
 /** Nom des ouvertures, position par position. */
 export const OPENING_NAMES_URL = 'data/noms-ouvertures.json';
 

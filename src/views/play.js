@@ -12,7 +12,7 @@ import { USERNAME } from '../config.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
-import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
+import { $, moveChip, gameRows, openRow, pressOnly, stepButtons } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { recentGames } from '../insights.js';
 import { byDate, games, on, state, trainingGames } from '../state.js';
@@ -39,6 +39,7 @@ let faced = null; // coups des vrais adversaires, voir repliesFaced()
 let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 let note = '';
 let arrow = null;
+let back = 0; // coups remontés avec ◀
 
 /** Niveau équivalent au classement blitz de l'utilisateur, ou null s'il est inconnu. */
 function ownLevel() {
@@ -89,6 +90,7 @@ function createTable({
 /** Commence une partie et ouvre l'écran de jeu. Sans niveau imposé, le réglage de l'utilisateur sert. */
 export function startTraining(options) {
   stopBackground();
+  back = 0;
   table = createTable(options);
   clearHints();
   save();
@@ -105,6 +107,7 @@ export async function openPlay() {
     const stored = await storage.get('jeu');
     if (stored && !table) {
       try {
+        back = 0;
         table = createTable({ ...stored, level: stored.force });
         opponentTurn();
       } catch {
@@ -174,6 +177,7 @@ async function opponentTurn() {
     await pause;
     if (my !== token) return;
     chess.move(move);
+    back = 0;
     save();
     if (!checkEnd()) draw();
   } catch (error) {
@@ -185,6 +189,7 @@ async function opponentTurn() {
 
 function playMove(move) {
   const expected = bookMove();
+  back = 0;
   const { san } = table.chess.move(move);
   clearHints();
   if (expected && san !== expected) {
@@ -219,6 +224,7 @@ function undo() {
   if (table.previous) setStrength(table.previous); // la partie n'est plus finie
   table.result = table.saved = table.previous = null;
   table.isHelped = true;
+  back = 0;
   if (chess.turn() === side) chess.undo(); // la réponse de l'ordinateur
   chess.undo();
   save();
@@ -236,6 +242,7 @@ async function showHint() {
   try {
     const move = expected ? new Chess(chess.fen()).move(expected) : fromUci(await hintMove(chess.fen()));
     if (my !== token) return;
+    back = 0;
     arrow = { from: move.from, to: move.to };
   } catch {
     note = "L'indice n'a pas pu être calculé.";
@@ -327,7 +334,7 @@ function toGame(outcome, reason) {
 
 const input = createMoveInput($('pBoard'), {
   position: () => table.chess,
-  side: () => (isMyTurn() ? table.side : null),
+  side: () => (isMyTurn() && !back ? table.side : null),
   onMove: playMove,
   redraw: () => draw(),
 });
@@ -393,8 +400,18 @@ function draw() {
   if (!table || state.view !== 'play') return;
   const { chess, side, name, result, saved } = table;
   const history = chess.history({ verbose: true });
-  drawBoard({ element: $('pBoard'), fen: chess.fen(), last: history.at(-1), arrow, flip: side === 'b' });
+  const last = history[history.length - back - 1];
+  drawBoard({
+    element: $('pBoard'),
+    fen: back ? history[history.length - back].before : chess.fen(),
+    last,
+    arrow: back ? null : arrow,
+    flip: side === 'b',
+  });
   input.decorate();
+  $('pSteps').innerHTML =
+    stepButtons({ back: 'past', forward: 'present', noBack: back === history.length, noForward: !back }) +
+    (back ? '<button data-act="now" class="wide">Revenir à la position</button>' : '');
 
   $('pState').textContent = statusText();
   $('pNote').textContent = note;
@@ -460,6 +477,13 @@ export async function initPlayView() {
     startTraining({ side });
   };
   $('oRows').onclick = openRow;
+  $('pSteps').onclick = (event) => {
+    const act = event.target.closest('button')?.dataset.act;
+    if (!act) return;
+    input.reset();
+    back = { past: back + 1, present: back - 1, now: 0 }[act];
+    draw();
+  };
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;
   $('pResign').onclick = resign;

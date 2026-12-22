@@ -10,7 +10,7 @@ import { rushPuzzles } from '../chess/session.js';
 import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
 import { storage } from '../data/storage.js';
-import { $, esc, plural } from '../dom.js';
+import { $, esc, plural, stepButtons } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { capital, spoken } from '../chess/words.js';
@@ -82,6 +82,7 @@ function nextPuzzle() {
     chess: new Chess(puzzle.fen),
     last: puzzle.last || null,
     hasPlayed: false,
+    isBack: false,
     arrow: null,
     isBad: false,
     locked: false,
@@ -155,10 +156,18 @@ async function finish() {
 
 const input = createMoveInput($('rBoard'), {
   position: () => run.chess,
-  side: () => (run && !run.locked ? run.chess.turn() : null),
+  side: () => (run && !run.locked && !run.isBack ? run.chess.turn() : null),
   onMove: play,
   redraw: () => draw(),
 });
+
+/** ◀ montre la position avant le coup de l'adversaire, ▶ rejoue ce coup. */
+function browse(isBack) {
+  if (!run || run.locked) return;
+  input.reset();
+  run.isBack = isBack;
+  draw();
+}
 
 function drawBar() {
   const left = Math.min(DURATION / 1000, Math.max(0, Math.ceil((run.end - Date.now()) / 1000)));
@@ -174,18 +183,27 @@ function drawBar() {
 
 function draw() {
   if (!run) return;
-  const { chess, puzzle, last, arrow, isBad, hasPlayed } = run;
+  const { chess, puzzle, last, arrow, isBad, hasPlayed, isBack } = run;
   const side = puzzle.fen.split(' ')[1];
-  drawBoard({ element: $('rBoard'), fen: chess.fen(), last, arrow, flip: side === 'b' });
+  drawBoard({
+    element: $('rBoard'),
+    fen: isBack ? puzzle.last.before : chess.fen(),
+    last: isBack ? null : last,
+    arrow,
+    flip: side === 'b',
+  });
   input.decorate();
   drawBar();
   $('rPanel').innerHTML = `
     <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? 'La solution' : hasPlayed ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
-    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>`;
+    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>
+    ${puzzle.last && !hasPlayed ? `<div class="two">${stepButtons({ back: 'past', forward: 'present', noBack: isBack, noForward: !isBack })}</div>` : ''}`;
 }
 
 export function initRushView() {
   $('rPanel').onclick = (event) => {
-    if (event.target.closest('[data-act=start]')) start();
+    const act = event.target.closest('button')?.dataset.act;
+    if (act === 'start') start();
+    if (act === 'past' || act === 'present') browse(act === 'past');
   };
 }

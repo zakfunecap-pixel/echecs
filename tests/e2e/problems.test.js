@@ -17,6 +17,11 @@ test('trouve toute la suite, gagne des points, puis tout est vu', async () => {
   await app.waitText('#qPanel', /900/);
   await page.click('.hero [data-theme]');
   await app.waitText('#qPanel', /À toi de jouer[\s\S]*roi.e8/);
+  // ◀ remontre le coup de l'adversaire sans rien compter.
+  await page.click('[data-act=past]');
+  await page.waitForSelector('#qBoard [data-s=d8] use, #qBoard [data-s=d8] svg');
+  await app.waitText('#qBar', /^\s*900/);
+  await page.click('[data-act=present]');
   await app.tap('#qBoard', 'h5', 'h7');
   await app.waitText('#qPanel', /Et maintenant/);
   await app.tap('#qBoard', 'a6', 'a8');
