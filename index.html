@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Mes parties d'échecs</title>
+<meta name="claude:search" content="Appli d'échecs en français : liste de parties chess.com, analyse coup par coup avec Stockfish, meilleurs coups, erreurs et raison de la défaite. Échiquier rouge bordeaux, format téléphone. Autres noms : analyseur de parties, bilan de partie, game review.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#7a2540">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Échecs">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header id="top"><button id="back" class="ico" aria-label="Retour aux parties" hidden>‹</button><h1 id="title">Mes parties</h1><button id="add" class="soft">Ajouter</button></header>
+<main>
+<section id="list">
+  <div id="tabs" role="group" aria-label="Filtrer"><button data-f="all" aria-pressed="true">Toutes</button><button data-f="loss" aria-pressed="false">Défaites</button><button data-f="win" aria-pressed="false">Victoires</button><button data-f="draw" aria-pressed="false">Nulles</button></div>
+  <button id="tip" hidden></button>
+  <p id="info" role="status">Chargement de tes parties…</p>
+  <div id="rows"></div>
+  <button id="more" class="soft" hidden>Voir plus de parties</button>
+  <p class="fine">Analyse : Stockfish 18 (GPLv3), calculée sur ton téléphone. Pièces : Cburnett, CC BY-SA 3.0.</p>
+</section>
+<section id="errors" hidden><p id="todo" role="status" hidden></p><div id="bilan"><p>Calcul du bilan…</p></div><div id="learn"></div></section>
+<section id="game" hidden>
+  <div id="left">
+    <div class="pl" id="pTop"></div>
+    <div id="bar" aria-hidden="true"><i></i><b></b></div>
+    <div id="board" class="bd" role="img" aria-label="Échiquier"></div>
+    <div class="pl" id="pBot"></div>
+  </div>
+  <div id="right">
+    <div id="prog" role="status" hidden><span></span><div><i></i></div></div>
+    <div id="verdict" aria-live="polite"></div>
+    <section id="why"></section>
+    <section id="curve" hidden><h2>Tes chances au fil de la partie</h2><svg id="svg" role="img" aria-label="Courbe de tes chances de gain"></svg></section>
+    <section id="errs"></section>
+    <section><h2>Tous les coups</h2><div id="moves"></div></section>
+    <p><a id="link" target="_blank" rel="noopener">Ouvrir la partie sur chess.com</a></p>
+  </div>
+</section>
+</main>
+<nav id="nav" hidden><button data-n="first" aria-label="Début">⏮︎</button><button data-n="prev" aria-label="Coup précédent">◀︎</button><button data-n="next" aria-label="Coup suivant">▶︎</button><button data-n="last" aria-label="Fin">⏭︎</button><button data-n="err" class="err">Erreur suivante</button></nav>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" hidden><div><h2 id="dlgT">Ajouter des parties</h2>
+  <ol><li>Choisis le mois : <select id="month" aria-label="Mois"></select></li><li class="cp">Ouvre <a id="arch" target="_blank" rel="noopener">les parties de ce mois</a> sur chess.com. Une page de texte s'affiche.</li><li class="cp">Sélectionne tout, puis copie.</li><li class="cp">Colle ici. Les parties déjà présentes ne sont pas ajoutées deux fois.</li></ol>
+  <button id="load" class="main">Charger ce mois</button>
+  <p>Tu peux aussi coller le PGN d'une seule partie.</p>
+  <label for="paste">Texte copié</label><textarea id="paste" rows="6"></textarea><p id="msg" role="status"></p>
+  <div class="two"><button id="close" class="soft">Fermer</button><button id="save" class="main">Ajouter</button></div></div></div>
+<script type="module" src="app.js"></script>
+</body></html>
