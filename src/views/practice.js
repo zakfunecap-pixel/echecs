@@ -3,6 +3,7 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
 import { finalEvaluation, french, fromUci, gradeMove, matesFor, moveLabel } from '../chess/analysis.js';
+import { createContinuation } from '../chess/continuation.js';
 import { evaluate } from '../chess/engine.js';
 import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
@@ -19,7 +20,7 @@ const PASS_RATE = 0.7; // part de réussites pour valider une leçon
 /**
  * Séance en cours, ou null : { name, source, items, index, right, lessonId }
  * et, pour l'exercice affiché : { chess, step, clean, mode, title, text, arrow, last, isBad, guided }.
- *   mode : 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'end'
+ *   mode : 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'follow' (lecture de la suite), 'end'
  */
 let session = null;
 let token = 0; // change à chaque exercice et à chaque sortie : les réponses en retard sont ignorées
@@ -70,6 +71,7 @@ function startItem() {
     arrow: null,
     last: null,
     isBad: false,
+    follow: null,
     guided: kind === 'line' && !reviewOf(item().id).tries,
   });
   if (kind === 'line') continueLine();
@@ -82,7 +84,8 @@ function startItem() {
 }
 
 function finishItem(title, text) {
-  Object.assign(session, { mode: 'done', title, text, arrow: null });
+  const { epilogue } = item();
+  Object.assign(session, { mode: 'done', title, text: epilogue ? `${text} ${epilogue}` : text, arrow: null });
   if (session.clean) session.right++;
   recordReview(item().id, session.clean);
   draw();
@@ -314,6 +317,34 @@ function tryLineMove(move) {
   draw();
 }
 
+// ---------- Voir la suite ----------
+
+/** Après un exercice, déroule les meilleurs coups des deux camps, chacun avec son explication. */
+function follow() {
+  const fen = session.chess.fen();
+  session.follow = createContinuation({
+    fen,
+    pv: evaluations.get(fen)?.pv,
+    side: sideOf(item()),
+    onChange: draw,
+  });
+  Object.assign(session, { mode: 'follow', arrow: null });
+  session.follow.next();
+}
+
+/** Texte et position à afficher pendant la lecture de la suite. */
+function followView() {
+  const line = session.follow;
+  const { last, busy, error, isOver } = line;
+  return {
+    fen: line.fen,
+    last,
+    arrow: line.upcoming,
+    title: last ? moveLabel(last) : 'La suite',
+    text: error || (busy ? 'Je cherche la suite…' : `${line.note()}${isOver ? ' La partie est finie.' : ''}`),
+  };
+}
+
 // ---------- Affichage ----------
 
 const input = createMoveInput($('xBoard'), {
@@ -325,20 +356,32 @@ const input = createMoveInput($('xBoard'), {
 
 const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openingId].side : side);
 
-const button = (action, text, className = '') =>
-  `<button data-act="${action}" class="${className}">${text}</button>`;
+const button = (action, text, className = '', isDisabled = false) =>
+  `<button data-act="${action}" class="${className}"${isDisabled ? ' disabled' : ''}>${text}</button>`;
 
 function buttonsFor() {
   const { mode, index, items } = session;
+  const isLast = index + 1 === items.length;
+  const nextButton = (className) =>
+    button('next', isLast ? 'Voir mon résultat' : 'Exercice suivant', className);
   const current = item();
   if (mode === 'end') {
     return [button('again', 'Encore une série', 'main'), button('leave', 'Terminer')];
   }
   if (mode === 'done') {
     const extra = [];
+    if (!session.chess.isGameOver()) extra.push(button('follow', 'Voir la suite'));
     if (current.error) extra.push(button('game', 'Voir la partie'));
     if (current.kind === 'line') extra.push(button('play', "Jouer contre l'ordinateur"));
-    return [...extra, button('next', index + 1 < items.length ? 'Suivant' : 'Voir mon résultat', 'main')];
+    return [...extra, nextButton(extra.length === 2 ? 'main wide' : 'main')];
+  }
+  if (mode === 'follow') {
+    const { busy, isOver, index: read } = session.follow;
+    return [
+      button('previous', 'Coup précédent', '', busy || !read),
+      button('forward', 'Coup suivant', 'main', busy || isOver),
+      nextButton('wide'),
+    ];
   }
   if (mode === 'retry') return [button('solution', 'Voir la solution'), button('retry', 'Réessayer', 'main')];
   if (mode !== 'play' || session.guided) return [];
@@ -349,12 +392,14 @@ function buttonsFor() {
 
 function draw() {
   if (!session || state.view !== 'practice') return;
-  const { chess, last, isBad, arrow, items, index, mode, title, text } = session;
-  const done = mode === 'end' ? items.length : index + (mode === 'done' ? 1 : 0);
+  const { chess, isBad, items, index, mode } = session;
+  const { fen, last, arrow, title, text } =
+    mode === 'follow' ? followView() : { ...session, fen: chess.fen() };
+  const done = mode === 'end' ? items.length : index + (/done|follow/.test(mode) ? 1 : 0);
   $('xProgress').firstElementChild.style.width = `${(100 * done) / items.length}%`;
   drawBoard({
     element: $('xBoard'),
-    fen: chess.fen(),
+    fen,
     last,
     bad: isBad,
     arrow,
@@ -376,6 +421,9 @@ export function initPracticeView(openAt) {
     next,
     retry,
     hint,
+    follow,
+    forward: () => session.follow.next(),
+    previous: () => session.follow.previous(),
     solution: showSolution,
     again: () => openPractice(session.source),
     leave: () => $('back').click(),

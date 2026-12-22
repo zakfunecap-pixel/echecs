@@ -119,3 +119,44 @@ test('les adversaires sont classés, filtrés, et les plus fréquents sont suivi
   assert.deepEqual(app.errors, []);
   await app.close();
 });
+
+test('une variante se prolonge avec les meilleurs coups, au-delà de la suite enregistrée', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await app.waitText('#filters', /40 parties/);
+  await app.go('ouverture-gambit-dame');
+  await page.click('[data-go="variante-gambit-dame/0"]');
+  const { length } = linesOf('gambit-dame')[0].moves;
+  const forward = () => page.click('[data-act=next]:not([disabled])');
+  for (let i = 0; i < length; i++) await forward();
+  await app.waitText('#page', /Continue pour voir la suite/);
+  for (let i = 0; i < 13; i++) await forward(); // 12 coups enregistrés, puis le moteur
+  await app.waitText('#page .mv', /La suite, avec les meilleurs coups[\s\S]*(Ton coup|Sa réponse)/);
+  await page.waitForSelector('[data-act=next]:not([disabled])');
+  await page.click('[data-act=previous]');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('« Me défendre » part des parties jouées, et montre la suite de la réponse', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await app.waitText('#filters', /40 parties/);
+  await page.click('[data-tab=apprendre]');
+  await page.click('[data-go=defense]');
+  await app.waitText('#page', /1\. d4 e6 2\. e3 d5[\s\S]*Vue 10 fois, 0 % des points/);
+  await app.waitText('#page', /Quand ils ont les blancs/);
+  await page.locator('#page .row[data-board], #page .row:has([data-board])').first().click();
+  await app.waitText('#xPanel', /Tu as eu cette position 10 fois/);
+  await page.click('[data-act=solution]');
+  await page.click('[data-act=follow]');
+  await page.click('[data-act=forward]:not([disabled])');
+  await app.waitText('#xPanel', /Sa réponse/);
+  await page.click('#xButtons [data-act=next]');
+  await app.waitText('#xPanel', /Séance terminée/);
+  await page.click('#back');
+  await app.go('seance-defense-Alice');
+  await app.waitText('#title', /Me défendre contre Alice/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});

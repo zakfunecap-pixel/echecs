@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fromUci, playLine } from '../../src/chess/analysis.js';
 import { ADVICE, GROUP_HELP, GROUP_NAME } from '../../src/chess/mistakes.js';
-import { linesOf, OPENINGS, parseLine } from '../../src/chess/openings.js';
+import { linesOf, OPENINGS, parseLine, positionKey } from '../../src/chess/openings.js';
 import { LESSONS, PROMPTS } from '../../src/chess/themes.js';
 import { Chess } from '../../vendor/chess.js';
 
@@ -50,5 +50,15 @@ test('les exercices sont légaux, uniques, et chaque thème en a', () => {
   const themes = new Set(puzzles.map((puzzle) => puzzle.theme));
   for (const theme of Object.values(LESSONS).flatMap((lesson) => lesson.puzzles || [])) {
     assert.ok(themes.has(theme), `aucun exercice pour ${theme}`);
+  }
+});
+
+test('chaque variante a une suite légale (sinon : node tools/make-suites.mjs)', () => {
+  const suites = JSON.parse(readFileSync(new URL('../../data/suites.json', import.meta.url), 'utf8'));
+  for (const line of Object.keys(OPENINGS).flatMap(linesOf)) {
+    const { after } = line.moves.at(-1);
+    const moves = suites[positionKey(after)]?.split(' ');
+    assert.ok(moves?.length >= 10, line.id);
+    assert.equal(playLine(after, moves, 40).length, moves.length, line.id);
   }
 });

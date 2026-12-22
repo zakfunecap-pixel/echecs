@@ -5,8 +5,8 @@
 //   { kind: 'line', id, openingId, line }                                 réciter une variante
 import { PUZZLES_URL } from '../config.js';
 import { isKnown, sortForPractice } from '../data/progress.js';
-import { insights, openingsToLearn } from '../insights.js';
-import { plies } from './analysis.js';
+import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
+import { french, plies } from './analysis.js';
 import { GROUP_NAME } from './mistakes.js';
 import { linesOf, OPENINGS } from './openings.js';
 import { LESSONS, PROMPTS } from './themes.js';
@@ -52,10 +52,25 @@ async function errorItems(group) {
     }));
 }
 
+/** Positions d'ouverture rencontrées souvent : il faut trouver une bonne réponse. */
+const defenceItem = ({ key, fen, side, text, count, elsewhere, opponent, habit }) => ({
+  kind: 'puzzle',
+  id: `def/${key}`,
+  fen,
+  side,
+  prompt:
+    `${text}. ` +
+    (count > 1
+      ? `Tu as eu cette position ${count} fois${opponent && `, surtout contre ${opponent}`}. `
+      : `Tes adversaires jouent souvent comme ça (${count + elsewhere} fois). `) +
+    'Trouve une bonne réponse.',
+  epilogue: habit && `D'habitude, tu joues ${french(habit)} ici.`,
+});
+
 const openingItems = (openingId) =>
   linesOf(openingId).map((line) => ({ kind: 'line', id: `ouv/${line.id}`, openingId, line }));
 
-/** Séance du jour : une ouverture par couleur, des fautes personnelles, puis de la tactique. */
+/** Séance du jour : une ouverture par couleur, des fautes personnelles, de la défense, puis de la tactique. */
 async function dailyItems() {
   const info = await insights();
   const openings = openingsToLearn(info).filter((choice) => choice.reason !== 'new');
@@ -66,15 +81,17 @@ async function dailyItems() {
     .filter((id) => LESSONS[id].puzzles)
     .sort((a, b) => (LESSONS[b].group === group) - (LESSONS[a].group === group));
   const lesson = lessons.find((id) => !isKnown(`lecon/${id}`)) || lessons[0];
-  return [...lines, ...errors, ...pick(await lessonItems(lesson), 4)];
+  const costly = (await positionsToDefend()).filter(({ cost }) => cost > 0).map(defenceItem);
+  return [...lines, ...errors, ...pick(costly, 2), ...pick(await lessonItems(lesson), 3)];
 }
 
 /**
- * @param {string} source « jour », « erreurs-<groupe> », « lecon-<leçon> » ou « ouverture-<ouverture> »
+ * @param {string} source « jour », « erreurs-<groupe> », « lecon-<leçon> », « ouverture-<ouverture> »,
+ *   « defense », « defense-<pseudo> » ou « position-<position> »
  * @returns {Promise<{title: string, items: object[], lessonId?: string}|null>} null si la source n'existe pas
  */
 export async function createSession(source) {
-  const [, type, key] = source.match(/^(jour|erreurs|lecon|ouverture)-?(.*)$/) || [];
+  const [, type, key] = source.match(/^(jour|erreurs|lecon|ouverture|defense|position)-?(.*)$/) || [];
   if (type === 'jour') return { title: 'Séance du jour', items: await dailyItems() };
   if (type === 'erreurs' && GROUP_NAME[key]) {
     return { title: 'Mes propres fautes', items: pick(await errorItems(key), SIZE) };
@@ -84,6 +101,16 @@ export async function createSession(source) {
   }
   if (type === 'ouverture' && OPENINGS[key]) {
     return { title: OPENINGS[key].name, items: pick(openingItems(key), SIZE) };
+  }
+  if (type === 'defense') {
+    const name = decodeURIComponent(key);
+    const items = (await positionsToDefend(name)).map(defenceItem);
+    return { title: name ? `Me défendre contre ${name}` : 'Me défendre', items: pick(items, SIZE) };
+  }
+  if (type === 'position') {
+    const wanted = decodeURIComponent(key);
+    const items = (await positionsToDefend()).filter((position) => position.key === wanted).map(defenceItem);
+    return { title: 'Me défendre', items };
   }
   return null;
 }

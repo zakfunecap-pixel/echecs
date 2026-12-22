@@ -45,10 +45,10 @@ export function openingOf(game, moves = firstMoves(game)) {
   return found?.[0] || null;
 }
 
-const pointsOf = (game) => ({ win: 1, draw: 0.5, loss: 0 })[game.outcome];
+export const pointsOf = (game) => ({ win: 1, draw: 0.5, loss: 0 })[game.outcome];
 
 /** Points attendus selon l'écart de classement Elo. */
-function expectedOf(game) {
+export function expectedOf(game) {
   const mine = +(game.side === 'w' ? game.wr : game.br);
   const theirs = +game.oppElo;
   return mine && theirs ? 1 / (1 + 10 ** ((theirs - mine) / 400)) : 0.5;

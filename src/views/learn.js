@@ -1,6 +1,7 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
 import { drawBoard } from '../board.js';
-import { french, moveLabel, START_FEN } from '../chess/analysis.js';
+import { createContinuation } from '../chess/continuation.js';
+import { french, moveLabel } from '../chess/analysis.js';
 import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
 import { ENOUGH_GAMES } from '../chess/repertoire.js';
@@ -77,6 +78,11 @@ export async function drawLearn() {
       ${choices.map((choice) => openingCard(choice, info)).join('') || '<p class="empty">Il me faut quelques parties de blitz pour choisir.</p>'}
     </div>
     <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>
+    <h2>Me défendre</h2>
+    <button class="card" data-go="defense">
+      <h3>Contre les ouvertures de tes adversaires</h3>
+      <p>Ce qu'ils jouent vraiment, les positions où tu perds des points, et la bonne réponse à chaque fois.</p>
+    </button>
     <h2>Tactique</h2>
     <p class="hint">${info.advice ? `Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.` : ''}</p>
     <div class="group" style="margin-top:12px">${tactics.map(lessonRow).join('')}</div>
@@ -141,13 +147,13 @@ export async function drawOpening(id) {
     <div class="group">${lines
       .map(
         (line) => `
-          <div class="row plain">
+          <button class="row plain" data-go="variante-${line.id}">
             <span><strong>${esc(line.name)}</strong><small>${textOf(line.moves)}</small></span>
             <span class="end">${levels([`ouv/${line.id}`])}</span>
-          </div>`,
+          </button>`,
       )
       .join('')}</div>
-    <p class="hint" style="margin-top:10px">Trois réussites espacées de quelques jours et une variante est sue.</p>`;
+    <p class="hint" style="margin-top:10px">Touche une variante pour la dérouler, puis voir la suite. Trois réussites espacées de quelques jours et une variante est sue.</p>`;
   const draw = () => {
     const element = $('page').querySelector('[data-board]');
     if (!element) return;
@@ -164,26 +170,71 @@ export async function drawOpening(id) {
 const textOf = (moves) =>
   moves.map((move, i) => (move.color === 'w' || !i ? `${move.n}. ` : '') + esc(french(move.san))).join(' ');
 
+/**
+ * Échiquier avec « coup précédent / suivant », prolongé par les meilleurs coups du moteur.
+ * @param {{moves: object[], fen?: string, side: 'w'|'b'}} options
+ */
+function lineViewer({ moves, fen, side }) {
+  const draw = () => {
+    const page = $('page');
+    const board = page.querySelector('[data-board]');
+    if (!board) return; // l'écran a changé pendant la recherche
+    const { last, upcoming, isBeyond, isAtEnd, isOver, busy, error } = line;
+    drawBoard({ element: board, fen: line.fen, last, arrow: upcoming, flip: side === 'b' });
+    const tag = isBeyond ? '<span class="tag">La suite, avec les meilleurs coups</span><br>' : '';
+    const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
+    page.querySelector('.mv').innerHTML = last
+      ? `${tag}<strong>${esc(moveLabel(last))}</strong> ${esc(error || line.note())}${more}`
+      : 'Touche « Coup suivant » pour dérouler les coups.';
+    page.querySelector('[data-act=previous]').disabled = busy || !line.index;
+    const next = page.querySelector('[data-act=next]');
+    next.disabled = busy || isOver;
+    next.textContent = busy ? 'Je cherche…' : isAtEnd && last ? 'Voir la suite' : 'Coup suivant';
+  };
+  const line = createContinuation({ fen, moves, side, onChange: draw });
+  const html = `
+    <div class="card demo">
+      <div class="bd" data-board></div>
+      <div>
+        <p class="mv"></p>
+        <div class="two"><button data-act="previous">Coup précédent</button><button data-act="next" class="main">Coup suivant</button></div>
+      </div>
+    </div>`;
+  return { html, draw, actions: { next: line.next, previous: line.previous } };
+}
+
+/** @param {string} key « <ouverture>/<numéro de variante> » */
+export function drawVariation(key) {
+  const [id] = key.split('/');
+  const line = OPENINGS[id] && linesOf(id).find((candidate) => candidate.id === key);
+  if (!line) return null;
+  const { name, side, plan } = OPENINGS[id];
+  const viewer = lineViewer({ moves: line.moves, side });
+  return {
+    html: `
+      <p>${esc(name)}</p>
+      <div style="margin-top:12px">${viewer.html}</div>
+      <p style="margin-top:16px"><strong>Le plan :</strong> ${esc(plan)}</p>
+      <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">Apprendre et réviser</button>
+      <button class="wide" style="margin-top:8px" data-act="play">La jouer contre l'ordinateur</button>`,
+    draw: viewer.draw,
+    title: line.name,
+    actions: {
+      ...viewer.actions,
+      play: () => startTraining({ side, name, book: line.moves.map((move) => move.san) }),
+    },
+  };
+}
+
 export async function drawLesson(id) {
   const { name, goal, method, demo, play, puzzles } = LESSONS[id];
-  const moves = demo ? parseLine(demo.moves, demo.fen) : [];
-  let index = 0;
+  const moves = demo && parseLine(demo.moves, demo.fen);
+  const viewer = demo && lineViewer({ moves, fen: demo.fen, side: moves[0].color });
   const html = `
     <p>${esc(goal)}</p>
     <h2>Ce qu'il faut regarder</h2>
     <ol>${method.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
-    ${
-      demo
-        ? `<h2>L'exemple</h2>
-      <div class="card demo">
-        <div class="bd" data-board></div>
-        <div>
-          <p class="mv"></p>
-          <div class="two"><button data-act="previous">Coup précédent</button><button data-act="next" class="main">Coup suivant</button></div>
-        </div>
-      </div>`
-        : ''
-    }
+    ${viewer ? `<h2>L'exemple</h2>${viewer.html}` : ''}
     ${puzzles ? `<h2>À toi</h2><button class="main big" data-go="seance-lecon-${id}">Faire une série d'exercices</button>` : ''}
     ${
       play
@@ -191,34 +242,12 @@ export async function drawLesson(id) {
       <button class="main big" style="margin-top:12px" data-act="play">Jouer cette position</button>`
         : ''
     }`;
-  const draw = () => {
-    if (!demo) return;
-    const page = $('page');
-    const last = moves[index - 1];
-    drawBoard({
-      element: page.querySelector('[data-board]'),
-      fen: last?.after || demo.fen || START_FEN,
-      last,
-      arrow: moves[index],
-      flip: moves[0].color === 'b',
-    });
-    page.querySelector('.mv').innerHTML = last
-      ? `<strong>${esc(moveLabel(last))}</strong> ${esc(last.note || 'La réponse de l’adversaire.')}`
-      : 'Touche « Coup suivant » pour suivre l’exemple.';
-    page.querySelector('[data-act=previous]').disabled = index === 0;
-    page.querySelector('[data-act=next]').disabled = index === moves.length;
-  };
-  const step = (delta) => () => {
-    index = Math.max(0, Math.min(moves.length, index + delta));
-    draw();
-  };
   return {
     html,
-    draw,
+    draw: viewer?.draw,
     title: name,
     actions: {
-      previous: step(-1),
-      next: step(1),
+      ...viewer?.actions,
       play: () => startTraining({ fen: play.fen, side: play.side, name: play.goal, level: 3 }),
     },
   };

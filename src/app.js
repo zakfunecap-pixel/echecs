@@ -6,6 +6,8 @@
 //   #erreurs                 bilan des erreurs, puis #erreurs-<type>
 //   #apprendre               séance du jour, ouvertures et leçons
 //   #ouvertures              tout le répertoire, puis #ouverture-<ouverture>
+//   #variante-<variante>     une variante coup par coup, et sa suite
+//   #defense                 ce que jouent les adversaires, et comment répondre
 //   #lecon-<leçon>           leçon de tactique ou de stratégie
 //   #seance-<source>         entraînement, voir chess/session.js
 //   #jouer                   partie contre l'ordinateur
@@ -20,10 +22,11 @@ import { loadProgress } from './data/progress.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
 import { findGame, on, state } from './state.js';
+import { drawDefence } from './views/defence.js';
 import { drawErrorGroup, drawErrors } from './views/errors.js';
 import { closeGame, gameTitle, initGameView, openGame } from './views/game.js';
 import { initImportDialog } from './views/importDialog.js';
-import { drawLearn, drawLesson, drawOpening, drawOpenings } from './views/learn.js';
+import { drawLearn, drawLesson, drawOpening, drawOpenings, drawVariation } from './views/learn.js';
 import { drawList, initListView } from './views/list.js';
 import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { initPlayView, openPlay } from './views/play.js';
@@ -39,11 +42,18 @@ const PAGES = {
   apprendre: drawLearn,
   ouvertures: drawOpenings,
   ouverture: (id) => OPENINGS[id] && drawOpening(id),
+  variante: drawVariation,
+  defense: drawDefence,
   lecon: (id) => LESSONS[id] && drawLesson(id),
   adversaires: drawOpponents,
   adversaire: (name) => drawOpponent(decodeURIComponent(name)),
 };
-const TITLES = { erreurs: 'Mes erreurs', apprendre: 'Apprendre', ouvertures: 'Mes ouvertures' };
+const TITLES = {
+  erreurs: 'Mes erreurs',
+  apprendre: 'Apprendre',
+  ouvertures: 'Mes ouvertures',
+  defense: 'Me défendre',
+};
 const TABS = ['', 'erreurs', 'apprendre', 'jouer'];
 const SECTIONS = { list: 'list', page: 'page', practice: 'practice', play: 'play', game: 'game' };
 
@@ -163,7 +173,7 @@ async function drawPage(scroll) {
 let refreshTimer = 0;
 function refreshPage() {
   // Une leçon ou une ouverture garde sa place dans l'exemple : rien n'y change en direct.
-  if (!page || ['lecon', 'ouverture'].includes(page.name)) return;
+  if (!page || ['lecon', 'ouverture', 'variante'].includes(page.name)) return;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     if (page && !$('page').contains(document.activeElement?.closest('select,input'))) drawPage();

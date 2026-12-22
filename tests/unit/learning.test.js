@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseGame } from '../../src/chess/analysis.js';
+import { facedOpenings, facedPositions } from '../../src/chess/defence.js';
 import { explainLine } from '../../src/chess/lines.js';
 import { adviceFor } from '../../src/chess/mistakes.js';
 import { pickMove } from '../../src/chess/opponent.js';
@@ -106,4 +107,32 @@ test('liste les mois de l’historique, sans le mois en cours', () => {
   assert.equal(monthKey(now), '2026/12');
   assert.equal(months[0], '2026/11');
   assert.equal(months.at(-1), '2025/05');
+});
+
+test('trouve les positions qui reviennent et coûtent des points', async () => {
+  const positions = await facedPositions({ games: history, errors: [], minimum: 4 });
+  const [worst] = positions;
+  assert.equal(worst.text, '1. d4 e6 2. e3 d5');
+  assert.deepEqual([worst.count, worst.score, worst.side], [10, 0, 'w']);
+  for (const { text } of positions) {
+    assert.equal(positions.filter((other) => other.text.startsWith(text)).length, 1, `${text} en double`);
+  }
+  const openings = await facedOpenings(history);
+  assert.deepEqual(
+    openings.map(({ count }) => count),
+    [10, 10, 10, 10],
+  );
+});
+
+test('compte les parties d’un ami seulement là où l’utilisateur joue pareil', async () => {
+  const friendGame = (id, moves) =>
+    parseGame(makeGame({ id, username: 'Alice', opponent: 'Zoe', side: 'b', moves }).pgn, 'Alice');
+  const others = [friendGame('zoe1', 'd4 f5 c4 e6'), friendGame('zoe2', 'd4 e6 e3 b6 Nf3 Bb7')];
+  const positions = await facedPositions({ games: history, others, errors: [], minimum: 1 });
+  assert.ok(
+    positions.every(({ text }) => !text.startsWith('1. d4 f5')),
+    'c4 après f5 : jamais joué par l’utilisateur',
+  );
+  const seen = positions.find(({ text }) => text === '1. d4 e6 2. e3 b6');
+  assert.deepEqual([seen.count, seen.elsewhere], [0, 1]);
 });

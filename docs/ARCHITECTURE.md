@@ -53,6 +53,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 
 - **Erreur n° 1** : type le plus fréquent dans les 200 dernières parties de blitz. Elle ne change que si un autre type la dépasse de 20 %.
 - **Ouverture à renforcer** (`chess/repertoire.js`) : on compare les points marqués à ceux que l'écart Elo laissait attendre. Il faut 8 parties, et les petits nombres sont ramenés vers zéro. Une ouverture sue laisse la place à la suivante.
+- **Me défendre** (`chess/defence.js`) : on regroupe les positions d'ouverture qui reviennent dans les 400 dernières parties. Celles qui coûtent le plus de points passent devant, une seule par branche. Les parties des adversaires suivis contre d'autres joueurs comptent aussi, tant que le camp de l'utilisateur y joue comme lui.
+- **Voir la suite** (`chess/continuation.js`) : après une variante, un exemple ou un exercice, on déroule les meilleurs coups. Les suites des variantes sont calculées d'avance dans `data/suites.json` ; au-delà, le moteur du téléphone cherche à la demande.
 - **Révisions** (`data/progress.js`) : 1, 3, 7, 16 puis 35 jours. C'est su après trois réussites espacées.
 - **Plan contre un adversaire** (`chess/scouting.js`) : chaque phrase demande au moins 5 cas et cite le nombre de parties.
 
@@ -79,7 +81,8 @@ Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` �
 ## Contenu
 
 - `npm run check:openings` et `npm run check:lessons` font relire les coups conseillés par Stockfish.
-- `node tools/make-puzzles.mjs 600 /tmp/a.json 1` fabrique des exercices pendant 600 secondes, puis `node tools/select-puzzles.mjs /tmp/a.json` les réunit. Les positions viennent de parties inventées par le moteur.
+- `node tools/make-puzzles.mjs 600 /tmp/a.json 1` fabrique des exercices pendant 600 secondes, puis `node tools/select-puzzles.mjs /tmp/a.json` les réunit. Les positions viennent de parties inventées par le moteur. Ajouter `rares` à la fin de la première commande pour ne chercher que les fourchettes, clouages, enfilades et découvertes, bien moins fréquents.
+- `node tools/make-suites.mjs` recalcule les suites manquantes. À lancer après avoir changé une variante : un test le rappelle.
 
 ## Limites connues
 

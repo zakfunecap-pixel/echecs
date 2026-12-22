@@ -12,6 +12,12 @@ export const PRECOMPUTED_STATS_URL = 'data/decembre-2026.json';
 /** Exercices de tactique, fabriqués par tools/make-puzzles.mjs. */
 export const PUZZLES_URL = 'data/exercices.json';
 
+/** Suite des variantes et des exemples de leçon, calculée par tools/make-suites.mjs. */
+export const SUITES_URL = 'data/suites.json';
+
+/** « Me défendre » : parties lues, et nombre de fois où une position doit revenir (en tout, contre un ami). */
+export const DEFENCE = { window: 400, minimum: 4, minimumAgainst: 2 };
+
 /** Le moteur étudie chaque position jusqu'à cette profondeur ou cette durée (ms), au premier atteint. */
 export const ANALYSIS = { depth: 16, movetime: 450 };
 

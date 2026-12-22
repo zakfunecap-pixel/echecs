@@ -135,6 +135,7 @@ export async function drawOpponent(name) {
     ${defend.length ? bullets(defend) : notEnough}
     <p class="hint" style="margin-top:12px">${basis} ${portrait.analysed} analysée${plural(portrait.analysed)} par le moteur.</p>
     ${wait}
+    <button class="main big" style="margin-top:16px" data-go="seance-defense-${encodeURIComponent(name)}">M'entraîner contre ses débuts</button>
     ${openingRows(portrait.myOpenings)}
     <h2>Son jeu</h2>
     ${systemsTable('Avec les blancs', portrait.asWhite)}

@@ -1,10 +1,13 @@
 // Ce que l'appli sait des forces et faiblesses de l'utilisateur, recalculé seulement si besoin.
 import { chooseOpenings, openingResults } from './chess/repertoire.js';
+import { facedPositions } from './chess/defence.js';
 import { linesOf } from './chess/openings.js';
 import { computeStats } from './chess/stats.js';
+import { DEFENCE } from './config.js';
+import { followedRivals } from './data/history.js';
 import { isKnown } from './data/progress.js';
 import { storage } from './data/storage.js';
-import { analyses, games, on } from './state.js';
+import { analyses, byDate, games, on, rivalGames } from './state.js';
 
 let cached = null;
 const forget = () => (cached = null);
@@ -25,3 +28,20 @@ export const insights = () => (cached ||= compute());
 export const isOpeningKnown = (id) => Boolean(id) && linesOf(id).every((line) => isKnown(`ouv/${line.id}`));
 
 export const openingsToLearn = ({ openings, advice }) => chooseOpenings(openings, advice, isOpeningKnown);
+
+export const recentGames = () => [...games.values()].sort(byDate).slice(0, DEFENCE.window);
+
+/**
+ * Positions à préparer contre tous, ou contre un seul adversaire.
+ * @param {string} [name] pseudo de l'adversaire
+ */
+export async function positionsToDefend(name) {
+  const { errors } = await insights();
+  const names = name ? [name] : followedRivals();
+  return facedPositions({
+    games: name ? [...games.values()].filter((game) => game.opp === name) : recentGames(),
+    others: names.flatMap((rival) => rivalGames.get(rival) || []),
+    errors,
+    minimum: name ? DEFENCE.minimumAgainst : DEFENCE.minimum,
+  });
+}
