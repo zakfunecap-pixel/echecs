@@ -10,7 +10,7 @@ import { analyses, byDate, emit, games, newestGame, rivalGames, state } from './
 
 const RECENT = 48 * 3600_000; // au-delà, la dernière partie attend qu'on la touche
 
-const BUSY_VIEWS = ['game', 'play', 'practice', 'rush']; // le moteur y sert à autre chose
+const BUSY_VIEWS = ['game', 'play', 'practice', 'rush', 'problems']; // le moteur y sert à autre chose
 
 let current = { stopped: true };
 

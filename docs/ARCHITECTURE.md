@@ -60,7 +60,13 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Séance du jour** (`chess/session.js`) : d'abord les fautes de l'utilisateur, puis ses coups à juger, les positions de ses adversaires, ses ouvertures, et deux tactiques.
 - **Gagner mes parties gagnées** (`chess/conversion.js`) : une partie compte quand l'utilisateur a eu au moins une pièce de plus pendant deux coups de suite. Le matériel suffit pour les repérer. Au moment de rejouer, le moteur choisit une position avec au moins 75 % de chances.
 - **Coup sûr ou gaffe** (`chess/session.js`, `views/practice.js`) : de vrais coups de l'utilisateur, moitié grosses erreurs, moitié coups sans erreur connue. Le moteur tranche : moins de 5 points de chances perdus, le coup est sûr ; plus de 15, c'est une gaffe ; entre les deux, les deux réponses sont acceptées.
-- **Série éclair** (`views/rush.js`) : seulement des exercices à solution unique, donc vérifiés sans moteur.
+- **Problèmes** (`views/problems.js`, `chess/problems.js`, `data/problemRecord.js`) : base de Lichess, rangée par
+  tranche de 100 points en paquets de 1000 chargés à la demande. Score de type Elo, rapide au début ; un indice
+  annule le gain ; un raté va dans « à refaire », sans effet sur le score. En mélange, la moitié des problèmes
+  vise le type d'erreur le plus fréquent. Pour refaire les fichiers : `tools/select-problems.mjs`.
+- **Noms d'ouvertures** (`chess/book.js`) : affichés coup par coup dans une partie. `tools/select-openings.mjs`.
+- **Série éclair** (`views/rush.js`) : premiers coups de problèmes de plus en plus durs, tirés de la même base
+  (à défaut, des exercices à solution unique), donc vérifiés sans moteur.
 - **Mon temps** (`chess/clock.js`) : les pendules sont lues dans le PGN. Une erreur est « trop vite » quand le coup a pris moins de 4 secondes alors qu'il restait plus d'un quart du temps.
 - **Finales et exercices contre l'ordinateur** (`views/play.js`) : l'objectif est `win` ou `draw`. Avec `hold`, la nulle est accordée si la position tient ce nombre de coups et que le moteur la juge encore défendable.
 - **Objectif du jour** (`data/activity.js`) : dix exercices. Chaque réponse enregistrée compte.

@@ -14,9 +14,16 @@ export const fingerprint = (id) => createHash('sha256').update(id).digest('hex')
  * @param {Record<string, object[]>} options.months parties de l'utilisateur, par mois « 2026/12 »
  * @param {Record<string, object[]>} options.rivals parties d'autres joueurs, par pseudo en minuscules
  * @param {object} options.stats bilan précalculé : { [identifiant]: [[demi-coup, type], …] }
+ * @param {object[]} options.problems seuls problèmes proposés, voir src/chess/problems.js
  * @param {string} options.now date simulée au chargement
  */
-export async function openApp({ months = {}, rivals = {}, stats = {}, now = '2026-12-22T12:00:00Z' } = {}) {
+export async function openApp({
+  months = {},
+  rivals = {},
+  stats = {},
+  problems = [],
+  now = '2026-12-22T12:00:00Z',
+} = {}) {
   const { server, port } = await serve();
   const browser = await chromium.launch();
   const context = await browser.newContext({
@@ -47,6 +54,10 @@ export async function openApp({ months = {}, rivals = {}, stats = {}, now = '202
   });
   const hashed = Object.fromEntries(Object.entries(stats).map(([id, errors]) => [fingerprint(id), errors]));
   await context.route('**/data/decembre-2026.json*', (route) => route.fulfill({ json: hashed }));
+
+  await context.route('**/data/problemes/**', (route) =>
+    route.fulfill({ json: route.request().url().includes('index.json') ? { 900: 1 } : problems }),
+  );
 
   /** Change d'écran, comme le ferait un lien. */
   app.go = (hash) => page.evaluate((value) => (location.hash = value), hash);

@@ -12,6 +12,7 @@ import {
   START_FEN,
   whiteChances,
 } from '../chess/analysis.js';
+import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
 import { createExploration } from '../chess/explore.js';
 import { explainLine } from '../chess/lines.js';
@@ -61,7 +62,9 @@ export function openGame(game, ply = null) {
     evs: null,
     report: null,
     closed: false,
+    opening: null,
   };
+  nameOpening(view);
   view.variation = view.exploration = null;
 
   const isOnline = /^https:\/\/www\.chess\.com\//.test(game.url);
@@ -87,6 +90,25 @@ export function closeGame() {
   stopPlaying();
   view.exploration?.stop();
   view = null;
+}
+
+async function nameOpening(target) {
+  const book = await loadBook();
+  if (target.closed) return;
+  target.opening = openingAt([START_FEN, ...target.moves.map(({ after }) => after)], book);
+  draw();
+}
+
+/** Nom de l'ouverture tant qu'on y est, puis qui s'en écarte en premier. */
+function openingNote(move) {
+  if (!move || !view.opening) return '';
+  const { name, last } = view.opening; // la position `last` est celle d'après le coup numéro `last`
+  if (view.ply > last + 1) return '';
+  const text =
+    move.i < last
+      ? name
+      : `${move.color === view.game.side ? 'Tu quittes' : 'Ton adversaire quitte'} ici les coups connus.`;
+  return `<small>${esc(text)}</small>`;
 }
 
 async function runAnalysis(target) {
@@ -335,7 +357,8 @@ function arrowsFor(move) {
 /** Avis sur le coup de la partie. */
 function drawMovePanel(move, arrows) {
   if (!view.report) {
-    $('verdict').innerHTML = `<h2>${move ? esc(moveLabel(move)) : 'Position de départ'}</h2>`;
+    $('verdict').innerHTML =
+      `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : 'Position de départ'}</h2>`;
     return;
   }
   const tryButton = '<button data-act="explore" class="wide main">Essayer mes propres coups</button>';
@@ -362,6 +385,7 @@ function drawMovePanel(move, arrows) {
   }
   $('verdict').innerHTML = `
     ${arrowLegend(arrows)}
+    ${openingNote(move)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(comment)}</p>
     <div class="two">${buttons.join('')}</div>`;
@@ -432,7 +456,7 @@ function drawExplorationPanel() {
     <p>${body}</p>
     ${status ? `<p><strong>${status}</strong></p>` : ''}
     ${advice}
-    ${line.length ? `<p class="line">Tes coups : <span class="chips">${line.join('')}</span></p>` : ''}
+    ${line.length ? `<p class="line">Tes coups : <span class="line-moves">${line.join('')}</span></p>` : ''}
     <div class="two">
       <button data-act="undo" ${steps.length ? '' : 'disabled'}>Reprendre</button>
       <button data-act="hint" ${busy || chess.isGameOver() ? 'disabled' : ''}>Meilleur coup</button>

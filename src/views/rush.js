@@ -5,6 +5,7 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
 import { fromUci } from '../chess/analysis.js';
+import { describeMove } from '../chess/lines.js';
 import { rushPuzzles } from '../chess/session.js';
 import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
@@ -12,7 +13,7 @@ import { storage } from '../data/storage.js';
 import { $, esc, plural } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
-import { spoken } from '../chess/words.js';
+import { capital, spoken } from '../chess/words.js';
 
 const DURATION = 180_000;
 const LIVES = 3;
@@ -79,7 +80,8 @@ function nextPuzzle() {
   Object.assign(run, {
     puzzle,
     chess: new Chess(puzzle.fen),
-    last: null,
+    last: puzzle.last || null,
+    hasPlayed: false,
     arrow: null,
     isBad: false,
     locked: false,
@@ -92,13 +94,13 @@ function play(move) {
   const { chess, puzzle } = run;
   const played = chess.move(move);
   const isRight = played.lan === puzzle.line[0] || chess.isCheckmate();
-  Object.assign(run, { last: played, isBad: !isRight, locked: true });
+  Object.assign(run, { last: played, isBad: !isRight, locked: true, hasPlayed: true });
   recordActivity();
   if (isRight) run.score++;
   else {
     run.missed.push(puzzle);
     chess.undo();
-    run.last = null;
+    run.last = puzzle.last || null;
     run.arrow = fromUci(puzzle.line[0]);
     run.end += REVEAL; // le temps de lire la solution ne compte pas
   }
@@ -141,7 +143,7 @@ async function finish() {
         return `
           <div class="row">
             <span class="bd mini" data-board="${i}"></span>
-            <span><strong>Il fallait jouer ${esc(spoken(move.san))}</strong><small>${esc(PROMPTS[theme])}</small></span>
+            <span><strong>Il fallait jouer ${esc(spoken(move.san))}</strong><small>${esc(PROMPTS[theme] || `${capital(describeMove(move))}.`)}</small></span>
           </div>`;
       })
       .join('')}</div>`;
@@ -172,14 +174,14 @@ function drawBar() {
 
 function draw() {
   if (!run) return;
-  const { chess, puzzle, last, arrow, isBad } = run;
+  const { chess, puzzle, last, arrow, isBad, hasPlayed } = run;
   const side = puzzle.fen.split(' ')[1];
   drawBoard({ element: $('rBoard'), fen: chess.fen(), last, arrow, flip: side === 'b' });
   input.decorate();
   drawBar();
   $('rPanel').innerHTML = `
-    <h2 class="${isBad ? 'bad' : last ? 'good' : ''}">${isBad ? 'La solution' : last ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
-    <p>${esc(PROMPTS[puzzle.theme])}</p>`;
+    <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? 'La solution' : hasPlayed ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
+    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>`;
 }
 
 export function initRushView() {

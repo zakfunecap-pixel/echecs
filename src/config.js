@@ -12,6 +12,12 @@ export const PRECOMPUTED_STATS_URL = 'data/decembre-2026.json';
 /** Exercices de tactique, fabriqués par tools/make-puzzles.mjs. */
 export const PUZZLES_URL = 'data/exercices.json';
 
+/** Problèmes de Lichess, triés par tools/select-problems.mjs. */
+export const PROBLEMS_URL = 'data/problemes/';
+
+/** Nom des ouvertures, position par position. */
+export const OPENING_NAMES_URL = 'data/noms-ouvertures.json';
+
 /** Suite des variantes et des exemples de leçon, calculée par tools/make-suites.mjs. */
 export const SUITES_URL = 'data/suites.json';
 

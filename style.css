@@ -515,7 +515,7 @@ main {
   pointer-events: none;
 }
 /* Coups en images : une petite pièce et sa case */
-.chips {
+.line-moves {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px 8px;
@@ -594,6 +594,29 @@ button.step .i {
 }
 .switch[aria-checked='true'] i::before {
   transform: translateX(20px);
+}
+/* Première tuile sur toute la largeur */
+.tiles.lead > :first-child {
+  grid-column: 1 / -1;
+}
+#qBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px var(--gap);
+}
+#qBar strong {
+  font-size: 24px;
+}
+.hero .score {
+  font-size: 48px;
+  line-height: 1.1;
+}
+#qPanel {
+  min-height: 116px;
+}
+#qPanel .hero ~ h2 {
+  margin-top: 26px;
 }
 #mode {
   margin: 10px var(--gap);

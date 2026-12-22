@@ -13,6 +13,7 @@ import { plies, review } from './analysis.js';
 import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
 import { linesOf, OPENINGS } from './openings.js';
+import { risingProblems } from './problems.js';
 import { LESSONS, PROMPTS } from './themes.js';
 import { spoken } from './words.js';
 
@@ -201,8 +202,16 @@ export async function createSession(source) {
   return null;
 }
 
-/** Tactiques de la série éclair, tirées au sort et rangées à peu près du plus facile au plus difficile. */
+const RUSH_LENGTH = 60;
+const RUSH_START = 550; // le début doit aller vite
+
+/** Tactiques de la série éclair, du plus facile au plus difficile : problèmes de Lichess, sinon les exercices. */
 export async function rushPuzzles() {
+  const problems = await risingProblems(RUSH_START, RUSH_LENGTH).catch(() => []);
+  return problems.length === RUSH_LENGTH ? problems : ownRushPuzzles();
+}
+
+async function ownRushPuzzles() {
   // Dans ces thèmes, plusieurs défenses se valent : la réponse ne peut pas être jugée sans moteur.
   const list = (await loadPuzzles()).filter(({ theme }) => theme !== 'piece-en-danger');
   const byTheme = Map.groupBy(list, (puzzle) => puzzle.theme);

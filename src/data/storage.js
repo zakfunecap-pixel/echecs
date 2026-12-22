@@ -14,6 +14,7 @@
 //   activite       exercices par jour, voir activity.js
 //   avantages      plus grand avantage de chaque partie, voir chess/conversion.js
 //   eclair         meilleurs scores de la série éclair
+//   problemes      score, séries et problèmes déjà vus, voir problemRecord.js
 //   pause          date avant laquelle ne plus interroger chess.com
 
 const database = new Promise((resolve, reject) => {

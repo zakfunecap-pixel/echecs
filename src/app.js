@@ -11,6 +11,7 @@
 //   #defense                 ce que jouent les adversaires, et comment répondre
 //   #lecon-<leçon>           leçon de tactique ou de stratégie
 //   #gagner                  parties gagnantes à rejouer
+//   #problemes               problèmes à la suite, avec un score personnel
 //   #eclair                  série de tactiques en temps limité
 //   #profil                  fautes qui se répètent, et quand l'utilisateur joue moins bien
 //   #progres                 évolution, puis #temps (gestion de la pendule)
@@ -40,6 +41,7 @@ import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { initPlayView, openPlay } from './views/play.js';
 import { drawClock, drawProgress } from './views/progress.js';
 import { drawProfile } from './views/profile.js';
+import { closeProblems, initProblemsView, openProblems } from './views/problems.js';
 import { closeRush, initRushView, openRush } from './views/rush.js';
 import { drawWinning } from './views/winning.js';
 import { closePractice, initPracticeView, openPractice } from './views/practice.js';
@@ -76,7 +78,7 @@ const TITLES = {
   defense: 'Me défendre',
 };
 const TABS = ['', 'parties', 'apprendre', 'progres', 'jouer'];
-const SECTIONS = ['list', 'page', 'practice', 'rush', 'play', 'game'];
+const SECTIONS = ['list', 'page', 'practice', 'rush', 'problems', 'play', 'game'];
 
 let trail = ['']; // écrans traversés depuis l'onglet, pour le bouton retour
 const scrolls = new Map(); // position de défilement par écran
@@ -136,6 +138,7 @@ function route() {
   if (name !== 'g') closeGame();
   if (name !== 'seance' && name !== 'g') closePractice();
   if (name !== 'eclair') closeRush();
+  if (name !== 'problemes') closeProblems();
   if (name !== 'adversaire') state.rival = '';
 
   const game = name === 'g' && findGame(key);
@@ -155,6 +158,12 @@ function route() {
     showSection('rush', { title: 'Série éclair' });
     scrollTo(0, 0);
     openRush();
+    return;
+  }
+  if (name === 'problemes') {
+    showSection('problems', { title: 'Problèmes' });
+    scrollTo(0, 0);
+    openProblems();
     return;
   }
   if (name === 'jouer') {
@@ -265,7 +274,9 @@ async function start() {
   initPlayView();
   initPracticeView(openAt);
   initRushView();
+  initProblemsView();
   initCharts($('page'));
+  initCharts($('qPanel'));
   $('back').onclick = () => go(trail.at(-2) ?? '');
 
   await Promise.all([loadStored(), loadProgress(), loadActivity()]);

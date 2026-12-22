@@ -101,7 +101,8 @@ export function trainingTiles() {
   const conversion = conversionSoon(recentGames());
   const missed = conversion?.missed.length;
   return `
-    <div class="tiles">
+    <div class="tiles lead">
+      ${tile('problemes', 'puzzle', 'Problèmes', 'Trouve le coup gagnant et fais monter ton score')}
       ${tile('seance-gaffe', 'shield', 'Coup sûr ou gaffe', 'Repérer le danger avant de jouer')}
       ${tile('eclair', 'bolt', 'Série éclair', 'Trois minutes de tactique')}
       ${tile('gagner', 'trophy', 'Gagner mes parties gagnées', missed ? `${missed} parties à rejouer` : 'Finir quand tu es devant')}

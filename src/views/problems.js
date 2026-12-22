@@ -1,0 +1,319 @@
+// « Problèmes » : trouver toute la suite gagnante, avec un score qui monte et qui descend.
+import { Chess } from '../../vendor/chess.js';
+import { stopBackground } from '../background.js';
+import { arrowLegend, drawBoard } from '../board.js';
+import { lineChart } from '../chart.js';
+import { fromUci } from '../chess/analysis.js';
+import { describeMove } from '../chess/lines.js';
+import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
+import { ratings } from '../chess/trends.js';
+import { capital, spoken } from '../chess/words.js';
+import { loadRecord, recordProblem } from '../data/problemRecord.js';
+import { $, esc, plural, stepButtons } from '../dom.js';
+import { insights } from '../insights.js';
+import { createMoveInput } from '../moveInput.js';
+import { games, state } from '../state.js';
+
+const START_DELAY = 600;
+const REPLY_DELAY = 500;
+const SOLUTION_DELAY = 1000;
+const DEFAULT_RATING = 900;
+const START_BONUS = 150; // un problème se cherche sans pendule : on part un peu au-dessus du blitz
+
+/**
+ * Problème en cours, ou null :
+ *   problem, chess, step (prochain coup de problem.moves), theme, isReplay
+ *   mode      'wait' (l'adversaire ou la solution joue), 'play', 'retry', 'done'
+ *   isSettled le résultat est déjà compté ; change : points gagnés ou perdus
+ *   isHelped  indice demandé
+ *   back      coups remontés avec ◀, une fois fini
+ */
+let run = null;
+let record = null;
+let token = 0; // change à chaque action : une suite devenue inutile s'arrête
+
+const pause = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
+
+export function closeProblems() {
+  token++;
+  run = null;
+}
+
+export async function openProblems() {
+  stopBackground();
+  closeProblems();
+  const my = token;
+  const blitz = ratings([...games.values()]).find(({ pace }) => /blitz/i.test(pace));
+  record = await loadRecord(blitz ? blitz.current + START_BONUS : DEFAULT_RATING);
+  if (my === token) drawMenu();
+}
+
+// ---------- Accueil de la rubrique ----------
+
+const nameOf = (theme) => (THEMES[theme] || OPENING_THEMES[theme])?.name;
+
+function tilesOf(list) {
+  return Object.entries(list)
+    .map(([key, { name }]) => {
+      const [good, tried] = record.themes[key] || [0, 0];
+      return `
+        <button class="tile" data-theme="${key}">
+          <strong>${name}</strong>
+          <small>${tried ? `${good} réussi${plural(good)} sur ${tried}` : 'À découvrir'}</small>
+        </button>`;
+    })
+    .join('');
+}
+
+function drawMenu() {
+  $('qBoard').hidden = $('qBar').hidden = true;
+  $('qButtons').innerHTML = '';
+  const { rating, best, bestStreak, count, solved, history, missed } = record;
+  $('qPanel').innerHTML = `
+    <div class="hero">
+      <span class="tag">Ton score</span>
+      <h2 class="score">${rating}</h2>
+      <p>${count ? `${solved} réussi${plural(solved)} sur ${count}. Record : ${best}. Meilleure série : ${bestStreak}.` : 'Il s’ajuste vite : après une quinzaine de problèmes, ils seront à ton niveau.'}</p>
+      <button class="big" data-theme="">${count ? 'Continuer' : 'Commencer'}</button>
+    </div>
+    ${missed.length ? `<button class="wide" style="margin-top:10px" data-replay>Refaire mes problèmes ratés (${missed.length})</button>` : ''}
+    <h2>Choisir un thème</h2>
+    <div class="tiles">${tilesOf(THEMES)}</div>
+    <h2>Dans tes ouvertures</h2>
+    <div class="tiles">${tilesOf(OPENING_THEMES)}</div>
+    ${history.length > 1 ? `<h2>Ton évolution</h2>${lineChart(history, { label: 'Score aux problèmes', id: 'problemes' })}` : ''}
+    <p class="fine">Problèmes : base publique de Lichess (CC0), tirés de vraies parties.</p>`;
+}
+
+// ---------- Déroulement ----------
+
+async function startProblem(theme, isReplay = false) {
+  const my = ++token;
+  let problem;
+  try {
+    const { advice } = await insights();
+    problem = isReplay
+      ? record.missed.length && (await findProblem(record.missed.at(-1)))
+      : await pickProblem({ rating: record.rating, seen: new Set(record.seen), theme, weakness: advice });
+  } catch {
+    if (my === token) say('Les problèmes ne se chargent pas. Vérifie ta connexion.');
+    return;
+  }
+  if (my !== token) return;
+  if (!problem) {
+    drawMenu();
+    if (!isReplay) say('Tu as fait tous les problèmes de ce thème !');
+    return;
+  }
+  input.reset();
+  const chess = new Chess(problem.fen);
+  run = {
+    problem,
+    theme,
+    isReplay,
+    chess,
+    side: chess.turn() === 'w' ? 'b' : 'w',
+    step: 0,
+    mode: 'wait',
+    title: 'Regarde bien…',
+    text: '',
+    arrow: null,
+    marked: null,
+    isBad: false,
+    isSettled: false,
+    isHelped: false,
+    change: 0,
+    back: 0,
+  };
+  $('qBoard').hidden = $('qBar').hidden = false;
+  scrollTo(0, 0);
+  draw();
+  await pause(START_DELAY);
+  if (my !== token) return;
+  playNext();
+  ask('À toi de jouer', `Ton adversaire vient de jouer ${spoken(chess.history().at(-1))}.`);
+}
+
+function say(text) {
+  $('qPanel').insertAdjacentHTML('afterbegin', `<p class="note">${esc(text)}</p>`);
+}
+
+const playNext = () => run.chess.move(fromUci(run.problem.moves[run.step++]));
+
+function ask(title, text) {
+  Object.assign(run, { mode: 'play', title, text, isBad: false, arrow: null, marked: null });
+  draw();
+}
+
+function settle(isSolved) {
+  if (run.isSettled) return;
+  run.isSettled = true;
+  const { problem, isHelped, isReplay } = run;
+  run.change = recordProblem(problem, { isSolved, isHelped, isReplay });
+}
+
+async function tryMove(move) {
+  const my = token;
+  const { chess, problem } = run;
+  const played = chess.move(move);
+  // Plusieurs mats peuvent exister : tous sont justes.
+  const isRight = played.lan === problem.moves[run.step] || chess.isCheckmate();
+  Object.assign(run, { marked: null, arrow: null, isBad: !isRight });
+  if (!isRight) {
+    settle(false);
+    Object.assign(run, { mode: 'retry', title: 'Pas celui-là', text: 'Il y a plus fort. Regarde encore.' });
+    draw();
+    return;
+  }
+  run.step++;
+  if (run.step >= problem.moves.length || chess.isCheckmate()) {
+    settle(true);
+    finish(run.change > 0 ? 'Bravo !' : 'Trouvé !');
+    return;
+  }
+  Object.assign(run, { mode: 'wait', title: 'Oui !', text: 'Continue…' });
+  draw();
+  await pause(REPLY_DELAY);
+  if (my !== token) return;
+  playNext();
+  ask('Et maintenant ?', '');
+}
+
+/** Résume l'idée : le premier coup de la solution, et ce qu'il fait. */
+function finish(title) {
+  const history = run.chess.history({ verbose: true });
+  const key = history[1];
+  // « Dame h5 fait échec », mais « Dame prend le fou en a3 » : la prise est déjà dans la description.
+  const subject = key.captured ? spoken(key.san).split(/\s/)[0] : spoken(key.san);
+  Object.assign(run, {
+    mode: 'done',
+    title,
+    text: `${capital(subject)} ${describeMove(key, history[0])}.`,
+    arrow: null,
+    isBad: false,
+  });
+  draw();
+}
+
+function retry() {
+  run.chess.undo();
+  ask('Essaie encore', '');
+}
+
+function hint() {
+  run.isHelped = true;
+  const square = run.problem.moves[run.step].slice(0, 2);
+  run.marked = { from: square, to: square };
+  run.text = 'Joue la pièce surlignée.';
+  draw();
+}
+
+/** Déroule la solution, une flèche avant chaque coup. */
+async function showSolution() {
+  const my = ++token;
+  settle(false);
+  if (run.mode === 'retry') run.chess.undo();
+  input.reset();
+  Object.assign(run, { mode: 'wait', title: 'La solution', text: '', isBad: false, marked: null });
+  while (run.step < run.problem.moves.length) {
+    const isMine = run.chess.turn() === run.side;
+    run.arrow = { ...fromUci(run.problem.moves[run.step]), role: isMine ? 'best' : 'reply' };
+    draw();
+    await pause(SOLUTION_DELAY);
+    if (my !== token) return;
+    playNext();
+    run.arrow = null;
+    draw();
+    await pause(REPLY_DELAY);
+    if (my !== token) return;
+  }
+  finish('La solution');
+}
+
+function browse(back) {
+  run.back = back;
+  draw();
+}
+
+// ---------- Affichage ----------
+
+const input = createMoveInput($('qBoard'), {
+  position: () => run.chess,
+  side: () => (run?.mode === 'play' ? run.side : null),
+  onMove: tryMove,
+  redraw: () => draw(),
+});
+
+const button = (action, text, className = '') =>
+  `<button data-act="${action}" class="${className}">${text}</button>`;
+
+function buttonsFor(length) {
+  const { mode, back } = run;
+  if (mode === 'play') return button('hint', 'Indice') + button('solution', 'Voir la solution');
+  if (mode === 'retry') return button('solution', 'Voir la solution') + button('retry', 'Réessayer', 'main');
+  if (mode !== 'done') return '';
+  return (
+    stepButtons({ back: 'past', forward: 'present', noBack: back === length, noForward: !back }) +
+    button('next', 'Problème suivant', 'main wide')
+  );
+}
+
+function drawBar() {
+  const { change, isSettled, isReplay } = run;
+  const sign = change > 0 ? '+' : '−';
+  const points =
+    isSettled && change
+      ? `<span class="${change > 0 ? 'good' : 'bad'}">${sign}${Math.abs(change)}</span>`
+      : '';
+  $('qBar').innerHTML = isReplay
+    ? '<strong>À refaire</strong>'
+    : `<strong>${record.rating} ${points}</strong><span>Série : ${record.streak}</span>`;
+}
+
+function draw() {
+  if (!run || state.view !== 'problems') return;
+  const { chess, side, mode, title, text, arrow, marked, isBad, back, problem } = run;
+  const history = chess.history({ verbose: true });
+  const shown = history.length - back; // coups déjà joués à l'endroit affiché
+  const last = history[shown - 1];
+  const fen = last ? last.after : problem.fen;
+  const arrows = arrow ? [arrow] : [];
+  drawBoard({
+    element: $('qBoard'),
+    fen,
+    last: marked || last,
+    bad: isBad,
+    arrows,
+    flip: side === 'b',
+  });
+  if (!back) input.decorate();
+  drawBar();
+  const color = mode === 'retry' ? 'bad' : mode === 'done' && title !== 'La solution' ? 'good' : '';
+  const names = problem.themes.map(nameOf).filter(Boolean);
+  const tags =
+    mode === 'done' ? `<p>${names.map((name) => `<span class="tag">${name}</span>`).join(' ')}</p>` : '';
+  $('qPanel').innerHTML = `
+    ${arrowLegend(arrows)}
+    <small>Tu as les ${side === 'w' ? 'blancs' : 'noirs'}.${mode === 'done' ? ` Difficulté : ${problem.rating}.` : ''}</small>
+    <h2 class="${color}">${esc(title)}</h2>
+    <p>${esc(text)}</p>
+    ${tags}`;
+  $('qButtons').innerHTML = buttonsFor(history.length);
+}
+
+export function initProblemsView() {
+  $('qPanel').onclick = (event) => {
+    const { theme, replay } = event.target.closest('button')?.dataset || {};
+    if (theme !== undefined) startProblem(theme);
+    else if (replay !== undefined) startProblem('', true);
+  };
+  const actions = {
+    hint,
+    retry,
+    solution: showSolution,
+    past: () => browse(run.back + 1),
+    present: () => browse(run.back - 1),
+    next: () => startProblem(run.theme, run.isReplay),
+  };
+  $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();
+}

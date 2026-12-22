@@ -43,6 +43,8 @@ L'organisation du code, les données et les règles à respecter sont dans [docs
 
 ## Licences
 
+- Problèmes (`data/problemes/`) et noms d'ouvertures (`data/noms-ouvertures.json`) : bases de Lichess, CC0
+  (https://database.lichess.org, https://github.com/lichess-org/chess-openings)
 - Stockfish.js 18 : GPLv3 (`vendor/stockfish/LICENSE.txt`, sources : https://github.com/nmrugg/stockfish.js)
 - chess.js : BSD-2 (`vendor/chess.LICENSE.txt`)
 - Pièces de Cburnett : CC BY-SA 3.0

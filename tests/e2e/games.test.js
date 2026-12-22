@@ -117,6 +117,7 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await page.click('[data-mode=moves]');
   await app.waitText('#verdict', /Position de départ/);
   await page.click('[data-n=err]'); // lecture automatique
+  await app.waitText('#verdict', /Partie du pion roi/);
   await app.waitText('#verdict', /2\. /);
   await page.click('[data-n=err]');
   await page.click('[data-mode=errors]');

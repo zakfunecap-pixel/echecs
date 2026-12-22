@@ -37,7 +37,7 @@ export function moveChip({ san, color }) {
 }
 
 /** Suite de coups en images, numérotée. */
-export const moveChips = (moves) => `<span class="chips">${moves.map(moveChip).join('')}</span>`;
+export const moveChips = (moves) => `<span class="line-moves">${moves.map(moveChip).join('')}</span>`;
 
 /** Lignes cliquables d'une liste de parties. */
 export function gameRows(list) {
