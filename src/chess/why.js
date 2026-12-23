@@ -19,6 +19,7 @@ import {
 } from './analysis.js';
 import { describeMove, summarize, targetsOf } from './lines.js';
 import { capital, spoken } from './words.js';
+import { percent, t } from '../i18n.js';
 
 const LINE = 10;
 const QUIET_MOVES = 3; // sans gain de pièce, on montre le coup, la réponse et le coup d'après
@@ -28,12 +29,12 @@ const CLOSE = 5; // points de chances : en dessous, deux coups se valent
 /** « Dame h5 fait échec », mais « Dame prend le fou en a3 » : la prise est déjà dans la description. */
 export function sentence(move, previous) {
   const name = spoken(move.san);
-  if (move.san.endsWith('#')) return `${capital(name.replace(/ mat$/, ''))} : échec et mat.`;
+  if (move.san.endsWith('#')) return t`${capital(spoken(move.san.replace('#', '')))} : échec et mat.`;
   const subject = move.captured ? name.split(' ')[0] : name;
-  return `${capital(subject)} ${describeMove(move, previous)}.`;
+  return t`${capital(subject)} ${describeMove(move, previous)}.`;
 }
 
-const percent = (evaluation, side) => `${Math.round(chancesFor(evaluation, side))} %`;
+const chances = (evaluation, side) => percent(chancesFor(evaluation, side) / 100);
 
 /** Même position, mais à l'adversaire de jouer. Null si c'est impossible (échec). */
 function passTurn(fen) {
@@ -52,7 +53,7 @@ async function threatStep(fen, side, analyse) {
   const passed = passTurn(fen);
   if (!passed) {
     return new Chess(fen).isCheck()
-      ? { fen, title: 'Ton roi est en échec', text: 'Il faut d’abord parer cet échec.', arrows: [] }
+      ? { fen, title: t`Ton roi est en échec`, text: t`Il faut d’abord parer cet échec.`, arrows: [] }
       : null;
   }
   const evaluation = await analyse(passed);
@@ -63,13 +64,15 @@ async function threatStep(fen, side, analyse) {
   if (!isMate && loss < REAL_LOSS) return null;
   const isNow = line[0].san.endsWith('#');
   const effect = isMate
-    ? `il te mate en ${Math.abs(evaluation.mate)} coup${Math.abs(evaluation.mate) > 1 ? 's' : ''}`
-    : `il gagne ${describeMaterial(loss)}`;
+    ? t`il te mate en ${Math.abs(evaluation.mate)} coup${Math.abs(evaluation.mate) > 1 ? 's' : ''}`
+    : t`il gagne ${describeMaterial(loss)}`;
   return {
     fen,
-    title: 'D’abord, le danger',
-    text: `Si tu ne fais rien, ton adversaire joue ${isNow ? `${spoken(line[0].san).replace(/ mat$/, '')} : échec et mat` : `${spoken(line[0].san)} et ${effect}`}.`,
-    arrows: [{ from: line[0].from, to: line[0].to, role: 'reply', label: 'Ce qu’il menace' }],
+    title: t`D’abord, le danger`,
+    text: isNow
+      ? t`Si tu ne fais rien, ton adversaire joue ${spoken(line[0].san.replace('#', ''))} : échec et mat.`
+      : t`Si tu ne fais rien, ton adversaire joue ${spoken(line[0].san)} et ${effect}.`,
+    arrows: [{ from: line[0].from, to: line[0].to, role: 'reply', label: t`Ce qu’il menace` }],
   };
 }
 
@@ -87,39 +90,39 @@ export function shownLength(fen, line, side) {
 }
 
 export const targetArrows = (move) =>
-  targetsOf(move).map(({ square }) => ({ from: move.to, to: square, role: 'plan', label: 'Ce qu’il vise' }));
+  targetsOf(move).map(({ square }) => ({ from: move.to, to: square, role: 'plan', label: t`Ce qu’il vise` }));
 
-function triedSteps(fen, tried, side, before, after, title = 'Et ton coup ?') {
+function triedSteps(fen, tried, side, before, after, title = t`Et ton coup ?`) {
   const [move] = playLine(fen, [tried]);
   const replies = playLine(move.after, after.pv, LINE);
   const played = capital(spoken(move.san));
-  const [now, then] = [percent(before, side), percent(after, side)];
+  const [now, then] = [chances(before, side), chances(after, side)];
   const steps = [
     {
       fen: move.after,
       last: move,
       title,
-      text: `Tu as joué ${spoken(move.san)}.`,
+      text: t`Tu as joué ${spoken(move.san)}.`,
       arrows: [],
     },
   ];
   const [reply] = replies;
   if (chancesFor(before, side) - chancesFor(after, side) < CLOSE) {
     steps[0].text = matesFor(before, side)
-      ? `${played} garde l’avantage, mais tu avais un mat en ${Math.abs(before.mate)}.`
-      : `${played} n’est pas mauvais : tes chances sont presque les mêmes (${then} au lieu de ${now}).`;
+      ? t`${played} garde l’avantage, mais tu avais un mat en ${Math.abs(before.mate)}.`
+      : t`${played} n’est pas mauvais : tes chances sont presque les mêmes (${then} au lieu de ${now}).`;
     return steps;
   }
   if (!reply) return steps;
   // Compté depuis la position de départ : prendre une dame puis perdre une tour reste un gain.
   const total = lastingGain(fen, [move, ...replies], side);
-  let effect = `Tes chances tombent à ${then}, au lieu de ${now}.`;
-  if (matesAgainst(after, side)) effect = 'Et tu ne peux plus éviter le mat.';
-  else if (total <= -REAL_LOSS) effect = `Au bout de cette suite, tu perds ${describeMaterial(-total)}.`;
-  else if (matesFor(before, side) && !matesFor(after, side)) effect = 'Le mat forcé n’est plus là.';
+  let effect = t`Tes chances tombent à ${then}, au lieu de ${now}.`;
+  if (matesAgainst(after, side)) effect = t`Et tu ne peux plus éviter le mat.`;
+  else if (total <= -REAL_LOSS) effect = t`Au bout de cette suite, tu perds ${describeMaterial(-total)}.`;
+  else if (matesFor(before, side) && !matesFor(after, side)) effect = t`Le mat forcé n’est plus là.`;
   else if (total >= REAL_LOSS)
-    effect = `Tu gagnes moins qu’avec le bon coup : ${then} de chances au lieu de ${now}.`;
-  steps[0].arrows = [{ from: reply.from, to: reply.to, role: 'reply', label: 'Sa réponse' }];
+    effect = t`Tu gagnes moins qu’avec le bon coup : ${then} de chances au lieu de ${now}.`;
+  steps[0].arrows = [{ from: reply.from, to: reply.to, role: 'reply', label: t`Sa réponse` }];
   // La suite va jusqu'à la pièce perdue ou au mat : on voit le dégât, on ne fait pas que le lire.
   const rival = reply.color;
   const isCostly = matesAgainst(after, side) || lastingGain(move.after, replies, rival) >= REAL_LOSS;
@@ -129,9 +132,9 @@ function triedSteps(fen, tried, side, before, after, title = 'Et ton coup ?') {
     steps.push({
       fen: next.after,
       last: next,
-      title: i ? (next.color === side ? 'Ensuite, toi' : 'Il continue') : 'Pourquoi ça ne marche pas',
+      title: i ? (next.color === side ? t`Ensuite, toi` : t`Il continue`) : t`Pourquoi ça ne marche pas`,
       text: [
-        i ? text : `Ton adversaire répond : ${text.replace(/^./, (letter) => letter.toLowerCase())}`,
+        i ? text : t`Ton adversaire répond : ${text.replace(/^./, (letter) => letter.toLowerCase())}`,
         i === shown.length - 1 && effect,
       ]
         .filter(Boolean)
@@ -170,7 +173,7 @@ export async function explainWhy({ fen, moves = null, tried = '', played = '', i
   if (played && played !== line[0].lan) {
     const [move] = playLine(fen, [played]);
     const after = await analyse(move.after);
-    steps.push(...triedSteps(fen, played, side, evaluation, after, 'Ton coup dans la partie'));
+    steps.push(...triedSteps(fen, played, side, evaluation, after, t`Ton coup dans la partie`));
   }
   const threat = await threatStep(fen, side, analyse);
   if (threat) steps.push(threat);
@@ -180,7 +183,7 @@ export async function explainWhy({ fen, moves = null, tried = '', played = '', i
       fen: move.after,
       last: move,
       isLine: true,
-      title: i ? (isMine ? 'Ensuite, toi' : 'Il répond') : 'Le bon coup',
+      title: i ? (isMine ? t`Ensuite, toi` : t`Il répond`) : t`Le bon coup`,
       text: sentence(move, line[i - 1]),
       arrows: isMine ? targetArrows(move) : [],
     });
@@ -191,8 +194,8 @@ export async function explainWhy({ fen, moves = null, tried = '', played = '', i
   steps.push({
     fen: last.fen,
     last: last.last,
-    title: 'Résultat',
-    text: [isSafe && 'Le danger est écarté.', summarize(fen, { ...evaluation, pv }, side), idea]
+    title: t`Résultat`,
+    text: [isSafe && t`Le danger est écarté.`, summarize(fen, { ...evaluation, pv }, side), idea]
       .filter(Boolean)
       .join(' '),
     arrows: [],
@@ -208,7 +211,7 @@ export async function explainWhy({ fen, moves = null, tried = '', played = '', i
 export async function explainTried({ fen, tried, analyse }) {
   const [move] = playLine(fen, [tried]);
   const side = move.color;
-  return triedSteps(fen, tried, side, await analyse(fen), await analyse(move.after), 'Ton coup');
+  return triedSteps(fen, tried, side, await analyse(fen), await analyse(move.after), t`Ton coup`);
 }
 
 /**
@@ -216,13 +219,13 @@ export async function explainTried({ fen, tried, analyse }) {
  * @param {object} options voir explainWhy, plus `onChange`, appelé à chaque changement à afficher, et
  *   `explain` pour une autre explication de même forme (voir rival.js), avec `loading`, son titre d'attente
  */
-export function createWhy({ onChange, explain = explainWhy, loading = 'Pourquoi ce coup ?', ...options }) {
+export function createWhy({ onChange, explain = explainWhy, loading = t`Pourquoi ce coup ?`, ...options }) {
   let steps = [];
   let index = 0;
   let error = '';
   const why = {
     get step() {
-      const text = error || 'Je prépare l’explication…';
+      const text = error || t`Je prépare l’explication…`;
       return steps[index] || { fen: options.fen, last: options.last, title: loading, text, arrows: [] };
     },
     /** Coups de la bonne suite, pour continuer à partir de là une fois l'explication fermée. */
@@ -249,10 +252,10 @@ export function createWhy({ onChange, explain = explainWhy, loading = 'Pourquoi 
     ready: explain(options)
       .then((list) => {
         steps = list;
-        if (!list.length) error = 'Je n’ai pas d’explication sûre pour ce coup.';
+        if (!list.length) error = t`Je n’ai pas d’explication sûre pour ce coup.`;
       })
       .catch((reason) => {
-        error = `Le moteur ne répond pas (${reason.message}).`;
+        error = t`Le moteur ne répond pas (${reason.message}).`;
       })
       .then(onChange),
   };

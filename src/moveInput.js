@@ -1,7 +1,8 @@
 // Jouer un coup en touchant l'échiquier : on touche une pièce, puis sa case d'arrivée.
 // Sert à la partie contre l'ordinateur et à l'essai de coups dans une analyse.
+import { t } from './i18n.js';
 
-const PROMOTIONS = { q: 'Dame', r: 'Tour', b: 'Fou', n: 'Cavalier' };
+const PROMOTIONS = { q: t`Dame`, r: t`Tour`, b: t`Fou`, n: t`Cavalier` };
 
 /**
  * @param {HTMLElement} element conteneur de l'échiquier dessiné par drawBoard
@@ -76,7 +77,7 @@ export function createMoveInput(element, { position, side, onMove, redraw }) {
       );
       element.insertAdjacentHTML(
         'beforeend',
-        `<section class="promo" aria-label="Choisir la promotion">${buttons.join('')}</section>`,
+        `<section class="promo" aria-label="${t`Choisir la promotion`}">${buttons.join('')}</section>`,
       );
     }
   }

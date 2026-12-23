@@ -46,6 +46,20 @@ async function errorsOf(game, analyses) {
 }
 
 /**
+ * Grosses erreurs des dernières parties contre l'ordinateur déjà analysées. Elles servent d'exercices, mais ne
+ * comptent pas dans le bilan : on n'y joue ni contre la pendule, ni contre des adversaires de son niveau.
+ */
+export async function trainingErrors(trainingGames, analyses) {
+  const errors = [];
+  for (const game of [...trainingGames.values()].sort(byDate).slice(0, STATS.window)) {
+    if (!analyses.has(game.id)) continue;
+    for (const [ply, type] of await errorsOf(game, analyses))
+      errors.push({ game, ply, type, group: GROUP_OF[type] });
+  }
+  return errors;
+}
+
+/**
  * @param {string} [previousAdvice] dernier groupe conseillé, voir adviceFor
  * @returns {Promise<{recent: object[], analysed: number, pending: object[], errors: object[], counts: object, advice: string|null}>}
  */

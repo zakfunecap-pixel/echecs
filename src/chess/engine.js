@@ -1,5 +1,6 @@
 // Stockfish dans un Web Worker. Le moteur ne traite qu'une demande à la fois : tout passe par `queue`.
 import { ANALYSIS, SKETCH } from '../config.js';
+import { t } from '../i18n.js';
 
 const STARTUP_TIMEOUT = 60_000;
 const KEPT = 4000; // positions gardées en mémoire, une cinquantaine de parties
@@ -25,9 +26,9 @@ function boot() {
       pending?.reject(error);
       pending = null;
     };
-    const timer = setTimeout(() => fail('Le moteur met trop de temps à démarrer.'), STARTUP_TIMEOUT);
+    const timer = setTimeout(() => fail(t`Le moteur met trop de temps à démarrer.`), STARTUP_TIMEOUT);
 
-    worker.onerror = (event) => fail(event.message || 'Le moteur ne démarre pas.');
+    worker.onerror = (event) => fail(event.message || t`Le moteur ne démarre pas.`);
     worker.onmessage = ({ data }) => {
       if (typeof data !== 'string') return;
       if (data === 'uciok') worker.postMessage('isready');

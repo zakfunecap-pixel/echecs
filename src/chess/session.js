@@ -10,7 +10,7 @@ import { PUZZLES_URL } from '../config.js';
 import { isDone, isDue, isKnown, pickFresh, reviewOf, sortForPractice, triedIds } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
-import { analyses, findGame } from '../state.js';
+import { analyses, byDate, findGame, trainingGames } from '../state.js';
 import { fromUci, plies, review } from './analysis.js';
 import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
@@ -18,6 +18,7 @@ import { linesOf, OPENINGS } from './openings.js';
 import { pickProblem, risingProblems, toExercise } from './problems.js';
 import { LESSONS, LICHESS_THEMES, PROMPTS } from './themes.js';
 import { spoken } from './words.js';
+import { t } from '../i18n.js';
 
 const SIZE = 8;
 const DAILY = 12;
@@ -35,7 +36,7 @@ const pick = (items, count) => sortForPractice(items, (item) => item.id).slice(0
 
 const isToReview = ({ id }) => !reviewOf(id).tries || isDue(id);
 
-const cameFrom = (last, prompt) => `Ton adversaire vient de jouer ${spoken(last.san)}. ${prompt}`;
+const cameFrom = (last, prompt) => t`Ton adversaire vient de jouer ${spoken(last.san)}. ${prompt}`;
 
 /** Exercices de tactique d'une leçon, du plus facile au plus difficile, chacun avec le coup juste avant. */
 async function ownLessonItems(themes) {
@@ -83,10 +84,11 @@ async function lessonItems(lessonId) {
   return [...items, ...(own.length ? await ownLessonItems(own) : [])];
 }
 
-/** Positions des fautes de l'utilisateur, juste avant l'erreur. */
+/** Positions des fautes de l'utilisateur, juste avant l'erreur, contre l'ordinateur aussi. */
 async function errorItems(isWanted) {
-  const { errors } = await insights();
-  return errors.filter(isWanted).map((error) => {
+  const { errors, training } = await insights();
+  const all = [...errors, ...training].sort((a, b) => byDate(a.game, b.game));
+  return all.filter(isWanted).map((error) => {
     const moves = plies(error.game);
     const played = moves[error.ply - 1];
     return {
@@ -94,7 +96,9 @@ async function errorItems(isWanted) {
       id: `exo/${error.game.id}-${error.ply}`,
       fen: played.before,
       side: error.game.side,
-      prompt: `Contre ${error.game.opp}, tu as joué la flèche rouge : grosse erreur. Trouve mieux.`,
+      prompt: trainingGames.has(error.game.id)
+        ? t`Contre l'ordinateur, tu as joué la flèche rouge : grosse erreur. Trouve mieux.`
+        : t`Contre ${error.game.opp}, tu as joué la flèche rouge : grosse erreur. Trouve mieux.`,
       played,
       history: moves.slice(0, error.ply - 1),
       error,
@@ -118,7 +122,7 @@ function gameItems(gameId) {
     id: `exo/${game.id}-${move.i + 1}`,
     fen: move.before,
     side: game.side,
-    prompt: `Coup ${move.n} : tu as joué la flèche rouge. Trouve mieux.`,
+    prompt: t`Coup ${move.n} : tu as joué la flèche rouge. Trouve mieux.`,
     played: move,
     history: plies(game).slice(0, move.i),
     error: { game, ply: move.i + 1 },
@@ -173,11 +177,11 @@ const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }
   side,
   history: path,
   prompt:
-    `Ton adversaire vient de jouer ${spoken(path.at(-1).san)}. ` +
+    t`Ton adversaire vient de jouer ${spoken(path.at(-1).san)}. ` +
     (count > 1
-      ? `Tu as eu cette position ${count} fois${opponent && `, surtout contre ${opponent}`}. `
-      : `Tes adversaires jouent souvent comme ça (${count + elsewhere} fois). `) +
-    'Trouve une bonne réponse.',
+      ? t`Tu as eu cette position ${count} fois${opponent && t`, surtout contre ${opponent}`}. `
+      : t`Tes adversaires jouent souvent comme ça (${count + elsewhere} fois). `) +
+    t`Trouve une bonne réponse.`,
   habit,
 });
 
@@ -211,7 +215,7 @@ async function problemItems(group, count) {
     const problem = await pickProblem({ rating, seen: taken, weakness: group });
     if (!problem) break;
     taken.add(problem.id);
-    items.push(problemItem(problem, 'Trouve le meilleur coup.'));
+    items.push(problemItem(problem, t`Trouve le meilleur coup.`));
   }
   return items;
 }
@@ -257,7 +261,7 @@ async function dailyItems() {
 /** Tous les exercices d'une source : { title, items, count, lessonId?, isRevision? }, ou null. */
 async function poolOf(type, key) {
   if (type === 'erreurs' && GROUP_NAME[key]) {
-    return { title: 'Mes propres fautes', items: await errorItems((error) => error.group === key) };
+    return { title: t`Mes propres fautes`, items: await errorItems((error) => error.group === key) };
   }
   if (type === 'lecon' && LESSONS[key]) {
     return { title: LESSONS[key].name, items: await lessonItems(key), lessonId: key };
@@ -268,18 +272,18 @@ async function poolOf(type, key) {
   if (type === 'defense') {
     const name = decodeURIComponent(key);
     const items = (await positionsToDefend(name)).map(defenceItem);
-    return { title: name ? `Me défendre contre ${name}` : 'Me défendre', items };
+    return { title: name ? t`Me défendre contre ${name}` : t`Me défendre`, items };
   }
-  if (type === 'gaffe') return { title: 'Coup sûr ou gaffe', items: await judgeItems(), count: 10 };
+  if (type === 'gaffe') return { title: t`Coup sûr ou gaffe`, items: await judgeItems(), count: 10 };
   if (type === 'motif' && HABITS[key]) return { title: HABITS[key].title, items: await habitItems(key) };
   if (type === 'partie') {
     const items = gameItems(key);
-    return { title: 'Mes erreurs dans cette partie', items, count: items.length, isOrdered: true };
+    return { title: t`Mes erreurs dans cette partie`, items, count: items.length, isOrdered: true };
   }
   if (type === 'position') {
     const wanted = decodeURIComponent(key);
     const items = (await positionsToDefend()).filter((position) => position.key === wanted).map(defenceItem);
-    return { title: 'Me défendre', items, isChosen: true };
+    return { title: t`Me défendre`, items, isChosen: true };
   }
   return null;
 }
@@ -294,7 +298,7 @@ async function poolOf(type, key) {
 export async function createSession(source, redo = false) {
   const [, type, key] =
     source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe|partie|motif)-?(.*)$/) || [];
-  if (type === 'jour') return { title: 'Séance du jour', items: await dailyItems() };
+  if (type === 'jour') return { title: t`Séance du jour`, items: await dailyItems() };
   const pool = await poolOf(type, key);
   if (!pool) return null;
   const { title, items, lessonId, count = SIZE, isRevision, isChosen, isOrdered } = pool;

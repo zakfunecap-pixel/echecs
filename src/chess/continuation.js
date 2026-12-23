@@ -6,6 +6,7 @@ import { evaluate } from './engine.js';
 import { describeMove } from './lines.js';
 import { positionKey } from './openings.js';
 import { savedSuite } from './suites.js';
+import { t } from '../i18n.js';
 
 const MAX_SUITE = 40;
 const SURE_MOVES = 4; // au-delà, la fin d'une suite du moteur est moins fiable : on relance la recherche
@@ -77,8 +78,8 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
     const move = last();
     if (!move) return '';
     if (move.note) return move.note;
-    const who = move.color === side ? 'Ton coup' : 'Sa réponse';
-    return `${who} ${describeMove(move, moves[index - 2])}.`;
+    const deed = describeMove(move, moves[index - 2]);
+    return move.color === side ? t`Ton coup ${deed}.` : t`Sa réponse ${deed}.`;
   }
 
   async function extend() {
@@ -97,7 +98,7 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
       try {
         await extend();
       } catch (reason) {
-        error = `Le moteur ne répond pas (${reason.message}).`;
+        error = t`Le moteur ne répond pas (${reason.message}).`;
       }
       busy = false;
     }

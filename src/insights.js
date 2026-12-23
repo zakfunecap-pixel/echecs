@@ -2,12 +2,12 @@
 import { chooseOpenings, openingResults, repliesFaced } from './chess/repertoire.js';
 import { facedPositions } from './chess/defence.js';
 import { linesOf } from './chess/openings.js';
-import { computeStats } from './chess/stats.js';
+import { computeStats, trainingErrors } from './chess/stats.js';
 import { DEFENCE } from './config.js';
 import { followedRivals } from './data/history.js';
 import { isKnown } from './data/progress.js';
 import { storage } from './data/storage.js';
-import { analyses, byDate, emit, games, on, rivalGames } from './state.js';
+import { analyses, byDate, emit, games, on, rivalGames, trainingGames } from './state.js';
 
 let cached = null;
 let replies = null;
@@ -25,10 +25,15 @@ async function compute() {
   const previous = await storage.get('conseil');
   const stats = await computeStats(games, analyses, previous);
   if (stats.advice && stats.advice !== previous) storage.set('conseil', stats.advice);
-  return { ...stats, openings: await openingResults(stats) };
+  return {
+    ...stats,
+    training: await trainingErrors(trainingGames, analyses),
+    openings: await openingResults(stats),
+  };
 }
 
-/** @returns {Promise<object>} résultat de computeStats, plus `openings` (résultats par ouverture) */
+/** @returns {Promise<object>} résultat de computeStats, plus `openings` (résultats par ouverture)
+ *   et `training` (erreurs contre l'ordinateur) */
 export const insights = () => (cached ||= compute());
 
 /** Dernier bilan connu, ou null. S'il n'est plus à jour, prévient avec 'insights' une fois recalculé. */

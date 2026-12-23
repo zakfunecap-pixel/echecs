@@ -1,13 +1,14 @@
 // Ce que la pendule dit des erreurs : coups joués trop vite, retard au 20e coup, défaites au temps.
 // Les temps sont lus directement dans le PGN, sans rejouer la partie.
+import { t } from '../i18n.js';
 
 /** Tranches de réflexion, en secondes. */
 const BUCKETS = [
-  { name: 'Moins de 2 s', max: 2 },
-  { name: '2 à 5 s', max: 5 },
-  { name: '5 à 10 s', max: 10 },
-  { name: '10 à 20 s', max: 20 },
-  { name: 'Plus de 20 s', max: Infinity },
+  { name: t`Moins de 2 s`, max: 2 },
+  { name: t`2 à 5 s`, max: 5 },
+  { name: t`5 à 10 s`, max: 10 },
+  { name: t`10 à 20 s`, max: 20 },
+  { name: t`Plus de 20 s`, max: Infinity },
 ];
 const OPENING_PLIES = 16; // les huit premiers coups se jouent de mémoire
 const QUICK = 4;
@@ -90,20 +91,20 @@ export function clockReport(games, errors) {
 export function clockAdvice({ errors, quick, lost, lostOnTime, leftWhenLost }) {
   if (lost >= 10 && lostOnTime / lost >= 0.25) {
     return {
-      title: 'Tu perds trop souvent au temps',
-      text: 'Joue tes huit premiers coups de mémoire, et garde une minute pour la fin. Dans une position simple, un bon coup rapide vaut mieux que le meilleur coup trop tard.',
+      title: t`Tu perds trop souvent au temps`,
+      text: t`Joue tes huit premiers coups de mémoire, et garde une minute pour la fin. Dans une position simple, un bon coup rapide vaut mieux que le meilleur coup trop tard.`,
     };
   }
   if (errors >= 20 && quick / errors >= 0.35) {
     return {
-      title: 'Tu te trompes surtout en jouant vite',
-      text: 'Ces erreurs arrivent alors qu’il te restait du temps. Avant chaque coup, prends trois secondes : quels échecs, quelles prises, quelles menaces mon adversaire aura-t-il ?',
+      title: t`Tu te trompes surtout en jouant vite`,
+      text: t`Ces erreurs arrivent alors qu’il te restait du temps. Avant chaque coup, prends trois secondes : quels échecs, quelles prises, quelles menaces mon adversaire aura-t-il ?`,
     };
   }
   if (leftWhenLost != null && leftWhenLost >= 0.4) {
     return {
-      title: 'Tu perds avec beaucoup de temps en réserve',
-      text: 'Ce temps ne sert plus à rien une fois la partie perdue. Dépense-le dans les moments tendus : une prise possible, un roi exposé, une pièce attaquée.',
+      title: t`Tu perds avec beaucoup de temps en réserve`,
+      text: t`Ce temps ne sert plus à rien une fois la partie perdue. Dépense-le dans les moments tendus : une prise possible, un roi exposé, une pièce attaquée.`,
     };
   }
   return null;

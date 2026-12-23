@@ -220,12 +220,13 @@ label {
   align-items: center;
   gap: 4px;
   min-height: calc(56px + var(--top));
-  padding: var(--top) 8px 0 var(--gap);
+  padding-block: var(--top) 0;
+  padding-inline: var(--gap) 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 #top:has(#back:not([hidden])) {
-  padding-left: 4px;
+  padding-inline-start: 4px;
 }
 h1 {
   flex: 1;
@@ -308,7 +309,7 @@ main {
   z-index: 8;
   max-width: 560px;
   margin: auto;
-  text-align: left;
+  text-align: start;
   background: var(--ink);
   color: var(--bg);
   box-shadow: 0 6px 24px #0005;
@@ -328,7 +329,8 @@ main {
 /* La pique se pose sur le titre : rien ne bouge en dessous */
 #joke {
   position: absolute;
-  inset: calc(5px + var(--top)) 56px auto 48px;
+  inset-block: calc(5px + var(--top)) auto;
+  inset-inline: 48px 56px;
   display: grid;
   place-items: center;
   min-height: 46px;
@@ -365,7 +367,7 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
-  text-align: left;
+  text-align: start;
   font-weight: 400;
 }
 .card + .card {
@@ -395,7 +397,7 @@ main {
   border: 0;
   border-radius: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   font-weight: 400;
 }
 .row + .row {
@@ -413,7 +415,7 @@ main {
   font-weight: 400;
 }
 .row .end {
-  text-align: right;
+  text-align: end;
   font-size: 13px;
   color: var(--mut);
 }
@@ -575,7 +577,7 @@ main {
   background: #d9b8bd;
 }
 #pMoves .chip {
-  margin-right: 8px;
+  margin-inline-end: 8px;
 }
 .movebar {
   display: flex;
@@ -654,7 +656,7 @@ button.step .i {
   gap: 16px;
   width: 100%;
   margin: 12px 0 20px;
-  text-align: left;
+  text-align: start;
 }
 .switch span {
   flex: 1;
@@ -720,7 +722,7 @@ button.step .i {
   display: inline-block;
   width: 18px;
   height: 5px;
-  margin-right: 6px;
+  margin-inline-end: 6px;
   border-radius: 3px;
   vertical-align: middle;
 }
@@ -862,9 +864,9 @@ button.step .i {
 }
 .chances i:last-child {
   flex: 1;
-  padding-right: 8px;
+  padding-inline-end: 8px;
   color: #fff;
-  text-align: right;
+  text-align: end;
 }
 .chances i.mute {
   color: transparent;
@@ -949,7 +951,7 @@ button.step .i {
   border: 0;
   border-radius: 8px;
   background: none;
-  text-align: left;
+  text-align: start;
   font-weight: 500;
 }
 #moves [aria-current='true'] {
@@ -961,7 +963,7 @@ button.step .i {
   display: block;
   width: 100%;
   margin-bottom: 6px;
-  text-align: left;
+  text-align: start;
   font-weight: 400;
 }
 .steps [aria-current='true'] {
@@ -1054,7 +1056,7 @@ button.step .i {
 #page ol,
 #page ul {
   margin: 8px 0 0;
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 #page li + li {
   margin-top: 6px;
@@ -1206,7 +1208,7 @@ button.step .i {
   gap: 4px;
   padding: 14px;
   border-radius: var(--radius);
-  text-align: left;
+  text-align: start;
 }
 .tile small {
   font-weight: 400;
@@ -1266,7 +1268,7 @@ button.step .i {
   letter-spacing: -0.02em;
 }
 .figure .end {
-  text-align: right;
+  text-align: end;
 }
 .chart {
   margin: 14px 0 6px;
@@ -1451,7 +1453,37 @@ button.step .i {
 #who input {
   margin: 14px 0 10px;
 }
+#whoLanguage .seg {
+  margin-bottom: 18px;
+}
 #who .two,
 #whoClose {
   margin-top: 10px;
+}
+
+/* ---------- 11. Arabe : l'écran se lit de droite à gauche ---------- */
+html[lang='ar']:not(.ready) body {
+  animation: untranslated 3s; /* se montre quand même si le code n'arrive pas */
+}
+@keyframes untranslated {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+/* L'échiquier, les courbes, les scores et les commandes de lecture gardent leur sens */
+[dir='rtl'] :is(.bd, .chances, .movebar, .jumps, svg, #moves) {
+  direction: ltr;
+}
+[dir='rtl'] :is(#back svg, .i:has([href='#i-next'])):not(.movebar *) {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .switch[aria-checked='true'] i::before {
+  transform: translateX(-20px);
+}
+[dir='rtl'] .clip {
+  text-align: right; /* un nom d'ouverture en anglais se coupe à sa fin, mais reste rangé à droite */
+}
+[dir='rtl'] h1 {
+  letter-spacing: 0; /* les lettres arabes sont liées */
 }

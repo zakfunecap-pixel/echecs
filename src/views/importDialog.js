@@ -4,8 +4,9 @@ import { loadMonth } from '../data/chesscom.js';
 import { addGame, addPastedGames } from '../data/collection.js';
 import { $, plural } from '../dom.js';
 import { emit, games } from '../state.js';
+import { locale, t } from '../i18n.js';
 
-const added = (count) => `${count} partie${plural(count)} ajoutée${plural(count)}.`;
+const added = (count) => t`${count} partie${plural(count)} ajoutée${plural(count)}.`;
 
 export function openImportDialog(message = '') {
   const now = new Date();
@@ -13,7 +14,7 @@ export function openImportDialog(message = '') {
   const options = [];
   for (let d = new Date(now.getFullYear(), now.getMonth(), 1); d >= first; d.setMonth(d.getMonth() - 1)) {
     const value = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const text = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    const text = d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     options.push(`<option value="${value}">${text}</option>`);
   }
   $('month').innerHTML = options.join('');
@@ -29,7 +30,7 @@ function close() {
 
 async function loadSelectedMonth() {
   $('load').disabled = true;
-  $('msg').textContent = 'Chargement…';
+  $('msg').textContent = t`Chargement…`;
   try {
     const before = games.size;
     (await loadMonth(player(), $('month').value)).forEach(addGame);
@@ -43,7 +44,7 @@ async function loadSelectedMonth() {
 
 async function savePaste() {
   const count = await addPastedGames($('paste').value);
-  $('msg').textContent = count < 0 ? 'Aucune partie reconnue. Copie bien tout le PGN.' : added(count);
+  $('msg').textContent = count < 0 ? t`Aucune partie reconnue. Copie bien tout le PGN.` : added(count);
   if (count >= 0) $('paste').value = '';
 }
 

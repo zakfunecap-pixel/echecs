@@ -1,6 +1,8 @@
 // Petits outils d'affichage communs à tous les écrans.
 
-import { spoken } from './chess/words.js';
+import { paceName } from './chess/pace.js';
+import { pieceName, spoken } from './chess/words.js';
+import { locale, t } from './i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -12,13 +14,13 @@ export const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-$
 
 export const plural = (count) => (count > 1 ? 's' : '');
 
-export const OUTCOME = { win: 'Gagné', loss: 'Perdu', draw: 'Nulle' };
+export const OUTCOME = { win: t`Gagné`, loss: t`Perdu`, draw: t`Nulle` };
 
 export const formatDate = (time, month = 'short') =>
-  new Date(time).toLocaleDateString('fr-FR', { day: 'numeric', month });
+  new Date(time).toLocaleDateString(locale, { day: 'numeric', month });
 
 export const formatTime = (time) =>
-  new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  new Date(time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 
 export const resultTag = (outcome) => `<span class="res ${outcome}">${OUTCOME[outcome]}</span>`;
 
@@ -26,8 +28,8 @@ export const resultTag = (outcome) => `<span class="res ${outcome}">${OUTCOME[ou
 export function moveChip({ san, color }) {
   const castle = san.startsWith('O');
   const piece = castle ? 'k' : /^[KQRBN]/.test(san) ? san[0].toLowerCase() : 'p';
-  const target = castle ? 'roque' : san.match(/x?[a-h][1-8](?=[^a-h1-8]*$)/)[0].replace('x', '×');
-  const promoted = san.includes('=') ? ` (${spoken(san).match(/devient (\S+)/)[1]})` : '';
+  const target = castle ? t`roque` : san.match(/x?[a-h][1-8](?=[^a-h1-8]*$)/)[0].replace('x', '×');
+  const promoted = san.includes('=') ? ` (${pieceName(san.match(/=(.)/)[1])})` : '';
   return `<span class="chip" aria-label="${spoken(san)}"><svg viewBox="0 0 40 40"><use href="#${color}${piece}"/></svg>${target}${promoted}</span>`;
 }
 
@@ -43,9 +45,9 @@ export function gameRows(list) {
           ${resultTag(game.outcome)}
           <span>
             <strong class="clip">${esc(game.opp)} ${game.oppElo ? `<small>(${esc(game.oppElo)})</small>` : ''}</strong>
-            <small class="clip">${esc(game.opening || 'Ouverture inconnue')}</small>
+            <small class="clip" dir="auto">${esc(game.opening || t`Ouverture inconnue`)}</small>
           </span>
-          <span class="end">${game.end ? formatDate(game.end) : ''}<br>${esc(game.tc)}</span>
+          <span class="end">${game.end ? formatDate(game.end) : ''}<br>${esc(paceName(game))}</span>
         </button>`,
     )
     .join('');
@@ -59,7 +61,7 @@ export function recordOf(list) {
 }
 
 export const recordText = ({ win, draw, loss }) =>
-  `${win} gagnée${plural(win)}, ${draw} nulle${plural(draw)}, ${loss} perdue${plural(loss)}`;
+  t`${win} gagnée${plural(win)}, ${draw} nulle${plural(draw)}, ${loss} perdue${plural(loss)}`;
 
 export const recordBar = ({ win, draw, loss }) =>
   `<span class="wdl">${[win, draw, loss].map((n) => `<i style="flex:${n}"></i>`).join('')}</span>`;

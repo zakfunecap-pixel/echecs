@@ -2,6 +2,7 @@
 // Les associations sont un jugement d'entraîneur, pas un résultat mesuré.
 import { Chess } from '../../vendor/chess.js';
 import { matesAgainst, matesFor, materialBalance, netGain, PIECE_VALUE, playLine } from './analysis.js';
+import { t } from '../i18n.js';
 
 /** Trait donné à l'autre camp : montre ce que l'adversaire menaçait déjà. */
 function passMove(fen) {
@@ -54,31 +55,27 @@ export const GROUP_OF = {
 };
 
 export const GROUP_NAME = {
-  pieces: 'Pièces laissées en prise',
-  tactique: 'Tactiques non vues',
-  mat: 'Mats non vus contre ton roi',
-  occasion: 'Occasions manquées',
-  position: 'Autres erreurs de position',
+  pieces: t`Pièces laissées en prise`,
+  tactique: t`Tactiques non vues`,
+  mat: t`Mats non vus contre ton roi`,
+  occasion: t`Occasions manquées`,
+  position: t`Autres erreurs de position`,
 };
 
 /** Ce qu'il faut comprendre de chaque type d'erreur. */
 export const GROUP_HELP = {
-  pieces:
-    'Une pièce est partie sur une case attaquée, a été laissée attaquée, ou a perdu sa défense. Avant chaque coup, regarde ce que ton adversaire peut prendre.',
-  tactique:
-    "Ton coup a permis une combinaison : fourchette, clouage, échec suivi d'une prise. Avant chaque coup, cherche les échecs et les prises de ton adversaire.",
-  mat: 'Ton coup a permis un mat forcé. Dès que la dame adverse approche de ton roi, compte ses cases de fuite.',
-  occasion:
-    'Tu pouvais gagner du matériel ou mater, et tu as joué autre chose. Avant de suivre ton plan, regarde tous les échecs et toutes les prises.',
-  position:
-    "Ta position s'est nettement dégradée sans perte immédiate : mauvais échange, roi affaibli, pièce passive. Le détail est dans chaque partie.",
+  pieces: t`Une pièce est partie sur une case attaquée, a été laissée attaquée, ou a perdu sa défense. Avant chaque coup, regarde ce que ton adversaire peut prendre.`,
+  tactique: t`Ton coup a permis une combinaison : fourchette, clouage, échec suivi d'une prise. Avant chaque coup, cherche les échecs et les prises de ton adversaire.`,
+  mat: t`Ton coup a permis un mat forcé. Dès que la dame adverse approche de ton roi, compte ses cases de fuite.`,
+  occasion: t`Tu pouvais gagner du matériel ou mater, et tu as joué autre chose. Avant de suivre ton plan, regarde tous les échecs et toutes les prises.`,
+  position: t`Ta position s'est nettement dégradée sans perte immédiate : mauvais échange, roi affaibli, pièce passive. Le détail est dans chaque partie.`,
 };
 
 /** Détail affiché dans un groupe qui en réunit plusieurs. */
 export const TYPE_NAME = {
-  piece_mal_posee: 'posée sur une case attaquée',
-  menace_ignoree: 'déjà attaquée, laissée sur place',
-  piece_decouverte: 'privée de sa défense',
+  piece_mal_posee: t`posée sur une case attaquée`,
+  menace_ignoree: t`déjà attaquée, laissée sur place`,
+  piece_decouverte: t`privée de sa défense`,
 };
 
 /** Ouvertures (voir openings.js) à apprendre selon le groupe d'erreurs dominant. */
@@ -86,22 +83,22 @@ export const ADVICE = {
   pieces: {
     white: 'gambit-dame',
     black: 'caro-kann',
-    why: 'Dans ces ouvertures, tes pièces sortent une par une et des pions les défendent : elles traînent moins sans protection.',
+    why: t`Dans ces ouvertures, tes pièces sortent une par une et des pions les défendent : elles traînent moins sans protection.`,
   },
   tactique: {
     white: 'londres',
     black: 'caro-kann',
-    why: "Le centre reste solide et peu de lignes s'ouvrent tôt : tu as moins de coups tactiques à surveiller en début de partie.",
+    why: t`Le centre reste solide et peu de lignes s'ouvrent tôt : tu as moins de coups tactiques à surveiller en début de partie.`,
   },
   mat: {
     white: 'londres',
     black: 'e5',
-    why: 'Tu roques vite et un cavalier garde ton roi : les attaques de mat arrivent plus tard.',
+    why: t`Tu roques vite et un cavalier garde ton roi : les attaques de mat arrivent plus tard.`,
   },
   occasion: {
     white: 'italienne',
     black: 'e5',
-    why: "Le jeu est ouvert et les combinaisons arrivent souvent : tu t'entraînes à repérer les coups gagnants.",
+    why: t`Le jeu est ouvert et les combinaisons arrivent souvent : tu t'entraînes à repérer les coups gagnants.`,
   },
 };
 

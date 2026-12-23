@@ -62,8 +62,9 @@ const chance = (step, when) => Math.round(step.mine ? step[when] : 100 - step[wh
 
 /** Ce que fait un coup de la ligne : son texte écrit d'avance, sinon sa description. */
 export const noteOf = (move, previous, isNeutral = false) =>
-  move.note ||
-  `${isNeutral ? t`Ce coup` : move.mine ? t`Ton coup` : t`Sa réponse`} ${describeMove(move, previous)}.`;
+  move.note || told(describeMove(move, previous), isNeutral, move.mine);
+const told = (deed, isNeutral, isMine) =>
+  isNeutral ? t`Ce coup ${deed}.` : isMine ? t`Ton coup ${deed}.` : t`Sa réponse ${deed}.`;
 
 function endText({ fen, turn, side, isNeutral }) {
   const chess = new Chess(fen);

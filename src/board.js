@@ -1,5 +1,6 @@
 // Dessin de l'échiquier.
 import { $ } from './dom.js';
+import { t } from './i18n.js';
 
 const FILES = 'abcdefgh';
 
@@ -24,10 +25,10 @@ function piecesOf(fen) {
 
 /** Rôle d'une flèche : sa couleur, et ce que dit la légende. */
 const ARROWS = {
-  best: { color: '#00a896', label: 'Le meilleur coup' },
-  bad: { color: '#e5383b', label: 'Ton coup' },
-  reply: { color: '#f59f00', label: 'Sa réponse' },
-  plan: { color: '#3a86ff', label: 'Le coup envisagé' },
+  best: { color: '#00a896', label: t`Le meilleur coup` },
+  bad: { color: '#e5383b', label: t`Ton coup` },
+  reply: { color: '#f59f00', label: t`Sa réponse` },
+  plan: { color: '#3a86ff', label: t`Le coup envisagé` },
 };
 
 function arrowSvg({ from, to, role = 'best' }, flip) {

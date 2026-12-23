@@ -3,9 +3,9 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
-import { fromUci, gradeMove, matesFor } from '../chess/analysis.js';
+import { fromUci, gradeMove, matesFor, playLine } from '../chess/analysis.js';
 import { createContinuation } from '../chess/continuation.js';
-import { explainLine } from '../chess/lines.js';
+import { describeMove, ideaOf } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { forgetSession, resumeSession, saveSession } from '../data/savedSession.js';
@@ -50,7 +50,7 @@ export async function openPractice(source, redo = false) {
   }
   closePractice();
   const my = token;
-  $('xPanel').innerHTML = '<p>Préparation…</p>';
+  $('xPanel').innerHTML = `<p>${t`Préparation…`}</p>`;
   $('xButtons').innerHTML = $('xBoard').innerHTML = '';
   const resumed = redo ? null : await resumeSession(source).catch(() => null);
   const created = resumed || (await createSession(source, redo).catch(() => null));
@@ -58,22 +58,22 @@ export async function openPractice(source, redo = false) {
   $('xBar').hidden = $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
   if (created?.isAllDone) {
     $('xPanel').innerHTML = `
-      <h2 class="good">Tout est fait, bravo !</h2>
+      <h2 class="good">${t`Tout est fait, bravo !`}</h2>
       <p>${
         created.isRevision
-          ? 'Tu sais ces variantes. Elles reviendront dans quelques jours, pour ne pas les oublier.'
-          : 'Les exercices réussis ne reviennent plus. Ceux que tu as ratés reviendront à partir de demain.'
+          ? t`Tu sais ces variantes. Elles reviendront dans quelques jours, pour ne pas les oublier.`
+          : t`Les exercices réussis ne reviennent plus. Ceux que tu as ratés reviendront à partir de demain.`
       }</p>`;
     $('xButtons').innerHTML =
-      button('problems', 'Faire des problèmes', 'main') + button('redo', 'Tout refaire');
+      button('problems', t`Faire des problèmes`, 'main') + button('redo', t`Tout refaire`);
     pending = source;
     return created.title;
   }
   if (!created?.items.length) {
     $('xPanel').innerHTML = `
-      <h2>Rien à travailler ici</h2>
-      <p>Il faut d'abord des parties analysées, ou une connexion pour charger les exercices.</p>`;
-    return created?.title || 'Entraînement';
+      <h2>${t`Rien à travailler ici`}</h2>
+      <p>${t`Il faut d'abord des parties analysées, ou une connexion pour charger les exercices.`}</p>`;
+    return created?.title || t`Entraînement`;
   }
   session = { index: 0, right: 0, saved: [], ...created, name: created.title, source };
   startItem();
@@ -113,7 +113,7 @@ function startItem() {
     isBad: false,
     follow: null,
     guided: kind === 'line' && !reviewOf(item().id).tries,
-    title: 'À toi de jouer',
+    title: t`À toi de jouer`,
     text: item().prompt || '',
   });
   if (kind === 'line') {
@@ -135,24 +135,13 @@ async function explainPlayed() {
   if (!played) return;
   const move = { ...played, mine: true };
   try {
-    const { text } = gradeMove(move, await analysisOf(played.before), await analysisOf(played.after));
-    if (my !== token || !text) return;
-    session.reason = text;
+    const graded = gradeMove(move, await analysisOf(played.before), await analysisOf(played.after));
+    if (my !== token || !graded.text) return;
+    session.reason = graded;
     draw();
   } catch {
     // le moteur ne répond pas : l'exercice reste faisable sans cette phrase
   }
-}
-
-/** Explication d'un mauvais coup, sans les phrases qui donnent la solution. */
-function withoutSolution(text) {
-  const kept = text
-    .replace(/ ?Le meilleur coup était [^.]*\.| ?Tu avais un mat [^.]*\.| ?[^.]* gagnait [^.]*\./g, '')
-    .trim();
-  if (kept) return kept;
-  if (/Tu avais un mat/.test(text)) return 'Tu avais un mat, et ce coup le laisse passer.';
-  if (/ gagnait /.test(text)) return 'Tu pouvais gagner du matériel, et ce coup laisse passer l’occasion.';
-  return 'Il y a mieux.';
 }
 
 function reasonText() {
@@ -161,11 +150,8 @@ function reasonText() {
   const { played } = item();
   // Le même coup vient d'être essayé : l'explication est déjà affichée.
   if (mode === 'retry' && session.tried === played.uci) return '';
-  const text =
-    mode === 'done' || mode === 'follow'
-      ? reason.replace(/ ?Le meilleur coup était [^.]*\./, '')
-      : withoutSolution(reason);
-  return `<p class="note"><strong>Ton coup, ${esc(spoken(played.san))} :</strong> ${esc(text)}</p>`;
+  const text = mode === 'done' || mode === 'follow' ? reason.blame : reason.hint;
+  return `<p class="note"><strong>${t`Ton coup, ${esc(spoken(played.san))} :`}</strong> ${esc(text)}</p>`;
 }
 
 /** Ce qui appartient à l'exercice affiché, à retrouver tel quel quand on y revient. */
@@ -202,12 +188,12 @@ async function playLead() {
   if (kind !== 'judge') session.text = item().prompt; // efface un indice déjà donné
   if (lead.length) {
     session.mode = 'lead';
-    session.lead = { fen: lead[0].before, title: 'Les derniers coups', text: 'Regarde bien…' };
+    session.lead = { fen: lead[0].before, title: t`Les derniers coups`, text: t`Regarde bien…` };
     draw();
     await pause(LEAD_DELAY / 2);
     for (const move of lead) {
       if (my !== token || session.mode !== 'lead') return;
-      const who = move.color === item().side ? 'Tu joues' : 'Ton adversaire joue';
+      const who = move.color === item().side ? t`Tu joues` : t`Ton adversaire joue`;
       session.lead = { fen: move.after, last: move, title: `${who} ${spoken(move.san)}`, text: '' };
       draw();
       await pause(LEAD_DELAY);
@@ -239,8 +225,8 @@ function pastView() {
     fen: history[index].before,
     last,
     arrow: null,
-    title: last ? capital(spoken(last.san)) : 'Début de la partie',
-    text: last ? (last.color === sideOf(item()) ? 'Ton coup.' : 'Le coup de ton adversaire.') : '',
+    title: last ? capital(spoken(last.san)) : t`Début de la partie`,
+    text: last ? (last.color === sideOf(item()) ? t`Ton coup.` : t`Le coup de ton adversaire.`) : '',
   };
 }
 
@@ -258,8 +244,8 @@ function habitText() {
   const best = knownAnalysis(fen)?.best;
   const isBest = best && new Chess(fen).move(fromUci(best)).san === habit;
   return isBest
-    ? "C'est déjà ce que tu joues d'habitude : continue."
-    : `D'habitude, tu joues ${spoken(habit)} ici.`;
+    ? t`C'est déjà ce que tu joues d'habitude : continue.`
+    : t`D'habitude, tu joues ${spoken(habit)} ici.`;
 }
 
 function finishItem(title, text) {
@@ -301,12 +287,12 @@ function next() {
   session.isFinished = true;
   if (right === items.length) react('perfect');
   session.title =
-    right === items.length ? 'Sans faute, bravo !' : `${right} sur ${items.length} du premier coup`;
+    right === items.length ? t`Sans faute, bravo !` : t`${right} sur ${items.length} du premier coup`;
   session.text = skipped
-    ? `Tu as passé ${skipped} exercice${plural(skipped)}.`
+    ? t`Tu as passé ${skipped} exercice${plural(skipped)}.`
     : right === items.length
-      ? 'Ces exercices sont faits : ils ne reviendront plus.'
-      : 'Ce que tu as réussi ne reviendra plus. Ce que tu as raté reviendra un autre jour.';
+      ? t`Ces exercices sont faits : ils ne reviendront plus.`
+      : t`Ce que tu as réussi ne reviendra plus. Ce que tu as raté reviendra un autre jour.`;
   draw();
 }
 
@@ -321,7 +307,7 @@ async function tryPuzzleMove(move) {
   const played = chess.move(move);
   Object.assign(session, { mode: 'wait', last: played, isBad: false, arrow: null });
   session.title = capital(spoken(played.san));
-  session.text = 'Je regarde ce coup…';
+  session.text = t`Je regarde ce coup…`;
   draw();
 
   let graded;
@@ -335,11 +321,11 @@ async function tryPuzzleMove(move) {
     );
     const losesMate = isMateTheme() && !matesFor(after, played.color) && !chess.isCheckmate();
     if (losesMate)
-      Object.assign(graded, { kind: 'mistake', text: 'Bon coup peut-être, mais il y a un mat.' });
+      Object.assign(graded, { kind: 'mistake', text: t`Bon coup peut-être, mais il y a un mat.` });
   } catch (error) {
     if (my !== token) return;
     chess.undo();
-    Object.assign(session, { mode: 'play', text: `Le moteur ne répond pas (${error.message}). Réessaie.` });
+    Object.assign(session, { mode: 'play', text: t`Le moteur ne répond pas (${error.message}). Réessaie.` });
     draw();
     return;
   }
@@ -348,7 +334,7 @@ async function tryPuzzleMove(move) {
   if (graded.kind === 'best' || graded.kind === 'ok') {
     if (isMateTheme() && !chess.isGameOver()) replyToMate(my);
     else {
-      finishItem('Bien vu !', solutionText(played.before, played.san));
+      finishItem(t`Bien vu !`, solutionText(played.before, played.san));
       react('good');
     }
     return;
@@ -357,8 +343,8 @@ async function tryPuzzleMove(move) {
   session.clean = false;
   session.isBad = true;
   if (played.before === item().fen) session.tried = played.lan;
-  session.title = `${session.title} : pas encore`;
-  session.text = withoutSolution(graded.text || '');
+  session.title = t`${session.title} : pas encore`;
+  session.text = graded.hint || t`Il y a mieux.`;
   session.mode = 'retry';
   session.arrow = await punishment(chess.fen());
   if (my !== token) return;
@@ -375,8 +361,8 @@ async function replyToMate(my) {
   Object.assign(session, {
     mode: 'play',
     last: reply,
-    title: 'Oui ! Termine maintenant.',
-    text: `Ton adversaire répond ${spoken(reply.san)}.`,
+    title: t`Oui ! Termine maintenant.`,
+    text: t`Ton adversaire répond ${spoken(reply.san)}.`,
   });
   draw();
 }
@@ -385,13 +371,14 @@ async function replyToMate(my) {
 function solutionText(fen, played = null) {
   const evaluation = knownAnalysis(fen);
   if (!evaluation?.pv.length) return '';
-  const { moves, notes, summary } = explainLine(fen, evaluation, item().side);
+  const { side } = item();
+  const moves = playLine(fen, evaluation.pv, 1);
   const best = spoken(moves[0].san);
-  const idea = notes[0].replace('Ton coup', 'Ce coup');
+  const idea = t`Ce coup ${describeMove(moves[0])}.`;
   // L'essentiel seulement : la suite se regarde sur l'échiquier.
-  const outcome = moves.length > 1 ? summary.match(/^L'idée[^.]*\./)?.[0] || '' : '';
+  const outcome = evaluation.pv.length > 1 ? ideaOf(fen, evaluation, side) : '';
   if (!played || played === moves[0].san) return `${idea} ${outcome}`;
-  return `${capital(spoken(played))} marche bien. Le moteur préfère ${best}. ${idea} ${outcome}`;
+  return t`${capital(spoken(played))} marche bien. Le moteur préfère ${best}. ${idea} ${outcome}`;
 }
 
 /** Flèche de la réponse adverse qui punit un mauvais coup, si le moteur la connaît déjà. */
@@ -408,7 +395,7 @@ function retry() {
     back: 0,
     arrow: null,
     isBad: false,
-    title: 'Essaie encore',
+    title: t`Essaie encore`,
     text: item().prompt,
   });
   draw();
@@ -426,14 +413,14 @@ async function showSolution() {
     last: null,
     arrow: null,
     isBad: false,
-    title: 'La solution',
-    text: 'Un instant…',
+    title: t`La solution`,
+    text: t`Un instant…`,
   });
   draw();
   const { best } = await analysisOf(fen).catch(() => ({}));
   if (my !== token) return;
-  const title = best ? `La solution : ${spoken(new Chess(fen).move(fromUci(best)).san)}` : 'La solution';
-  finishItem(title, best ? solutionText(fen) : "Le moteur n'a pas répondu.");
+  const title = best ? t`La solution : ${spoken(new Chess(fen).move(fromUci(best)).san)}` : t`La solution`;
+  finishItem(title, best ? solutionText(fen) : t`Le moteur n'a pas répondu.`);
   if (best) session.arrow = fromUci(best);
   react('help');
   draw();
@@ -452,7 +439,7 @@ async function hint() {
   if (my !== token || !best) return;
   session.clean = false;
   session.last = { from: best.slice(0, 2), to: best.slice(0, 2) };
-  session.text = 'La bonne pièce est surlignée.';
+  session.text = t`La bonne pièce est surlignée.`;
   draw();
 }
 
@@ -476,12 +463,12 @@ async function continueLine() {
         last: null,
         isRecall: true,
       });
-      session.lastNote = 'Maintenant, refais-la de mémoire.';
+      session.lastNote = t`Maintenant, refais-la de mémoire.`;
       continueLine();
       return;
     }
     finishItem(
-      session.clean ? 'Variante réussie' : 'Variante terminée',
+      session.clean ? t`Variante réussie` : t`Variante terminée`,
       `${name}, ${line.name}. ${OPENINGS[openingId].plan}`,
     );
     if (session.clean) react('good');
@@ -500,11 +487,11 @@ async function continueLine() {
   }
   session.mode = 'play';
   if (session.guided) {
-    session.title = `Joue ${spoken(move.san)}`;
+    session.title = t`Joue ${spoken(move.san)}`;
     session.text = [session.weakness, move.note].filter(Boolean).join(' ');
     session.arrow = move;
   } else {
-    session.title = session.step ? 'Quel est le coup suivant ?' : `${line.name} : à toi`;
+    session.title = session.step ? t`Quel est le coup suivant ?` : t`${line.name} : à toi`;
     session.text = [session.weakness, session.lastNote || name].filter(Boolean).join(' ');
     session.arrow = null;
   }
@@ -525,8 +512,8 @@ function tryLineMove(move) {
   chess.undo();
   session.clean = false;
   session.arrow = expected;
-  session.title = `Ici, on joue ${spoken(expected.san)}`;
-  session.text = `${expected.note} Tu as proposé ${spoken(played.san)} : ce n'est pas forcément mauvais, mais ce n'est pas cette variante.`;
+  session.title = t`Ici, on joue ${spoken(expected.san)}`;
+  session.text = t`${expected.note} Tu as proposé ${spoken(played.san)} : ce n'est pas forcément mauvais, mais ce n'est pas cette variante.`;
   draw();
 }
 
@@ -538,8 +525,8 @@ const BLUNDER_DROP = 15; // au-dessus, c'est une gaffe ; entre les deux, on acce
 function askJudgement() {
   const { move } = item();
   Object.assign(session, {
-    title: `Tu veux jouer ${spoken(move.san)}`,
-    text: 'Que peut faire ton adversaire après : un échec, une prise, une menace ?',
+    title: t`Tu veux jouer ${spoken(move.san)}`,
+    text: t`Que peut faire ton adversaire après : un échec, une prise, une menace ?`,
     arrow: { ...move, role: 'plan' },
   });
   draw();
@@ -550,14 +537,14 @@ function askJudgement() {
 async function judge(saysBlunder) {
   const my = token;
   const { move } = item();
-  Object.assign(session, { mode: 'wait', text: 'Je vérifie…' });
+  Object.assign(session, { mode: 'wait', text: t`Je vérifie…` });
   draw();
   let graded;
   try {
     graded = gradeMove({ ...move, mine: true }, await analysisOf(move.before), await analysisOf(move.after));
   } catch (error) {
     if (my !== token) return;
-    Object.assign(session, { mode: 'play', text: `Le moteur ne répond pas (${error.message}). Réessaie.` });
+    Object.assign(session, { mode: 'play', text: t`Le moteur ne répond pas (${error.message}). Réessaie.` });
     draw();
     return;
   }
@@ -569,14 +556,14 @@ async function judge(saysBlunder) {
   session.last = session.chess.move(fromUci(move.uci));
   session.isBad = isBlunder;
   const verdict = isBlunder
-    ? "C'était une gaffe."
+    ? t`C'était une gaffe.`
     : isSafe
-      ? 'Le coup était sûr.'
-      : 'Le coup était imprécis.';
+      ? t`Le coup était sûr.`
+      : t`Le coup était imprécis.`;
   const detail = isSafe
-    ? `Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
-    : graded.text || `Tes chances baissent de ${Math.round(drop)} points.`;
-  finishItem(`${session.clean ? 'Oui !' : 'Non.'} ${verdict}`, detail);
+    ? t`Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
+    : graded.text || t`Tes chances baissent de ${Math.round(drop)} points.`;
+  finishItem(`${session.clean ? t`Oui !` : t`Non.`} ${verdict}`, detail);
   react(session.clean ? 'good' : 'mistake');
   if (isSafe) return;
   session.arrow = await punishment(session.chess.fen());
@@ -627,7 +614,7 @@ function openWhyNot() {
   const move = session.chess.history({ verbose: true }).at(-1);
   session.why = createWhy({
     explain: explainTried,
-    loading: 'Ton coup',
+    loading: t`Ton coup`,
     fen: move.before,
     tried: move.lan,
     analyse: analysisOf,
@@ -658,7 +645,7 @@ async function openRival() {
   const { mode, back } = session;
   session.why = createWhy({
     explain: explainRival,
-    loading: 'Et son coup ?',
+    loading: t`Et son coup ?`,
     fen: move.after,
     last: move,
     move,
@@ -698,9 +685,10 @@ function followView() {
   return {
     fen: line.fen,
     last,
-    arrow: line.upcoming && { ...line.upcoming, role: 'plan', label: 'Le coup suivant' },
-    title: last ? capital(spoken(last.san)) : 'La suite',
-    text: error || (busy ? 'Je cherche la suite…' : `${line.note()}${isOver ? ' La partie est finie.' : ''}`),
+    arrow: line.upcoming && { ...line.upcoming, role: 'plan', label: t`Le coup suivant` },
+    title: last ? capital(spoken(last.san)) : t`La suite`,
+    text:
+      error || (busy ? t`Je cherche la suite…` : `${line.note()}${isOver ? t` La partie est finie.` : ''}`),
   };
 }
 
@@ -787,58 +775,60 @@ function step(direction) {
 /** Dit clairement quand il n'y a rien avant, et comment revenir quand on est remonté. */
 function pastButtons() {
   if (!pastMoves().length)
-    return ['<p class="hint wide">L’exercice commence sur cette position : il n’y a pas de coup avant.</p>'];
+    return [
+      `<p class="hint wide">${t`L’exercice commence sur cette position : il n’y a pas de coup avant.`}</p>`,
+    ];
   if (!session.back) return [];
   return shownRivalMove()
-    ? [button('now', 'Revenir à la position'), button('rival', 'Et son coup ?')]
-    : [button('now', 'Revenir à la position', 'wide')];
+    ? [button('now', t`Revenir à la position`), button('rival', t`Et son coup ?`)]
+    : [button('now', t`Revenir à la position`, 'wide')];
 }
 
 function buttonsFor() {
   const { mode, index, items, back, guided, arrow } = session;
   const isLast = index + 1 === items.length;
   const nextButton = (className) =>
-    button('next', isLast ? 'Voir mon résultat' : 'Exercice suivant', className);
+    button('next', isLast ? t`Voir mon résultat` : t`Exercice suivant`, className);
   const current = item();
   const isLine = current.kind === 'line';
   if (mode === 'end') {
     const first = skippedItems().length
-      ? button('skipped', 'Faire ceux que j’ai passés', 'main')
-      : button('again', 'Encore une série', 'main');
-    return [first, button('leave', 'Terminer')];
+      ? button('skipped', t`Faire ceux que j’ai passés`, 'main')
+      : button('again', t`Encore une série`, 'main');
+    return [first, button('leave', t`Terminer`)];
   }
-  if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
-  if (mode === 'why') return [button('whyClose', 'Fermer l’explication', 'wide')];
+  if (mode === 'lead') return [button('skip', t`Passer`, 'wide')];
+  if (mode === 'why') return [button('whyClose', t`Fermer l’explication`, 'wide')];
   if (mode === 'follow')
-    return [button('why', 'Pourquoi ?'), button('free', 'Jouer d’ici'), nextButton('main wide')];
+    return [button('why', t`Pourquoi ?`), button('free', t`Jouer d’ici`), nextButton('main wide')];
   const past = pastButtons();
   if (back || mode === 'wait') return past;
   if (mode === 'done') {
     const extra = [];
-    if (!isLine) extra.push(button('why', 'Pourquoi ?'));
-    if (canFollow()) extra.push(button('follow', 'Voir la suite'), button('free', 'Jouer d’ici'));
-    if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
-    if (shownRivalMove()) extra.push(button('rival', 'Et son coup ?'));
-    if (isLine) extra.push(button('play', "Jouer contre l'ordinateur"));
+    if (!isLine) extra.push(button('why', t`Pourquoi ?`));
+    if (canFollow()) extra.push(button('follow', t`Voir la suite`), button('free', t`Jouer d’ici`));
+    if (current.error || current.game) extra.push(button('game', t`Voir la partie`));
+    if (shownRivalMove()) extra.push(button('rival', t`Et son coup ?`));
+    if (isLine) extra.push(button('play', t`Jouer contre l'ordinateur`));
     return [...past, ...extra, nextButton(extra.length % 2 ? 'main' : 'main wide')];
   }
   if (mode === 'retry') {
     return [
       ...past,
-      button('whyNot', 'Pourquoi pas ?'),
-      button('solution', 'Voir la solution'),
-      button('free', 'Jouer d’ici'),
-      button('retry', 'Réessayer', 'main'),
+      button('whyNot', t`Pourquoi pas ?`),
+      button('solution', t`Voir la solution`),
+      button('free', t`Jouer d’ici`),
+      button('retry', t`Réessayer`, 'main'),
     ];
   }
-  if (current.kind === 'judge') return [...past, button('safe', 'Coup sûr'), button('blunder', 'Gaffe')];
-  if (!isLine) return [...past, button('hint', 'Indice'), button('solution', 'Voir la solution')];
+  if (current.kind === 'judge') return [...past, button('safe', t`Coup sûr`), button('blunder', t`Gaffe`)];
+  if (!isLine) return [...past, button('hint', t`Indice`), button('solution', t`Voir la solution`)];
   // Dès que le coup est montré, on peut demander pourquoi.
   const rival = shownRivalMove();
   const size = rival ? '' : 'wide';
   const help =
-    guided || arrow ? button('why', 'Pourquoi ce coup ?', size) : button('hint', 'Montrer le coup', size);
-  return [...past, help, rival ? button('rival', 'Et son coup ?') : ''];
+    guided || arrow ? button('why', t`Pourquoi ce coup ?`, size) : button('hint', t`Montrer le coup`, size);
+  return [...past, help, rival ? button('rival', t`Et son coup ?`) : ''];
 }
 
 function draw() {
@@ -870,7 +860,7 @@ function draw() {
           // Le coup joué dans la partie reste visible tant qu'on est dans la position de départ.
           played &&
             mode !== 'lead' &&
-            fen === item().fen && { ...played, role: 'bad', label: 'Ton coup dans la partie' },
+            fen === item().fen && { ...played, role: 'bad', label: t`Ton coup dans la partie` },
           arrow,
         ].filter(Boolean);
   const done =
@@ -901,7 +891,7 @@ function draw() {
         : '';
   $('xPanel').innerHTML = `
     ${arrowLegend(arrows)}
-    <small>${mode === 'end' ? 'Séance terminée' : `Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
+    <small>${mode === 'end' ? t`Séance terminée` : t`Tu as les ${sideOf(item()) === 'w' ? t`blancs` : t`noirs`}.`}</small>
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>
     ${session.isResumed && !doneNow() && mode !== 'end' ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
@@ -918,7 +908,7 @@ function drawJumps() {
   const [before, place, after] = $('xJumps').children;
   before.disabled = mode !== 'end' && !index;
   after.disabled = mode === 'end' || index + 1 === items.length;
-  place.textContent = mode === 'end' ? 'Fini' : `${index + 1} / ${items.length}`;
+  place.textContent = mode === 'end' ? t`Fini` : `${index + 1} / ${items.length}`;
 }
 
 /** @param {(gameId: string, ply: number) => void} openAt ouvre une partie à un demi-coup donné */

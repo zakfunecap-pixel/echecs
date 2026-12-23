@@ -7,6 +7,7 @@
 import { Chess } from '../../vendor/chess.js';
 import { PROBLEMS_URL } from '../config.js';
 import { fromUci } from './analysis.js';
+import { t } from '../i18n.js';
 
 export const FIRST_BAND = 400;
 export const LAST_BAND = 2100;
@@ -19,75 +20,75 @@ const WEAK_SHARE = 0.5; // part des problèmes choisis dans les points faibles, 
  * mistakes.js), et idée à retenir. */
 export const THEMES = {
   hangingPiece: {
-    name: 'Pièce sans défense',
+    name: t`Pièce sans défense`,
     groups: ['occasion', 'pieces'],
-    idea: 'Une pièce que rien ne protège se prend.',
+    idea: t`Une pièce que rien ne protège se prend.`,
   },
   fork: {
-    name: 'Fourchette',
+    name: t`Fourchette`,
     groups: ['tactique', 'occasion'],
-    idea: 'C’est une fourchette : une seule pièce attaque deux cibles à la fois.',
+    idea: t`C’est une fourchette : une seule pièce attaque deux cibles à la fois.`,
   },
   pin: {
-    name: 'Clouage',
+    name: t`Clouage`,
     groups: ['tactique'],
-    idea: 'C’est un clouage : la pièce ne peut pas bouger sans découvrir plus important derrière elle.',
+    idea: t`C’est un clouage : la pièce ne peut pas bouger sans découvrir plus important derrière elle.`,
   },
   skewer: {
-    name: 'Enfilade',
+    name: t`Enfilade`,
     groups: ['tactique'],
-    idea: 'C’est une enfilade : la pièce attaquée doit partir, et celle de derrière tombe.',
+    idea: t`C’est une enfilade : la pièce attaquée doit partir, et celle de derrière tombe.`,
   },
   discoveredAttack: {
-    name: 'Découverte',
+    name: t`Découverte`,
     groups: ['tactique'],
-    idea: 'C’est une découverte : une pièce s’écarte et ouvre la ligne d’une autre.',
+    idea: t`C’est une découverte : une pièce s’écarte et ouvre la ligne d’une autre.`,
   },
   trappedPiece: {
-    name: 'Pièce piégée',
+    name: t`Pièce piégée`,
     groups: ['pieces', 'tactique'],
-    idea: 'La pièce attaquée n’a plus de case sûre où aller.',
+    idea: t`La pièce attaquée n’a plus de case sûre où aller.`,
   },
   defensiveMove: {
-    name: 'Bien défendre',
+    name: t`Bien défendre`,
     groups: ['pieces', 'position'],
-    idea: 'Ici, la priorité était de bien défendre.',
+    idea: t`Ici, la priorité était de bien défendre.`,
   },
   deflection: {
-    name: 'Déviation',
+    name: t`Déviation`,
     groups: ['tactique'],
-    idea: 'C’est une déviation : tu forces une pièce à quitter ce qu’elle gardait.',
+    idea: t`C’est une déviation : tu forces une pièce à quitter ce qu’elle gardait.`,
   },
   sacrifice: {
-    name: 'Sacrifice',
+    name: t`Sacrifice`,
     groups: ['occasion'],
-    idea: 'C’est un sacrifice : tu donnes du matériel, et la suite te rend plus.',
+    idea: t`C’est un sacrifice : tu donnes du matériel, et la suite te rend plus.`,
   },
-  mateIn1: { name: 'Mat en 1', groups: ['mat'] },
-  mateIn2: { name: 'Mat en 2', groups: ['mat'] },
-  mateIn3: { name: 'Mat en 3', groups: ['mat'] },
+  mateIn1: { name: t`Mat en 1`, groups: ['mat'] },
+  mateIn2: { name: t`Mat en 2`, groups: ['mat'] },
+  mateIn3: { name: t`Mat en 3`, groups: ['mat'] },
   backRankMate: {
-    name: 'Mat du couloir',
+    name: t`Mat du couloir`,
     groups: ['mat'],
-    idea: 'Le roi est coincé sur sa dernière rangée par ses propres pions.',
+    idea: t`Le roi est coincé sur sa dernière rangée par ses propres pions.`,
   },
-  kingsideAttack: { name: 'Attaque du roi', groups: ['mat'] },
-  promotion: { name: 'Promotion', groups: ['finale'], idea: 'Le pion qui arrive au bout change tout.' },
-  endgame: { name: 'Finale', groups: ['finale'] },
+  kingsideAttack: { name: t`Attaque du roi`, groups: ['mat'] },
+  promotion: { name: t`Promotion`, groups: ['finale'], idea: t`Le pion qui arrive au bout change tout.` },
+  endgame: { name: t`Finale`, groups: ['finale'] },
 };
 
 /** Problèmes nés d'une ouverture. `tag` : nom chez Lichess ; `side` : camp de celui qui l'apprend. */
 export const OPENING_THEMES = {
-  sicilienne: { name: 'Sicilienne', tag: 'Sicilian_Defense', side: 'b' },
-  'gambit-dame': { name: 'Gambit dame', tag: 'Queens_Gambit', side: 'w' },
-  slave: { name: 'Slave', tag: 'Slav_Defense', side: 'b' },
-  'caro-kann': { name: 'Caro-Kann', tag: 'Caro-Kann_Defense', side: 'b' },
-  londres: { name: 'Londres', tag: 'London_System', side: 'w' },
+  sicilienne: { name: t`Sicilienne`, tag: 'Sicilian_Defense', side: 'b' },
+  'gambit-dame': { name: t`Gambit dame`, tag: 'Queens_Gambit', side: 'w' },
+  slave: { name: t`Slave`, tag: 'Slav_Defense', side: 'b' },
+  'caro-kann': { name: t`Caro-Kann`, tag: 'Caro-Kann_Defense', side: 'b' },
+  londres: { name: t`Londres`, tag: 'London_System', side: 'w' },
 };
 
 const read = async (path) => {
   const response = await fetch(`${PROBLEMS_URL}${path}.json`);
-  if (!response.ok) throw new Error('problèmes introuvables');
+  if (!response.ok) throw new Error(t`problèmes introuvables`);
   return response.json();
 };
 

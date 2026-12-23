@@ -9,7 +9,7 @@ import { analyse } from '../chess/engine.js';
 import { saveAnalysis } from '../data/collection.js';
 import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
-import { t } from '../i18n.js';
+import { percent, t } from '../i18n.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
@@ -98,7 +98,9 @@ function openingNote(move) {
   const text =
     move.i < last
       ? name
-      : `${move.color === view.game.side ? 'Tu quittes' : 'Ton adversaire quitte'} ici les coups connus.`;
+      : move.color === view.game.side
+        ? t`Tu quittes ici les coups connus.`
+        : t`Ton adversaire quitte ici les coups connus.`;
   return `<small>${esc(text)}</small>`;
 }
 
@@ -106,23 +108,23 @@ async function runAnalysis(target) {
   const text = $('prog').querySelector('span');
   const fill = $('prog').querySelector('i');
   $('prog').hidden = false;
-  text.textContent = 'Le moteur démarre…';
+  text.textContent = t`Le moteur démarre…`;
   fill.style.width = 0;
 
   const { fens, end } = positionsOf(target.moves);
   const follow = (label) => (done, total) => {
     if (target.closed) return;
-    text.textContent = `${label} : ${Math.round((100 * done) / total)} %`;
+    text.textContent = `${label} : ${percent(done / total)}`;
     fill.style.width = `${(100 * done) / total}%`;
   };
   const stopped = () => target.closed;
   try {
     // Un premier avis en quelques secondes, puis l'analyse complète le corrige sans déplacer l'utilisateur.
     if (!target.report) {
-      const sketch = await analyse(fens, end, follow('Premier avis'), stopped, true);
+      const sketch = await analyse(fens, end, follow(t`Premier avis`), stopped, true);
       if (sketch && !target.closed) showReport(sketch);
     }
-    const evs = await analyse(fens, end, follow("Tu peux déjà regarder, j'affine l'analyse"), stopped);
+    const evs = await analyse(fens, end, follow(t`Tu peux déjà regarder, j'affine l'analyse`), stopped);
     if (!evs) return;
     saveAnalysis(target.game.id, { evs });
     if (target.closed) return;
@@ -130,7 +132,7 @@ async function runAnalysis(target) {
     $('prog').hidden = true;
   } catch (error) {
     if (target.closed) return;
-    text.innerHTML = `L'analyse s'est arrêtée (${esc(error.message)}). <button id="retry">Réessayer</button>`;
+    text.innerHTML = `${t`L'analyse s'est arrêtée (${esc(error.message)}).`} <button id="retry">${t`Réessayer`}</button>`;
     $('retry').onclick = () => runAnalysis(target);
   }
 }
@@ -147,18 +149,18 @@ function showReport(evs) {
   } else if (view.mode === 'errors' && !currentError()) view.mode = 'moves'; // ce n'était pas une faute
 
   const titles = {
-    loss: 'Pourquoi tu as perdu',
-    win: "Ce qu'il faut retenir",
-    draw: 'Pourquoi ça finit en nulle',
+    loss: t`Pourquoi tu as perdu`,
+    win: t`Ce qu'il faut retenir`,
+    draw: t`Pourquoi ça finit en nulle`,
   };
   const count = report.errors.length;
   $('why').innerHTML = `
     <h2>${titles[game.outcome]}</h2>
     ${report.why.map((sentence) => `<p>${esc(sentence)}</p>`).join('')}
     <div class="nums">
-      <div><b>${report.accuracy} %</b><span>ta précision</span></div>
-      <div><b>${report.opponentAccuracy} %</b><span>la sienne</span></div>
-      <div><b>${count}</b><span>erreur${plural(count)} de ta part</span></div>
+      <div><b>${percent(report.accuracy / 100)}</b><span>${t`ta précision`}</span></div>
+      <div><b>${percent(report.opponentAccuracy / 100)}</b><span>${t`la sienne`}</span></div>
+      <div><b>${count}</b><span>${t`erreur${plural(count)} de ta part`}</span></div>
     </div>`;
   const rows = report.errors.map(
     (move) => `
@@ -169,8 +171,8 @@ function showReport(evs) {
   );
   $('errs').innerHTML = count
     ? `
-        <h2>Tes erreurs</h2>
-        <button class="main big" data-go="seance-partie-${esc(game.id)}" style="margin-bottom:12px">Refaire ces coups</button>
+        <h2>${t`Tes erreurs`}</h2>
+        <button class="main big" data-go="seance-partie-${esc(game.id)}" style="margin-bottom:12px">${t`Refaire ces coups`}</button>
         ${rows.join('')}`
     : '';
   $('curve').hidden = false;
@@ -288,7 +290,7 @@ function drawMode() {
   }
   const errors = $('mode').querySelector('[data-mode=errors]');
   errors.disabled = !count;
-  errors.textContent = !report ? 'Analyse…' : count ? `Mes erreurs (${count})` : 'Aucune erreur';
+  errors.textContent = !report ? t`Analyse…` : count ? t`Mes erreurs (${count})` : t`Aucune erreur`;
   const at = place();
   const isAtEnd = at.index === at.count;
   drawSteps(
@@ -306,18 +308,17 @@ function drawErrorPanel(move, arrows) {
   const { errors } = view.report;
   const { text, color } = KIND[move.kind];
   const best = arrows.find(({ role }) => role === 'best');
-  const reason = move.text.replace(/ ?Le meilleur coup était [^.]*\./, '');
   $('verdict').innerHTML = `
     ${arrowLegend(arrows)}
-    <small>Erreur ${errors.indexOf(move) + 1} sur ${errors.length}</small>
+    <small>${t`Erreur ${errors.indexOf(move) + 1} sur ${errors.length}`}</small>
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
-    <p>${esc(reason)}</p>
-    ${best ? `<p><strong>Il fallait jouer ${esc(spoken(sanOf(move.before, best)))}.</strong></p>` : ''}
+    <p>${esc(move.blame)}</p>
+    ${best ? `<p><strong>${t`Il fallait jouer ${esc(spoken(sanOf(move.before, best)))}.`}</strong></p>` : ''}
     <div class="two">
-      <button data-act="best" class="main">Voir la solution</button>
-      <button data-act="punish">Voir la punition</button>
-      <button data-act="explore">Essayer moi-même</button>
-      <button data-act="train">Rejouer contre l'ordi</button>
+      <button data-act="best" class="main">${t`Voir la solution`}</button>
+      <button data-act="punish">${t`Voir la punition`}</button>
+      <button data-act="explore">${t`Essayer moi-même`}</button>
+      <button data-act="train">${t`Rejouer contre l'ordi`}</button>
     </div>`;
 }
 
@@ -347,7 +348,7 @@ function arrowsFor(move) {
   const best = move?.text && view.evs[move.i].best;
   if (!best || best === move.uci) return [];
   return [
-    { ...move, role: 'bad', label: move.mine ? 'Ton coup' : 'Son coup' },
+    { ...move, role: 'bad', label: move.mine ? t`Ton coup` : t`Son coup` },
     { ...fromUci(best), role: 'best' },
   ];
 }
@@ -356,29 +357,31 @@ function arrowsFor(move) {
 function drawMovePanel(move, arrows) {
   if (!view.report) {
     $('verdict').innerHTML =
-      `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : 'Position de départ'}</h2>`;
+      `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
     return;
   }
-  const tryButton = '<button data-act="explore" class="wide main">Essayer mes propres coups</button>';
+  const tryButton = `<button data-act="explore" class="wide main">${t`Essayer mes propres coups`}</button>`;
   if (!move) {
-    $('verdict').innerHTML = `<h2>Position de départ</h2><div class="two">${tryButton}</div>`;
+    $('verdict').innerHTML = `<h2>${t`Position de départ`}</h2><div class="two">${tryButton}</div>`;
     return;
   }
   const before = view.evs[move.i];
   const after = view.evs[move.i + 1];
   const { text, color } = KIND[move.kind];
   const isBest = before.best === move.uci;
-  const comment = move.text || (isBest ? "C'est le coup choisi par le moteur." : 'Rien à redire.');
+  const comment = move.text || (isBest ? t`C'est le coup choisi par le moteur.` : t`Rien à redire.`);
   const buttons = [tryButton];
   if (!isBest && before.pv.length) {
-    buttons.push('<button data-act="best">Le meilleur coup et sa suite</button>');
+    buttons.push(`<button data-act="best">${t`Le meilleur coup et sa suite`}</button>`);
   }
   if (after.pv.length) {
-    buttons.push(`<button data-act="punish">${move.text ? 'La punition' : 'La suite'} expliquée</button>`);
+    buttons.push(
+      `<button data-act="punish">${move.text ? t`La punition expliquée` : t`La suite expliquée`}</button>`,
+    );
   }
   if (move.text && move.mine) {
     buttons.push(
-      '<button data-act="train" class="wide">Rejouer cette position contre l\'ordinateur</button>',
+      `<button data-act="train" class="wide">${t`Rejouer cette position contre l'ordinateur`}</button>`,
     );
   }
   $('verdict').innerHTML = `
@@ -499,21 +502,21 @@ const ACTIONS = {
   },
   best: () => {
     const move = currentMove();
-    showLine('Le meilleur coup', move.before, view.evs[move.i]);
+    showLine(t`Le meilleur coup`, move.before, view.evs[move.i]);
   },
   punish: () => {
     const move = currentMove();
-    showLine(move.text ? 'La punition' : 'La suite', move.after, view.evs[move.i + 1]);
+    showLine(move.text ? t`La punition` : t`La suite`, move.after, view.evs[move.i + 1]);
   },
   train: () => {
     const move = currentMove();
-    const name = `position du coup ${move.n} contre ${view.game.opp}`;
+    const name = t`position du coup ${move.n} contre ${view.game.opp}`;
     startTraining({ fen: move.before, side: view.game.side, name });
   },
   quit: () => goTo(view.ply),
 };
 
-export const gameTitle = (game) => `${OUTCOME[game.outcome]} contre ${game.opp}`;
+export const gameTitle = (game) => t`${OUTCOME[game.outcome]} contre ${game.opp}`;
 
 const showBoard = () => scrollTo({ top: 0, behavior: 'smooth' });
 

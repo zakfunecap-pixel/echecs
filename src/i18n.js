@@ -22,9 +22,15 @@ export const language = savedLanguage();
 export const isArabic = language === 'ar';
 
 /** Textes arabes, chargés seulement si besoin. Les autres modules attendent : ils traduisent dès leur chargement. */
-const words = isArabic ? (await import('./i18n/ar.js')).default : null;
+const { default: words, COUNTED } = isArabic ? await import('./i18n/ar.js') : {};
 
-const fill = (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i]);
+/** Remplit les trous. « {0 مباريات} » accorde le mot avec le nombre : l'arabe a six formes (voir COUNTED dans ar.js). */
+export function fill(text, values, counted = COUNTED) {
+  return text.replace(/\{(\d)(?: ([^}]+))?\}/g, (_, i, noun) =>
+    noun ? counted[noun][FORMS.select(values[i])].replace('#', values[i]) : values[i],
+  );
+}
+const FORMS = new Intl.PluralRules('ar');
 
 /** Clé d'un texte à trous : « Tu as {0} parties ». */
 export const keyOf = (strings) => strings.reduce((key, part, i) => `${key}{${i - 1}}${part}`);
@@ -32,8 +38,7 @@ export const keyOf = (strings) => strings.reduce((key, part, i) => `${key}{${i -
 /** Texte écrit dans le code : t`Tu as ${count} parties`. */
 export function t(strings, ...values) {
   const key = keyOf(strings);
-  const found = words?.[key] ?? key;
-  return typeof found === 'function' ? found(...values) : fill(found, values);
+  return fill(words?.[key] ?? key, values);
 }
 
 /** Texte venu d'une liste ou d'un fichier de contenu, sans valeur à insérer. */
@@ -41,6 +46,9 @@ export const tr = (text) => words?.[text] ?? text;
 
 /** Langue des dates : les chiffres restent ceux de l'échiquier (1, 2, 3), comme au Maroc. */
 export const locale = isArabic ? 'ar-MA-u-nu-latn' : 'fr-FR';
+
+/** Part de 0 à 1 en pourcentage. L'arabe colle le signe au nombre. */
+export const percent = (share) => `${Math.round(100 * share)}${isArabic ? '%' : ' %'}`;
 
 /** Enregistre la langue puis recharge l'appli. */
 export function chooseLanguage(id) {

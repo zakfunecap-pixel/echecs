@@ -22,6 +22,9 @@ src/
   board.js            dessin de l'échiquier
   bar.js              barre des chances de gagner
   fun.js              piques en darija et sons, à couper d'un geste
+  i18n.js             français ou arabe : t`…`, pourcentages, choix gardé
+  i18n/ar.js          la traduction arabe, chargée seulement si besoin
+  staticText.js       traduit les textes écrits dans index.html
   moveInput.js        jouer un coup en touchant l'échiquier
   period.js, dom.js   filtre par date, petits outils d'affichage
   data/               chess.com, stockage, révisions
@@ -34,6 +37,15 @@ tests/                unit (logique) et e2e (écrans)
 ```
 
 `chess/` ne touche jamais à la page. `views/` ne parle jamais directement à chess.com ni au moteur sans passer par les modules prévus.
+
+## Français et arabe
+
+- Le français est écrit dans le code : t`Tu as ${count} parties`. Le même texte, avec `{0}` pour la première valeur, sert de clé dans `src/i18n/ar.js`. Un texte venu d'une liste (ouvertures, leçons) passe par `tr()`. **Tout texte affiché passe par l'un des deux.**
+- `node tools/i18n.mjs` liste ce qui n'est pas traduit, `--unused` ce qui ne sert plus. `tests/unit/i18n.test.js` échoue si l'un des deux n'est pas vide, `tests/e2e/arabic.test.js` si un écran arabe garde du français.
+- `{0 مباريات}` accorde le nom avec le nombre (`COUNTED`). Les phrases qui décrivent un coup sont des noms d'action (« أخذ الحصان ») : pas de verbe à accorder avec la pièce.
+- La langue se choisit au premier lancement ou à l'accueil (`views/language.js`), par appareil. En changer recharge la page. Le français reste la langue de départ.
+- En arabe, la page est en `dir="rtl"`. Dans les styles, écrire `margin-inline-end`, `text-align: start`, jamais gauche ou droite. L'échiquier, la barre des chances, les courbes et les commandes de lecture restent de gauche à droite (fin de `style.css`).
+- Les valeurs comparées dans le code (« mat », « Blitz », « ouverture ») restent en français : elles ne sont traduites qu'à l'affichage.
 
 ## Changer de style
 
@@ -66,7 +78,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Échiquier libre** (`chess/explore.js` pour la logique, `views/explorer.js` pour le dessin) : le même partout. Une seule ligne où se mélangent les coups de l'utilisateur, pour les deux camps et notés, les réponses de l'ordinateur et sa propre ligne, qui se déroule seule et sans fin (`playLine`). Un coup faible reste à l'écran le temps de voir sa flèche rouge et la verte (`ARROWS_DELAY`). Quitter une variante connue la garde de côté (`backToLine`). Dans une leçon ou une ouverture, c'est l'échiquier de la page (`lineViewer`, `views/learn.js`). Dans un exercice, un problème ou une partie contre l'ordinateur, il s'ouvre par-dessus (`createOverlay`). `#libre` est un échiquier libre à part (`views/free.js`), avec l'avis du moteur ou à deux sans aide. Deux exceptions voulues : tant qu'un exercice attend sa réponse, et la série éclair.
 - **Reprendre où l'on s'est arrêté** (`data/savedSession.js`, `data/problemRecord.js`) : une séance quittée reprend au premier exercice à faire (30 jours, la séance du jour le jour même). Un problème sans réponse revient, un problème déjà vu ne revient que dans « à refaire ». La série éclair évite les positions déjà vues.
 - **Barre des chances** (`bar.js`, `.chances`) : au-dessus de chaque échiquier où l'on suit des coups, sauf la série éclair (contre la montre, sans moteur). Blancs à gauche, Noirs à droite, quel que soit le camp de l'utilisateur. L'écran d'une partie donne ses avis déjà calculés ; ailleurs, la barre interroge le moteur, une position à la fois.
-- **Ambiance** (`fun.js`) : les écrans appellent `react('blunder')`, `react('win')`, etc. Le module affiche une réplique (`LINES`, avec traduction) et joue un son fabriqué sur place (`SOUNDS`). Le bouton en haut à droite coupe ou remet tout ; l'accueil règle piques et sons séparément. Activé d'office pour le propriétaire, coupé pour les autres joueurs. Sans réglage actif, rien ne change dans l'appli.
+- **Ambiance** (`fun.js`) : les écrans appellent `react('blunder')`, `react('win')`, etc. Le module affiche une réplique (`LINES`, en lettres latines ou arabes selon la langue, avec traduction) et joue un son fabriqué sur place (`SOUNDS`). Le bouton en haut à droite coupe ou remet tout ; l'accueil règle piques et sons séparément. Activé d'office pour le propriétaire et en arabe, coupé pour les autres joueurs, réglable dès le premier lancement. On s'y moque du coup et du joueur, jamais de la famille, de l'origine ou de la religion. Sans réglage actif, rien ne change dans l'appli.
+- **Fautes contre l'ordinateur** (`trainingErrors`, `chess/stats.js`) : analysées en arrière-plan comme les autres, elles deviennent des exercices, mais ne comptent pas dans le bilan.
 - **Exercices faits** (`data/progress.js`, `pickFresh`) : un exercice réussi n'est plus proposé, un exercice raté revient dans une autre séance. Les variantes d'ouverture, elles, se révisent (`sortForPractice`).
 - **« Et son coup ? »** (`chess/rival.js`) : valeur du coup adverse, comment en profiter, autres coups possibles. Les coups des variantes sont notés d'avance dans `data/repliques.json` : relancer `node tools/rate-replies.mjs` quand une variante change.
 - **Le coup d'avant** : chaque exercice de tactique commence par le coup adverse. Les problèmes de Lichess en ont un ; pour `data/exercices.json`, `node tools/add-last-moves.mjs` l'invente.
@@ -143,3 +156,4 @@ Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` �
 - Les textes expliquent ce qui est vérifiable (prise, menace, protection). Un coup purement stratégique reçoit une phrase simple.
 - L'analyse s'arrête quand l'appli n'est plus à l'écran : iOS ne permet pas de continuer.
 - Les niveaux de l'ordinateur n'ont pas d'Elo mesuré.
+- L'arabe et la darija ont été écrits par une IA et attendent la relecture d'un arabophone.

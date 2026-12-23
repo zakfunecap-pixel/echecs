@@ -16,6 +16,7 @@ import { drawSteps, initSteps } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { capital, spoken } from '../chess/words.js';
+import { t } from '../i18n.js';
 
 const DURATION = 180_000;
 const LIVES = 3;
@@ -49,10 +50,10 @@ async function drawStart() {
   $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = true;
   $('rPanel').innerHTML = `
     <div class="hero">
-      <span class="tag">Record : ${best}</span>
-      <h2>Trois minutes, trois erreurs</h2>
-      <p>Trouve le meilleur coup le plus vite possible. Les positions deviennent plus difficiles. À la troisième erreur, la série s'arrête.</p>
-      <button class="big" data-act="start">C'est parti</button>
+      <span class="tag">${t`Record : ${best}`}</span>
+      <h2>${t`Trois minutes, trois erreurs`}</h2>
+      <p>${t`Trouve le meilleur coup le plus vite possible. Les positions deviennent plus difficiles. À la troisième erreur, la série s'arrête.`}</p>
+      <button class="big" data-act="start">${t`C'est parti`}</button>
     </div>`;
 }
 
@@ -61,7 +62,8 @@ async function start() {
   const puzzles = await rushPuzzles().catch(() => []);
   if (my !== token) return;
   if (!puzzles.length) {
-    $('rPanel').innerHTML = '<p class="note">Les exercices ne se chargent pas. Vérifie ta connexion.</p>';
+    $('rPanel').innerHTML =
+      `<p class="note">${t`Les exercices ne se chargent pas. Vérifie ta connexion.`}</p>`;
     return;
   }
   run = { puzzles, index: -1, score: 0, missed: [], end: Date.now() + DURATION };
@@ -139,19 +141,19 @@ async function finish() {
   const recent = previous.runs.slice(0, 5).map((entry) => entry.score);
   $('rPanel').innerHTML = `
     <div class="hero">
-      <span class="tag">${isRecord ? 'Nouveau record !' : `Record : ${previous.best}`}</span>
-      <h2>${score} tactique${plural(score)} trouvée${plural(score)}</h2>
-      <p>${recent.length ? `Tes dernières séries : ${recent.join(', ')}.` : 'Reviens demain et bats ce score.'}</p>
-      <button class="big" data-act="start">Recommencer</button>
+      <span class="tag">${isRecord ? t`Nouveau record !` : t`Record : ${previous.best}`}</span>
+      <h2>${t`${score} tactique${plural(score)} trouvée${plural(score)}`}</h2>
+      <p>${recent.length ? t`Tes dernières séries : ${recent.join(', ')}.` : t`Reviens demain et bats ce score.`}</p>
+      <button class="big" data-act="start">${t`Recommencer`}</button>
     </div>
-    ${missed.length ? '<h2>À revoir</h2>' : ''}
+    ${missed.length ? `<h2>${t`À revoir`}</h2>` : ''}
     <div class="group">${missed
       .map(({ fen, line, theme }, i) => {
         const move = new Chess(fen).move(fromUci(line[0]));
         return `
           <div class="row">
             <span class="bd mini" data-board="${i}"></span>
-            <span><strong>Il fallait jouer ${esc(spoken(move.san))}</strong><small>${esc(PROMPTS[theme] || `${capital(describeMove(move))}.`)}</small></span>
+            <span><strong>${t`Il fallait jouer ${esc(spoken(move.san))}`}</strong><small>${esc(PROMPTS[theme] || `${capital(describeMove(move))}.`)}</small></span>
           </div>`;
       })
       .join('')}</div>`;
@@ -185,7 +187,7 @@ function drawBar() {
   $('rBar').innerHTML = `
     <strong>${run.score}</strong>
     <time class="${left <= 20 ? 'bad' : ''}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</time>
-    <span class="lives" role="img" aria-label="${LIVES - run.missed.length} erreurs restantes">${lives.join('')}</span>`;
+    <span class="lives" role="img" aria-label="${t`${LIVES - run.missed.length} erreurs restantes`}">${lives.join('')}</span>`;
 }
 
 function draw() {
@@ -202,8 +204,8 @@ function draw() {
   input.decorate();
   drawBar();
   $('rPanel').innerHTML = `
-    <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? 'La solution' : hasPlayed ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
-    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>`;
+    <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? t`La solution` : hasPlayed ? t`Oui !` : t`Les ${side === 'w' ? t`blancs` : t`noirs`} jouent`}</h2>
+    <p>${esc(PROMPTS[puzzle.theme] || t`Trouve le meilleur coup.`)}</p>`;
   const isFrozen = !puzzle.last || run.locked || hasPlayed;
   drawSteps($('rSteps'), { noBack: isFrozen || isBack, noForward: isFrozen || !isBack, hasPlay: false });
 }

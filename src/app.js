@@ -37,6 +37,7 @@ import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
 import { initFun } from './fun.js';
+import { translatePage } from './staticText.js';
 import { initStepGestures } from './steps.js';
 import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
@@ -45,6 +46,7 @@ import { closeGame, gameTitle, initGameView, openGame } from './views/game.js';
 import { drawHome } from './views/home.js';
 import { initImportDialog } from './views/importDialog.js';
 import { drawLearn, drawLesson, drawOpening, drawOpenings, drawVariation } from './views/learn.js';
+import { initLanguage } from './views/language.js';
 import { drawList, initListView } from './views/list.js';
 import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { drawFree } from './views/free.js';
@@ -56,6 +58,7 @@ import { closeProblems, initProblemsView, openProblems } from './views/problems.
 import { closeRush, initRushView, openRush } from './views/rush.js';
 import { drawWinning } from './views/winning.js';
 import { closePractice, initPracticeView, openPractice } from './views/practice.js';
+import { t } from './i18n.js';
 
 /**
  * Écrans de lecture, affichés dans #page. Chaque fonction rend du HTML, ou :
@@ -81,14 +84,14 @@ const PAGES = {
   adversaire: (name) => drawOpponent(decodeURIComponent(name)),
 };
 const TITLES = {
-  progres: 'Mes progrès',
-  profil: 'Mon profil',
-  temps: 'Mon temps',
-  erreurs: 'Mes erreurs',
-  apprendre: 'Apprendre',
-  ouvertures: 'Mes ouvertures',
-  defense: 'Me défendre',
-  libre: 'Échiquier libre',
+  progres: t`Mes progrès`,
+  profil: t`Mon profil`,
+  temps: t`Mon temps`,
+  erreurs: t`Mes erreurs`,
+  apprendre: t`Apprendre`,
+  ouvertures: t`Mes ouvertures`,
+  defense: t`Me défendre`,
+  libre: t`Échiquier libre`,
 };
 const TABS = ['', 'parties', 'apprendre', 'progres', 'jouer'];
 const SECTIONS = ['list', 'page', 'practice', 'rush', 'problems', 'play', 'game'];
@@ -167,25 +170,25 @@ function route() {
     return;
   }
   if (name === 'seance') {
-    showSection('practice', { title: 'Entraînement' });
+    showSection('practice', { title: t`Entraînement` });
     scrollTo(0, 0);
     openPractice(key).then((title) => title && currentHash === hash && ($('title').textContent = title));
     return;
   }
   if (name === 'eclair') {
-    showSection('rush', { title: 'Série éclair' });
+    showSection('rush', { title: t`Série éclair` });
     scrollTo(0, 0);
     openRush();
     return;
   }
   if (name === 'problemes') {
-    showSection('problems', { title: 'Problèmes' });
+    showSection('problems', { title: t`Problèmes` });
     scrollTo(0, 0);
     openProblems();
     return;
   }
   if (name === 'jouer') {
-    showSection('play', { title: key ? 'Exercice' : 'Jouer', tab: key ? null : 'jouer' });
+    showSection('play', { title: key ? t`Exercice` : t`Jouer`, tab: key ? null : 'jouer' });
     scrollTo(0, 0);
     stopBackground();
     openPlay();
@@ -196,11 +199,11 @@ function route() {
     const isHome = !PAGES[name] || name === 'accueil';
     const tab = isHome ? '' : TABS.includes(hash) ? hash : null;
     showSection('page', { title: TITLES[name] || '', tab });
-    $('page').innerHTML = '<p class="empty">Un instant…</p>';
+    $('page').innerHTML = `<p class="empty">${t`Un instant…`}</p>`;
     page = { hash, name: isHome ? 'accueil' : name, key };
     drawPage(scroll);
   } else {
-    showSection('list', { title: 'Mes parties', tab: 'parties' });
+    showSection('list', { title: t`Mes parties`, tab: 'parties' });
     drawList();
     scrollTo(0, scroll);
   }
@@ -278,23 +281,23 @@ function initPage() {
 function announce(game) {
   if (state.view === 'list' || page?.name === 'accueil') return;
   $('toast').textContent =
-    `Nouvelle partie : ${OUTCOME[game.outcome].toLowerCase()} contre ${game.opp}. Voir l'analyse`;
+    t`Nouvelle partie : ${OUTCOME[game.outcome].toLowerCase()} contre ${game.opp}. Voir l'analyse`;
   $('toast').hidden = false;
   $('toast').onclick = () => go(`g-${game.id}`);
 }
 
 async function start() {
+  translatePage();
+  initLanguage();
   initPlayerDialog();
+  // Avant le choix du pseudo, l'appli ne servait qu'à son propriétaire : on garde ses données.
+  if (!player() && (await hasOwnerData())) choosePlayer({ name: OWNER });
+  initFun();
   if (!player()) {
-    // Avant le choix du pseudo, l'appli ne servait qu'à son propriétaire : on garde ses données.
-    if (await hasOwnerData()) choosePlayer({ name: OWNER });
-    else {
-      askPlayer();
-      return;
-    }
+    askPlayer();
+    return;
   }
   loadPieces();
-  initFun();
   initPage();
   initListView();
   initImportDialog();

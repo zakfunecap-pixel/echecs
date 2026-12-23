@@ -1,6 +1,7 @@
 // Logique d'analyse, sans affichage : lecture des PGN, chances de gain, note et explication des coups.
 import { Chess } from '../../vendor/chess.js';
 import { capital, pieceOf, spoken } from './words.js';
+import { t } from '../i18n.js';
 
 /**
  * @typedef {object} Game Partie lue depuis un PGN.
@@ -31,7 +32,7 @@ export const START_FEN = new Chess().fen();
 // ---------- Matériel ----------
 
 export const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-const PIECE_NAME = { p: 'un pion', n: 'un cavalier', b: 'un fou', r: 'une tour', q: 'la dame' };
+const PIECE_NAME = { p: t`un pion`, n: t`un cavalier`, b: t`un fou`, r: t`une tour`, q: t`la dame` };
 
 /** Avantage matériel d'un camp, en points. */
 export function materialBalance(fen, side) {
@@ -99,16 +100,17 @@ export function lastingGain(fen, line, side) {
 // ---------- Textes ----------
 
 function duration(seconds) {
-  if (seconds < 60) return `${Math.round(seconds)} s`;
+  if (seconds < 60) return t`${Math.round(seconds)} s`;
   const rest = Math.floor(seconds % 60);
-  return `${Math.floor(seconds / 60)} min${rest ? ` ${rest} s` : ''}`;
+  const minutes = Math.floor(seconds / 60);
+  return rest ? t`${minutes} min ${rest} s` : t`${minutes} min`;
 }
 
 export function describeMaterial(points) {
-  if (points >= 8) return "la dame ou l'équivalent";
-  if (points >= 5) return "l'équivalent d'une tour";
-  if (points >= 3) return "l'équivalent d'une pièce";
-  return `du matériel (${points} pions)`;
+  if (points >= 8) return t`la dame ou l'équivalent`;
+  if (points >= 5) return t`l'équivalent d'une tour`;
+  if (points >= 3) return t`l'équivalent d'une pièce`;
+  return t`du matériel (${points} pions)`;
 }
 
 // ---------- Lecture des PGN ----------
@@ -170,7 +172,7 @@ export function parseGame(pgn, username) {
   const opening = decodeURIComponent(header('ECOUrl').split('/openings/')[1] || '')
     .replace(/-?\.\.\..*$|-\d+\..*$/, '')
     .replaceAll('-', ' ')
-    .replace(/^Undefined$/, 'Début inhabituel'); // chess.com n'a pas de nom pour 1. h3, par exemple
+    .replace(/^Undefined$/, t`Début inhabituel`); // chess.com n'a pas de nom pour 1. h3, par exemple
   const [wr, br] = [header('WhiteElo'), header('BlackElo')];
 
   return {
@@ -296,7 +298,8 @@ export function kindOf(drop, isBest) {
 /**
  * Note un coup d'après l'avis du moteur avant et après.
  * @param {Ply & {mine: boolean}} move
- * @returns {object} le coup, avec w0 et w1 (chances avant et après), drop (perte), kind et text
+ * @returns {object} le coup, avec w0 et w1 (chances avant et après), drop (perte), kind et, pour un coup faible,
+ *   text (explication), blame (la même sans le meilleur coup) et hint (sans rien qui donne la solution)
  */
 export function gradeMove(move, before, after) {
   const w0 = chancesFor(before, move.color);
@@ -304,29 +307,36 @@ export function gradeMove(move, before, after) {
   const drop = Math.max(0, w0 - w1);
   const kind = kindOf(drop, before.best === move.uci);
   const graded = { ...move, w0, w1, drop, kind };
-  if (kind === 'inacc' || isError(graded)) graded.text = explain(graded, before, after);
+  if (kind === 'inacc' || isError(graded)) Object.assign(graded, explain(graded, before, after));
   return graded;
 }
 
 export const isError = (move) => move.kind === 'mistake' || move.kind === 'blunder';
 
-/** Phrase qui dit ce que le coup fait perdre ou manquer. */
+/** Phrases qui disent ce que le coup fait perdre ou manquer. */
 function explain(move, before, after) {
   const side = move.color;
   const bestLine = playLine(move.before, before.pv, 10);
   const replies = playLine(move.after, after.pv, 10);
   const best = spoken(bestLine[0]?.san);
   const reply = replies[0];
+  const missed = []; // ce qu'il fallait voir : ces phrases donnent la solution
   const sentences = [];
+  let hint = '';
 
   if (matesFor(before, side) && !matesFor(after, side)) {
-    const subject = move.mine ? 'Tu avais' : 'Ton adversaire avait';
-    sentences.push(`${subject} un mat en ${Math.abs(before.mate)} avec ${best}.`);
+    const count = Math.abs(before.mate);
+    missed.push(
+      move.mine
+        ? t`Tu avais un mat en ${count} avec ${best}.`
+        : t`Ton adversaire avait un mat en ${count} avec ${best}.`,
+    );
+    hint = t`Tu avais un mat, et ce coup le laisse passer.`;
   }
 
   if (matesAgainst(after, side) && !matesAgainst(before, side)) {
     sentences.push(
-      `Ce coup permet un mat en ${Math.abs(after.mate)}, en commençant par ${spoken(reply?.san)}.`,
+      t`Ce coup permet un mat en ${Math.abs(after.mate)}, en commençant par ${spoken(reply?.san)}.`,
     );
   } else if (reply) {
     const lost = -lastingGain(move.after, replies, side);
@@ -334,30 +344,36 @@ function explain(move, before, after) {
     if (lost - taken >= 2) {
       const value = PIECE_VALUE[reply.captured] || 0;
       const losesPiece = value >= 3 && lost >= value - 1;
-      const subject = move.mine ? 'tu perds' : 'ton adversaire perd';
+      const [answer, loss] = [spoken(reply.san), describeMaterial(lost - taken)];
       sentences.push(
         losesPiece
-          ? `Ce coup laisse prendre ${PIECE_NAME[reply.captured]} en ${reply.to} par ${pieceOf(reply.san)}.`
-          : `Après ${spoken(reply.san)}, ${subject} ${describeMaterial(lost - taken)}.`,
+          ? t`Ce coup laisse prendre ${PIECE_NAME[reply.captured]} en ${reply.to} par ${pieceOf(reply.san)}.`
+          : move.mine
+            ? t`Après ${answer}, tu perds ${loss}.`
+            : t`Après ${answer}, ton adversaire perd ${loss}.`,
       );
     }
   }
 
   if (!matesFor(before, side)) {
     const gain = lastingGain(move.before, bestLine, side);
-    if (gain >= 2) sentences.push(`${capital(best)} gagnait ${describeMaterial(gain)}.`);
+    if (gain >= 2) {
+      missed.push(t`${capital(best)} gagnait ${describeMaterial(gain)}.`);
+      hint = t`Tu pouvais gagner du matériel, et ce coup laisse passer l’occasion.`;
+    }
   }
 
-  if (!sentences.length) {
-    const whose = move.mine ? 'tes' : 'ses';
-    const answer = reply ? `, la meilleure réponse étant ${spoken(reply.san)}` : '';
+  const hasMate = matesFor(before, side); // le mat manqué se dit d'abord, le gain manqué à la fin
+  if (!sentences.length && !missed.length) {
+    const whose = move.mine ? t`tes` : t`ses`;
+    const answer = reply ? t`, la meilleure réponse étant ${spoken(reply.san)}` : '';
     sentences.push(
-      `Pas de perte immédiate, mais la position se dégrade : ${whose} chances passent de ` +
-        `${Math.round(move.w0)} % à ${Math.round(move.w1)} %${answer}.`,
+      t`Pas de perte immédiate, mais la position se dégrade : ${whose} chances passent de ${Math.round(move.w0)} % à ${Math.round(move.w1)} %${answer}.`,
     );
   }
-  if (best && !sentences.join(' ').includes(best)) sentences.push(`Le meilleur coup était ${best}.`);
-  return sentences.join(' ');
+  const blame = (hasMate ? [...missed, ...sentences] : [...sentences, ...missed]).join(' ');
+  const text = best && !blame.includes(best) ? `${blame} ${t`Le meilleur coup était ${best}.`}` : blame;
+  return { text, blame, hint: sentences.join(' ') || hint || t`Il y a mieux.` };
 }
 
 // ---------- Bilan d'une partie ----------
@@ -366,6 +382,8 @@ function explain(move, before, after) {
 const accuracyOf = (drop) => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
 
 export const isEndgame = (fen) => piecesTotal(fen) <= 26;
+
+const PHASE_NAME = { ouverture: t`ouverture`, 'milieu de jeu': t`milieu de jeu`, finale: t`finale` };
 
 function phaseOf(move) {
   if (move.n <= 10) return 'ouverture';
@@ -416,16 +434,16 @@ function explainEnding(game, chances) {
   switch (game.reason) {
     case 'temps':
       return chances >= 40
-        ? `C'est la pendule qui t'a fait perdre : la position finale restait jouable (${rounded} % de chances).`
-        : 'Tu as perdu au temps, mais ta position était déjà mauvaise.';
+        ? t`C'est la pendule qui t'a fait perdre : la position finale restait jouable (${rounded} % de chances).`
+        : t`Tu as perdu au temps, mais ta position était déjà mauvaise.`;
     case 'mat':
-      return 'Tu as été mis en échec et mat.';
+      return t`Tu as été mis en échec et mat.`;
     case 'abandon':
       return chances >= 35
-        ? `Tu as abandonné alors que la position restait défendable (${rounded} % de chances).`
-        : 'Tu as abandonné dans une position perdante.';
+        ? t`Tu as abandonné alors que la position restait défendable (${rounded} % de chances).`
+        : t`Tu as abandonné dans une position perdante.`;
     case 'départ':
-      return 'Tu as quitté la partie.';
+      return t`Tu as quitté la partie.`;
     default:
       return '';
   }
@@ -439,20 +457,19 @@ function explainResult(game, moves, errors, key, evs) {
 
   if (key) {
     sentences.push(
-      `${lost ? 'Le tournant' : 'Ta plus grosse erreur'}, au coup ${key.n} : ${spoken(key.san)}. Tes chances passent de ` +
-        `${Math.round(key.w0)} % à ${Math.round(key.w1)} %. ${key.text}`,
+      t`${lost ? t`Le tournant` : t`Ta plus grosse erreur`}, au coup ${key.n} : ${spoken(key.san)}. Tes chances passent de ${Math.round(key.w0)} % à ${Math.round(key.w1)} %. ${key.text}`,
     );
   } else {
     sentences.push(
       lost
-        ? "Aucune grosse erreur isolée : ton adversaire a pris l'avantage petit à petit."
-        : "Tu n'as fait aucune grosse erreur.",
+        ? t`Aucune grosse erreur isolée : ton adversaire a pris l'avantage petit à petit.`
+        : t`Tu n'as fait aucune grosse erreur.`,
     );
   }
 
   const lastWinning = moves.filter((move) => move.mine && move.w0 >= 85).pop();
   if (lost && lastWinning && lastWinning !== key) {
-    sentences.push(`Tu avais pourtant une position gagnante, encore au coup ${lastWinning.n}.`);
+    sentences.push(t`Tu avais pourtant une position gagnante, encore au coup ${lastWinning.n}.`);
   }
   if (errors.length > 1) sentences.push(explainPhase(errors));
   sentences.push(explainTime(errors));
@@ -463,8 +480,9 @@ function explainPhase(errors) {
   const counts = {};
   for (const { phase } of errors) counts[phase] = (counts[phase] || 0) + 1;
   const [phase, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  if (count === errors.length) return `Tes ${count} erreurs sont toutes dans la même phase : ${phase}.`;
-  return `Sur tes ${errors.length} erreurs, ${count} ${count > 1 ? 'sont' : 'est'} dans la phase : ${phase}.`;
+  if (count === errors.length)
+    return t`Tes ${count} erreurs sont toutes dans la même phase : ${PHASE_NAME[phase]}.`;
+  return t`Sur tes ${errors.length} erreurs, ${count} ${count > 1 ? 'sont' : 'est'} dans la phase : ${PHASE_NAME[phase]}.`;
 }
 
 function explainTime(errors) {
@@ -473,10 +491,10 @@ function explainTime(errors) {
   const spent = average(timed, (move) => move.spent);
   const left = average(timed, (move) => move.clock);
   if (left < 30) {
-    return `Tu étais en manque de temps sur ces coups : il te restait ${duration(left)} en moyenne.`;
+    return t`Tu étais en manque de temps sur ces coups : il te restait ${duration(left)} en moyenne.`;
   }
   if (spent < 6 && left > 60) {
-    return `Tu as joué ces erreurs vite, en ${duration(spent)} en moyenne, alors qu'il te restait ${duration(left)}.`;
+    return t`Tu as joué ces erreurs vite, en ${duration(spent)} en moyenne, alors qu'il te restait ${duration(left)}.`;
   }
   return '';
 }

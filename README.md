@@ -1,6 +1,6 @@
 # Échecs
 
-Appli web personnelle pour progresser aux échecs. Elle lit les parties publiques d'un joueur sur chess.com, les analyse avec Stockfish **dans le téléphone**, explique les erreurs en français, puis en tire des exercices, des ouvertures à apprendre et des conseils contre les adversaires les plus fréquents.
+Appli web personnelle pour progresser aux échecs. Elle lit les parties publiques d'un joueur sur chess.com, les analyse avec Stockfish **dans le téléphone**, explique les erreurs en français ou en arabe, puis en tire des exercices, des ouvertures à apprendre et des conseils contre les adversaires les plus fréquents.
 
 En ligne : https://zakfunecap-pixel.github.io/echecs/ (sur iPhone : Safari, Partager, « Sur l'écran d'accueil »).
 
@@ -36,6 +36,8 @@ GitHub Pages publie la branche `main` en une à deux minutes. Les téléphones p
 | une leçon de tactique ou de stratégie | `src/chess/themes.js`                         |
 | les phrases qui expliquent un coup    | `src/chess/lines.js`, `src/chess/analysis.js` |
 | les conseils contre un adversaire     | `src/chess/scouting.js`                       |
+| la traduction arabe                   | `src/i18n/ar.js`                              |
+| les piques en darija                  | `src/fun.js`                                  |
 | un écran                              | `src/views/`                                  |
 | les couleurs, les boutons             | `themes/recre/theme.css`, puis `style.css`    |
 

@@ -9,6 +9,7 @@ import { isDone, reviewOf } from '../data/progress.js';
 import { $, esc, formatDate, icon, plural } from '../dom.js';
 import { insights } from '../insights.js';
 import { moveLabel } from '../chess/words.js';
+import { t } from '../i18n.js';
 
 const PAGE = 15;
 const TREND_GAMES = 50;
@@ -29,13 +30,13 @@ function trendOf(group, { recent, errors }) {
   };
   const now = count(recent.slice(0, TREND_GAMES));
   const before = count(recent.slice(TREND_GAMES, 2 * TREND_GAMES));
-  if (Math.abs(now - before) < Math.max(4, 0.3 * before)) return 'stable';
-  return now < before ? `en baisse : ${now} contre ${before}` : `en hausse : ${now} contre ${before}`;
+  if (Math.abs(now - before) < Math.max(4, 0.3 * before)) return t`stable`;
+  return now < before ? t`en baisse : ${now} contre ${before}` : t`en hausse : ${now} contre ${before}`;
 }
 
 const pendingNote = (count) =>
   count
-    ? `<p class="note">${count} partie${plural(count)} ${paceText()} à analyser. Garde l'appli ouverte, le bilan se complète tout seul.</p>`
+    ? `<p class="note">${t`${count} partie${plural(count)} ${paceText()} à analyser. Garde l'appli ouverte, le bilan se complète tout seul.`}</p>`
     : '';
 
 export async function drawErrors() {
@@ -44,8 +45,8 @@ export async function drawErrors() {
   if (!advice) {
     return `
       ${pendingNote(pending.length)}
-      <h2>Bilan en préparation</h2>
-      <p>Il faut au moins ${STATS.minimum} parties ${paceText()} analysées. Il y en a ${analysed} pour l'instant.</p>`;
+      <h2>${t`Bilan en préparation`}</h2>
+      <p>${t`Il faut au moins ${STATS.minimum} parties ${paceText()} analysées. Il y en a ${analysed} pour l'instant.`}</p>`;
   }
   const max = Math.max(...Object.values(counts));
   const rows = rankedGroups(counts).map((group) => {
@@ -62,16 +63,14 @@ export async function drawErrors() {
   });
   return `
     <div class="card cta">
-      <span class="tag">Ton erreur n° 1</span>
+      <span class="tag">${t`Ton erreur n° 1`}</span>
       <h2>${esc(GROUP_NAME[advice])}</h2>
       <p>${esc(GROUP_HELP[advice])}</p>
-      <button class="main big" data-go="seance-erreurs-${advice}">M'entraîner sur mes propres fautes</button>
+      <button class="main big" data-go="seance-erreurs-${advice}">${t`M'entraîner sur mes propres fautes`}</button>
     </div>
     ${pendingNote(pending.length)}
-    <h2>Toutes tes grosses erreurs</h2>
-    <p class="hint">${errors.length} erreurs dans tes ${analysed} dernières parties ${paceText()} analysées.
-      Touche une ligne pour voir le détail. La tendance compare tes ${TREND_GAMES} dernières parties aux
-      ${TREND_GAMES} précédentes.</p>
+    <h2>${t`Toutes tes grosses erreurs`}</h2>
+    <p class="hint">${t`${errors.length} erreurs dans tes ${analysed} dernières parties ${paceText()} analysées. Touche une ligne pour voir le détail. La tendance compare tes ${TREND_GAMES} dernières parties aux ${TREND_GAMES} précédentes.`}</p>
     <div class="group" style="margin-top:12px">${rows.join('')}</div>`;
 }
 
@@ -91,15 +90,15 @@ export async function drawErrorGroup(group) {
   const lessons = Object.entries(LESSONS).filter(([, lesson]) => lesson.group === group);
   const rows = list.slice(0, shown).map((error, i) => {
     const { game, ply, type } = error;
-    const detail = TYPE_NAME[type] ? `Pièce ${TYPE_NAME[type]}. ` : '';
-    const done = reviewOf(errorId(error)).tries ? '<span class="good">Déjà travaillée. </span>' : '';
+    const detail = TYPE_NAME[type] ? t`Pièce ${TYPE_NAME[type]}. ` : '';
+    const done = reviewOf(errorId(error)).tries ? `<span class="good">${t`Déjà travaillée.`} </span>` : '';
     return `
       <button class="row" data-game="${esc(game.id)}" data-ply="${ply}">
         <span class="bd mini" data-board="${i}"></span>
         <span>
           <strong>${esc(moveLabel(plies(game)[ply - 1]))}</strong>
           <small>${done}${detail}</small>
-          <small>Contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}</small>
+          <small>${t`Contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}`}</small>
         </span>
         ${icon('next')}
       </button>`;
@@ -113,13 +112,13 @@ export async function drawErrorGroup(group) {
   };
   const html = `
     <p>${esc(GROUP_HELP[group])}</p>
-    ${types.length ? `<ul>${types.map(([name, count]) => `<li>${count} fois : pièce ${name}</li>`).join('')}</ul>` : ''}
-    <button class="main big" style="margin-top:16px" data-go="seance-erreurs-${group}">M'entraîner sur ces positions</button>
-    ${known ? `<p class="hint" style="margin-top:8px">${known} position${plural(known)} déjà réussie${plural(known)}, plus proposée${plural(known)}.</p>` : ''}
-    ${lessons.length ? '<h2>Leçons pour la corriger</h2>' : ''}
+    ${types.length ? `<ul>${types.map(([name, count]) => `<li>${t`${count} fois : pièce ${name}`}</li>`).join('')}</ul>` : ''}
+    <button class="main big" style="margin-top:16px" data-go="seance-erreurs-${group}">${t`M'entraîner sur ces positions`}</button>
+    ${known ? `<p class="hint" style="margin-top:8px">${t`${known} position${plural(known)} déjà réussie${plural(known)}, plus proposée${plural(known)}.`}</p>` : ''}
+    ${lessons.length ? `<h2>${t`Leçons pour la corriger`}</h2>` : ''}
     ${lessons.length ? `<div class="group">${lessons.map(([id, { name, goal }]) => `<button class="row plain" data-go="lecon-${id}"><span><strong>${esc(name)}</strong><small>${esc(goal)}</small></span>${icon('next')}</button>`).join('')}</div>` : ''}
-    <h2>${list.length} erreur${plural(list.length)}, les plus récentes d'abord</h2>
+    <h2>${t`${list.length} erreur${plural(list.length)}, les plus récentes d'abord`}</h2>
     <div class="group">${rows.join('')}</div>
-    ${list.length > shown ? '<button class="wide" style="margin-top:12px" data-more>Voir plus</button>' : ''}`;
+    ${list.length > shown ? `<button class="wide" style="margin-top:12px" data-more>${t`Voir plus`}</button>` : ''}`;
   return { html, draw, title: GROUP_NAME[group], more: () => (shown += PAGE) };
 }

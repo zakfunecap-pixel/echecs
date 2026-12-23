@@ -2,13 +2,14 @@
 // ou lecture automatique.
 import { PACE, readingTime } from './config.js';
 import { $, icon } from './dom.js';
+import { t } from './i18n.js';
 
 const STEPS = [
-  ['first', 'first', 'Aller au début'],
-  ['prev', 'back', 'Coup précédent'],
-  ['play', 'play', 'Lecture'],
-  ['next', 'next', 'Coup suivant'],
-  ['last', 'last', 'Aller à la fin'],
+  ['first', 'first', t`Aller au début`],
+  ['prev', 'back', t`Coup précédent`],
+  ['play', 'play', t`Lecture`],
+  ['next', 'next', t`Coup suivant`],
+  ['last', 'last', t`Aller à la fin`],
 ];
 
 const stepButtons = () =>
@@ -33,7 +34,7 @@ function drawPlay(bar, isPlaying) {
   const button = buttonOf(bar, 'play');
   if (!button || button.getAttribute('aria-pressed') === String(isPlaying)) return;
   button.innerHTML = icon(isPlaying ? 'pause' : 'play');
-  button.setAttribute('aria-label', isPlaying ? 'Pause' : 'Lecture');
+  button.setAttribute('aria-label', isPlaying ? t`Pause` : t`Lecture`);
   button.setAttribute('aria-pressed', isPlaying);
 }
 

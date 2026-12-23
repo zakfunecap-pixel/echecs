@@ -13,7 +13,7 @@ import { LESSONS } from '../chess/themes.js';
 import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, moveChips, esc, plural } from '../dom.js';
-import { t } from '../i18n.js';
+import { percent, t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { insights, openingsToLearn, repliesSeen } from '../insights.js';
@@ -38,13 +38,11 @@ import { startTraining } from './play.js';
 import { link } from './progress.js';
 import { spoken } from '../chess/words.js';
 
-const percent = (value) => `${Math.round(100 * value)} %`;
-
 /** Trois traits : le niveau de révision atteint. */
 function levels(ids) {
   const level = ids.length ? Math.min(...ids.map((id) => reviewOf(id).level)) : 0;
   const marks = Array.from({ length: KNOWN_LEVEL }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`);
-  return `<span class="levels" role="img" aria-label="Niveau ${level} sur ${KNOWN_LEVEL}">${marks.join('')}</span>`;
+  return `<span class="levels" role="img" aria-label="${t`Niveau ${level} sur ${KNOWN_LEVEL}`}">${marks.join('')}</span>`;
 }
 
 const lineIds = (openingId) => linesOf(openingId).map((line) => `ouv/${line.id}`);
@@ -53,14 +51,14 @@ const lineIds = (openingId) => linesOf(openingId).map((line) => `ouv/${line.id}`
 function reasonFor({ id, reason }, { openings, advice }) {
   const result = openings.get(id);
   if (reason === 'new') return ADVICE[advice].why;
-  const facts = `${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}`;
+  const facts = t`${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}`;
   if (reason === 'weak') {
-    return `Ton point faible : ${facts}, alors que le niveau de tes adversaires laissait attendre ${percent(result.expected)}.`;
+    return t`Ton point faible : ${facts}, alors que le niveau de tes adversaires laissait attendre ${percent(result.expected)}.`;
   }
-  return `Pas de vraie faiblesse ici. C'est la plus fréquente dans tes parties : ${facts}.`;
+  return t`Pas de vraie faiblesse ici. C'est la plus fréquente dans tes parties : ${facts}.`;
 }
 
-const REASON_TAG = { weak: 'À renforcer', frequent: 'À consolider', new: 'Nouvelle, selon tes erreurs' };
+const REASON_TAG = { weak: t`À renforcer`, frequent: t`À consolider`, new: t`Nouvelle, selon tes erreurs` };
 
 function openingCard(choice, info) {
   const { name, side } = OPENINGS[choice.id];
@@ -68,7 +66,7 @@ function openingCard(choice, info) {
     <button class="card" data-go="ouverture-${choice.id}">
       <span class="tag">${REASON_TAG[choice.reason]}</span>
       <h3>${esc(name)}</h3>
-      <small>Avec les ${side === 'w' ? 'blancs' : 'noirs'}</small>
+      <small>${t`Avec les ${side === 'w' ? t`blancs` : t`noirs`}`}</small>
       <p>${esc(reasonFor(choice, info))}</p>
     </button>`;
 }
@@ -82,34 +80,34 @@ const lessonRow = ([id, { name, goal }]) => `
 /** Rubriques d'« Apprendre » : une page chacune, #apprendre-<clé>. */
 const SECTIONS = {
   ouvertures: {
-    name: 'Ouvertures',
+    name: t`Ouvertures`,
     icon: 'book',
-    text: 'Celles à travailler selon tes résultats',
+    text: t`Celles à travailler selon tes résultats`,
     draw: openingsSection,
   },
-  tactique: { name: 'Tactique', icon: 'bolt', text: 'Fourchette, clouage, mats…', draw: tacticsSection },
+  tactique: { name: t`Tactique`, icon: 'bolt', text: t`Fourchette, clouage, mats…`, draw: tacticsSection },
   strategie: {
-    name: 'Stratégie',
+    name: t`Stratégie`,
     icon: 'target',
-    text: 'Où placer tes pièces, quel plan suivre',
+    text: t`Où placer tes pièces, quel plan suivre`,
     draw: strategySection,
   },
   finales: {
-    name: 'Finales',
+    name: t`Finales`,
     icon: 'flag',
-    text: 'Gagner quand il reste peu de pièces',
+    text: t`Gagner quand il reste peu de pièces`,
     draw: endgamesSection,
   },
   defense: {
-    name: 'Me défendre',
+    name: t`Me défendre`,
     icon: 'shield',
-    text: 'Répondre à ce que jouent tes adversaires',
+    text: t`Répondre à ce que jouent tes adversaires`,
     draw: () => drawDefence(),
   },
   exercices: {
-    name: 'Exercices',
+    name: t`Exercices`,
     icon: 'puzzle',
-    text: 'Problèmes, série éclair, coup sûr ou gaffe',
+    text: t`Problèmes, série éclair, coup sûr ou gaffe`,
     draw: trainingTiles,
   },
 };
@@ -128,7 +126,7 @@ export async function drawLearn(key) {
   return {
     ...page,
     title: name,
-    html: `<nav class="chips" aria-label="Rubriques">${chips.join('')}</nav>${page.html}`,
+    html: `<nav class="chips" aria-label="${t`Rubriques`}">${chips.join('')}</nav>${page.html}`,
     draw() {
       // La rubrique ouverte reste visible dans la barre, qui défile de gauche à droite.
       $('page').querySelector('.chips [aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -146,25 +144,23 @@ function drawMenu() {
   );
   return `
     <div class="card cta">
-      <span class="tag">Environ 10 minutes</span>
-      <h2>Ta séance du jour</h2>
-      <p>Surtout tes propres fautes, puis tes ouvertures, tes adversaires et un peu de tactique.
-        ${due ? `${due} variante${plural(due)} à réviser aujourd'hui.` : ''}</p>
-      <button class="main big" data-go="seance-jour">Commencer</button>
+      <span class="tag">${t`Environ 10 minutes`}</span>
+      <h2>${t`Ta séance du jour`}</h2>
+      <p>${t`Surtout tes propres fautes, puis tes ouvertures, tes adversaires et un peu de tactique. ${due ? t`${due} variante${plural(due)} à réviser aujourd'hui.` : ''}`}</p>
+      <button class="main big" data-go="seance-jour">${t`Commencer`}</button>
     </div>
-    <h2>Les rubriques</h2>
+    <h2>${t`Les rubriques`}</h2>
     <div class="group">${rows.join('')}</div>`;
 }
 
 function openingsSection(info) {
   const choices = openingsToLearn(info);
   return `
-    <p class="hint">Choisies d'après tes parties ${paceText()}. Elles changent avec tes résultats et laissent la
-      place aux suivantes quand tu les sais.</p>
+    <p class="hint">${t`Choisies d'après tes parties ${paceText()}. Elles changent avec tes résultats et laissent la place aux suivantes quand tu les sais.`}</p>
     <div style="margin-top:12px">
-      ${choices.map((choice) => openingCard(choice, info)).join('') || `<p class="empty">Il me faut quelques parties ${paceText()} pour choisir.</p>`}
+      ${choices.map((choice) => openingCard(choice, info)).join('') || `<p class="empty">${t`Il me faut quelques parties ${paceText()} pour choisir.`}</p>`}
     </div>
-    <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>`;
+    <button class="wide" style="margin-top:10px" data-go="ouvertures">${t`Tout mon répertoire et mes résultats`}</button>`;
 }
 
 /** Leçons d'un type ; celles qui corrigent les erreurs les plus fréquentes passent devant. */
@@ -181,7 +177,7 @@ const lessonGroup = (lessons) =>
 function tacticsSection(info) {
   const lessons = lessonsOf((lesson) => !lesson.isStrategy && !lesson.isEndgame, info);
   const hint = info.advice
-    ? `<p class="hint">Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.</p>`
+    ? `<p class="hint">${t`Les leçons liées à ton erreur n° 1 (${esc(GROUP_NAME[info.advice].toLowerCase())}) sont en premier.`}</p>`
     : '';
   return hint + lessonGroup(lessons);
 }
@@ -194,7 +190,7 @@ function endgamesSection() {
   const endgames = Object.entries(LESSONS).filter(([, lesson]) => lesson.isEndgame); // du plus simple au plus dur
   const known = endgames.filter(([id]) => reviewOf(`lecon/${id}`).level).length;
   return `
-    <p class="hint">À jouer contre l'ordinateur, de la plus simple à la plus difficile. Réussies : ${known} sur ${endgames.length}.</p>
+    <p class="hint">${t`À jouer contre l'ordinateur, de la plus simple à la plus difficile. Réussies : ${known} sur ${endgames.length}.`}</p>
     ${lessonGroup(endgames)}`;
 }
 
@@ -206,10 +202,10 @@ export async function drawOpenings() {
       .sort(([a], [b]) => (openings.get(b)?.count || 0) - (openings.get(a)?.count || 0))
       .map(([id, { name }]) => {
         const result = openings.get(id);
-        const few = result && result.count < ENOUGH_GAMES ? ', trop peu pour conclure' : '';
+        const few = result && result.count < ENOUGH_GAMES ? t`, trop peu pour conclure` : '';
         const text = result
-          ? `${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}${few}`
-          : 'Pas encore jouée';
+          ? t`${percent(result.score)} des points sur ${result.count} partie${plural(result.count)}${few}`
+          : t`Pas encore jouée`;
         const color = result?.isWeak ? 'class="bad"' : '';
         return `
           <button class="row plain" data-go="ouverture-${id}">
@@ -220,10 +216,9 @@ export async function drawOpenings() {
     return `<h2>${title}</h2><div class="group">${rows.join('')}</div>`;
   };
   return `
-    <p class="hint">Résultats de tes dernières parties ${paceText()}. En rouge : tu fais moins bien que ce que le
-      niveau de tes adversaires laissait attendre.</p>
-    ${section('Avec les blancs', 'w')}
-    ${section('Avec les noirs', 'b')}`;
+    <p class="hint">${t`Résultats de tes dernières parties ${paceText()}. En rouge : tu fais moins bien que ce que le niveau de tes adversaires laissait attendre.`}</p>
+    ${section(t`Avec les blancs`, 'w')}
+    ${section(t`Avec les noirs`, 'b')}`;
 }
 
 export async function drawOpening(id) {
@@ -232,26 +227,25 @@ export async function drawOpening(id) {
   const result = openings.get(id);
   const lines = linesOf(id);
   const personal = result && [
-    `Tu as marqué ${percent(result.score)} des points en ${result.count} partie${plural(result.count)} ${paceText()}, pour ${percent(result.expected)} attendus.`,
-    result.count < ENOUGH_GAMES ? "C'est trop peu de parties pour conclure." : '',
-    result.recentScore == null ? '' : `Sur les 10 dernières : ${percent(result.recentScore)}.`,
+    t`Tu as marqué ${percent(result.score)} des points en ${result.count} partie${plural(result.count)} ${paceText()}, pour ${percent(result.expected)} attendus.`,
+    result.count < ENOUGH_GAMES ? t`C'est trop peu de parties pour conclure.` : '',
+    result.recentScore == null ? '' : t`Sur les 10 dernières : ${percent(result.recentScore)}.`,
     result.earlyErrors
-      ? `${result.earlyErrors} grosse${plural(result.earlyErrors)} erreur${plural(result.earlyErrors)} avant le 12e coup.`
+      ? t`${result.earlyErrors} grosse${plural(result.earlyErrors)} erreur${plural(result.earlyErrors)} avant le 12e coup.`
       : '',
   ];
   const { deviation } = result || {};
   const habit =
     deviation &&
-    `${deviation.count} fois, tu as joué ${spoken(deviation.played.san)} ici (en rouge). La variante à apprendre joue ` +
-      `${spoken(deviation.expected.san)} : ${deviation.expected.note}`;
+    t`${deviation.count} fois, tu as joué ${spoken(deviation.played.san)} ici (en rouge). La variante à apprendre joue ${spoken(deviation.expected.san)} : ${deviation.expected.note}`;
   const html = `
     <p>${esc(idea)}</p>
-    <p><strong>Ensuite :</strong> ${esc(plan)}</p>
-    <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">Apprendre et réviser</button>
-    <button class="wide" style="margin-top:8px" data-act="play">La jouer contre l'ordinateur</button>
-    ${personal ? `<h2>Dans tes parties</h2><p>${personal.filter(Boolean).join(' ')}</p>` : ''}
+    <p><strong>${t`Ensuite :`}</strong> ${esc(plan)}</p>
+    <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">${t`Apprendre et réviser`}</button>
+    <button class="wide" style="margin-top:8px" data-act="play">${t`La jouer contre l'ordinateur`}</button>
+    ${personal ? `<h2>${t`Dans tes parties`}</h2><p>${personal.filter(Boolean).join(' ')}</p>` : ''}
     ${habit ? `<div class="card demo" style="margin-top:12px"><div class="bd" data-board></div><div><p>${esc(habit)}</p></div></div>` : ''}
-    <h2>Les variantes</h2>
+    <h2>${t`Les variantes`}</h2>
     <div class="group">${lines
       .map(
         (line) => `
@@ -261,7 +255,7 @@ export async function drawOpening(id) {
           </button>`,
       )
       .join('')}</div>
-    <p class="hint" style="margin-top:10px">Touche une variante pour la dérouler, puis voir la suite. Trois réussites espacées de quelques jours et une variante est sue.</p>`;
+    <p class="hint" style="margin-top:10px">${t`Touche une variante pour la dérouler, puis voir la suite. Trois réussites espacées de quelques jours et une variante est sue.`}</p>`;
   const draw = () => {
     const element = $('page').querySelector('[data-board]');
     if (!element) return;
@@ -437,9 +431,9 @@ export function drawVariation(key) {
     html: `
       <p>${esc(name)}</p>
       <div style="margin-top:12px">${viewer.html}</div>
-      <p style="margin-top:16px"><strong>Le plan :</strong> ${esc(plan)}</p>
-      <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">Apprendre et réviser</button>
-      <button class="wide" style="margin-top:8px" data-act="play">La jouer contre l'ordinateur</button>`,
+      <p style="margin-top:16px"><strong>${t`Le plan :`}</strong> ${esc(plan)}</p>
+      <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">${t`Apprendre et réviser`}</button>
+      <button class="wide" style="margin-top:8px" data-act="play">${t`La jouer contre l'ordinateur`}</button>`,
     draw: viewer.draw,
     title: line.name,
     actions: {
@@ -455,14 +449,14 @@ export async function drawLesson(id) {
   const viewer = demo && lineViewer({ moves, fen: demo.fen, side: moves[0].color });
   const html = `
     <p>${esc(goal)}</p>
-    <h2>Ce qu'il faut regarder</h2>
+    <h2>${t`Ce qu'il faut regarder`}</h2>
     <ol>${method.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
-    ${viewer ? `<h2>L'exemple</h2>${viewer.html}` : ''}
-    ${puzzles ? `<h2>À toi</h2><button class="main big" data-go="seance-lecon-${id}">Faire une série d'exercices</button>` : ''}
+    ${viewer ? `<h2>${t`L'exemple`}</h2>${viewer.html}` : ''}
+    ${puzzles ? `<h2>${t`À toi`}</h2><button class="main big" data-go="seance-lecon-${id}">${t`Faire une série d'exercices`}</button>` : ''}
     ${
       play
-        ? `<h2>À toi</h2><p>${esc(play.goal)}</p>
-      <button class="main big" style="margin-top:12px" data-act="play">Jouer cette position</button>`
+        ? `<h2>${t`À toi`}</h2><p>${esc(play.goal)}</p>
+      <button class="main big" style="margin-top:12px" data-act="play">${t`Jouer cette position`}</button>`
         : ''
     }`;
   return {

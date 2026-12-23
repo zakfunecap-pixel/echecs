@@ -13,6 +13,9 @@ const PROBLEMS = ['tours', 'tours-2'].map((id) => [
   'mateIn2 endgame',
 ]);
 
+/** Répliques en lettres latines : les Marocains qui choisissent l'arabe les ont en lettres arabes. */
+const latin = (kind) => LINES[kind].map(([line]) => line);
+
 /** Compte les notes jouées, sans rien entendre. */
 const countNotes = (page) =>
   page.addInitScript(() => {
@@ -38,7 +41,7 @@ test('une erreur fait réagir l’appli, le bouton du haut coupe tout et s’en 
   await countNotes(page);
   await page.reload();
   await missProblem(app);
-  assert.ok(LINES.mistake.includes(await page.textContent('#joke')));
+  assert.ok(latin('mistake').includes(await page.textContent('#joke')));
   assert.ok(await page.isVisible('#joke'));
   assert.ok((await page.evaluate(() => globalThis.notes)) > 0, 'un son est joué');
   await page.clock.runFor(4000);
@@ -90,7 +93,7 @@ test('contre l’ordinateur, une gaffe est relevée', async () => {
   await page.clock.runFor(700);
   await page.waitForFunction(
     (lines) => lines.includes(document.querySelector('#joke').textContent),
-    LINES.blunder,
+    latin('blunder'),
   );
   assert.deepEqual(app.errors, []);
   await app.close();

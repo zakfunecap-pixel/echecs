@@ -16,6 +16,7 @@ export const fingerprint = (id) => createHash('sha256').update(id).digest('hex')
  * @param {object} options.stats bilan précalculé : { [identifiant]: [[demi-coup, type], …] }
  * @param {object[]} options.problems seuls problèmes proposés, voir src/chess/problems.js ; null : les vrais
  * @param {string} options.player joueur déjà choisi, '' pour le premier lancement
+ * @param {'fr'|'ar'} options.language langue déjà choisie
  * @param {'allow'|'block'} options.serviceWorkers 'allow' pour essayer le mode hors ligne
  * @param {string} options.now date simulée au chargement
  */
@@ -27,6 +28,7 @@ export async function openApp({
   now = '2026-12-22T12:00:00Z',
   serviceWorkers = 'block',
   player = USERNAME,
+  language = '',
 } = {}) {
   const { server, port } = await serve();
   const browser = await chromium.launch();
@@ -39,6 +41,7 @@ export async function openApp({
   if (player) {
     await context.addInitScript((name) => (localStorage.joueur ??= JSON.stringify(name)), player);
   }
+  if (language) await context.addInitScript((id) => (localStorage.langue ??= id), language);
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   await page.clock.install({ time: new Date(now) });

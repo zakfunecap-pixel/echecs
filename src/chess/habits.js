@@ -6,6 +6,7 @@
 import { emit } from '../state.js';
 import { isEndgame, materialBalance, plies } from './analysis.js';
 import { expectedOf, pointsOf } from './repertoire.js';
+import { t } from '../i18n.js';
 
 const MINIMUM_ERRORS = 12;
 const MINIMUM_LIFT = 1.2; // 20 % d'erreurs de plus que la moyenne
@@ -15,13 +16,13 @@ const BATCH = 3;
 const HEAD_START = 700;
 
 const PIECES = {
-  Q: { name: 'ta dame', title: 'Tes coups de dame' },
-  R: { name: 'une tour', title: 'Tes coups de tour' },
-  B: { name: 'un fou', title: 'Tes coups de fou' },
-  N: { name: 'un cavalier', title: 'Tes coups de cavalier' },
-  K: { name: 'ton roi', title: 'Tes coups de roi' },
+  Q: { name: t`ta dame`, title: t`Tes coups de dame` },
+  R: { name: t`une tour`, title: t`Tes coups de tour` },
+  B: { name: t`un fou`, title: t`Tes coups de fou` },
+  N: { name: t`un cavalier`, title: t`Tes coups de cavalier` },
+  K: { name: t`ton roi`, title: t`Tes coups de roi` },
 };
-const TAKEN = { q: 'la dame', r: 'une tour', b: 'un fou', n: 'un cavalier' };
+const TAKEN = { q: t`la dame`, r: t`une tour`, b: t`un fou`, n: t`un cavalier` };
 
 /** Titre, phrase et conseil de chaque habitude. */
 export const HABITS = {
@@ -30,50 +31,48 @@ export const HABITS = {
       `piece-${letter}`,
       {
         title,
-        when: `quand tu joues ${name}`,
+        when: t`quand tu joues ${name}`,
         advice:
           letter === 'Q'
-            ? "Avant de bouger ta dame, regarde deux choses : ce qu'elle protégeait, et quelle pièce adverse peut attaquer sa nouvelle case."
-            : 'Avant de la bouger, regarde ce qu’elle protégeait, puis qui attaque sa nouvelle case.',
+            ? t`Avant de bouger ta dame, regarde deux choses : ce qu'elle protégeait, et quelle pièce adverse peut attaquer sa nouvelle case.`
+            : t`Avant de la bouger, regarde ce qu’elle protégeait, puis qui attaque sa nouvelle case.`,
       },
     ]),
   ),
   recul: {
-    title: 'Tes coups en arrière',
-    when: 'quand tu recules une pièce',
-    advice:
-      "Reculer veut souvent dire que tu réponds à une menace. Cherche d'abord un coup qui défend ou qui contre-attaque : il est souvent meilleur.",
+    title: t`Tes coups en arrière`,
+    when: t`quand tu recules une pièce`,
+    advice: t`Reculer veut souvent dire que tu réponds à une menace. Cherche d'abord un coup qui défend ou qui contre-attaque : il est souvent meilleur.`,
   },
   prise: {
-    title: 'Tes prises',
-    when: 'quand tu prends quelque chose',
-    advice: 'Avant de prendre, regarde qui peut reprendre, et ce que ta pièce ne défendra plus.',
+    title: t`Tes prises`,
+    when: t`quand tu prends quelque chose`,
+    advice: t`Avant de prendre, regarde qui peut reprendre, et ce que ta pièce ne défendra plus.`,
   },
   reponse: {
-    title: 'Tes réponses à une prise',
-    when: 'juste après une prise adverse',
-    advice: 'Reprendre n’est pas obligatoire. Compare toujours deux façons de reprendre.',
+    title: t`Tes réponses à une prise`,
+    when: t`juste après une prise adverse`,
+    advice: t`Reprendre n’est pas obligatoire. Compare toujours deux façons de reprendre.`,
   },
   ouverture: {
-    title: 'Ton début de partie',
-    when: 'dans les dix premiers coups',
-    advice: 'Révise tes variantes dans « Apprendre » : ces erreurs sont les plus faciles à éviter.',
+    title: t`Ton début de partie`,
+    when: t`dans les dix premiers coups`,
+    advice: t`Révise tes variantes dans « Apprendre » : ces erreurs sont les plus faciles à éviter.`,
   },
   milieu: {
-    title: 'Ton milieu de partie',
-    when: 'au milieu de la partie',
-    advice:
-      "C'est là qu'il faut dépenser ton temps. À chaque coup adverse, demande-toi ce qu'il attaque avant de penser à ton plan.",
+    title: t`Ton milieu de partie`,
+    when: t`au milieu de la partie`,
+    advice: t`C'est là qu'il faut dépenser ton temps. À chaque coup adverse, demande-toi ce qu'il attaque avant de penser à ton plan.`,
   },
   finale: {
-    title: 'Tes finales',
-    when: 'en finale',
-    advice: 'Travaille la rubrique « Finales » : peu de pièces, mais chaque coup compte.',
+    title: t`Tes finales`,
+    when: t`en finale`,
+    advice: t`Travaille la rubrique « Finales » : peu de pièces, mais chaque coup compte.`,
   },
   devant: {
-    title: 'Quand tu es devant',
-    when: "quand tu as déjà une pièce d'avance",
-    advice: 'Enlève les menaces, puis échange les pièces. Tu n’as plus besoin de compliquer.',
+    title: t`Quand tu es devant`,
+    when: t`quand tu as déjà une pièce d'avance`,
+    advice: t`Enlève les menaces, puis échange les pièces. Tu n’as plus besoin de compliquer.`,
   },
 };
 
@@ -210,7 +209,7 @@ export function momentsOf(games) {
 
 export const takenName = (letter) => TAKEN[letter];
 export const takerName = (letter) =>
-  ({ Q: 'la dame', R: 'une tour', B: 'un fou', N: 'un cavalier', K: 'le roi', P: 'un pion' })[letter];
+  ({ Q: t`la dame`, R: t`une tour`, B: t`un fou`, N: t`un cavalier`, K: t`le roi`, P: t`un pion` })[letter];
 
 // Calcul partagé par l'accueil, le profil et la séance du jour.
 let latest = null;

@@ -66,7 +66,7 @@ function tilesOf(list) {
       return `
         <button class="tile" data-theme="${key}">
           <strong>${name}</strong>
-          <small>${tried ? `${good} réussi${plural(good)} sur ${tried}` : 'À découvrir'}</small>
+          <small>${tried ? t`${good} réussi${plural(good)} sur ${tried}` : t`À découvrir`}</small>
         </button>`;
     })
     .join('');
@@ -78,18 +78,18 @@ function drawMenu() {
   const { rating, best, bestStreak, count, solved, history, missed } = record;
   $('qPanel').innerHTML = `
     <div class="hero">
-      <span class="tag">Ton score</span>
+      <span class="tag">${t`Ton score`}</span>
       <h2 class="score">${rating}</h2>
-      <p>${count ? `${solved} réussi${plural(solved)} sur ${count}. Record : ${best}. Meilleure série : ${bestStreak}.` : 'Il s’ajuste vite : après une quinzaine de problèmes, ils seront à ton niveau.'}</p>
-      <button class="big" data-theme="">${count ? 'Continuer' : 'Commencer'}</button>
+      <p>${count ? t`${solved} réussi${plural(solved)} sur ${count}. Record : ${best}. Meilleure série : ${bestStreak}.` : t`Il s’ajuste vite : après une quinzaine de problèmes, ils seront à ton niveau.`}</p>
+      <button class="big" data-theme="">${count ? t`Continuer` : t`Commencer`}</button>
     </div>
-    ${missed.length ? `<button class="wide" style="margin-top:10px" data-replay>Refaire mes problèmes ratés (${missed.length})</button>` : ''}
-    <h2>Choisir un thème</h2>
+    ${missed.length ? `<button class="wide" style="margin-top:10px" data-replay>${t`Refaire mes problèmes ratés (${missed.length})`}</button>` : ''}
+    <h2>${t`Choisir un thème`}</h2>
     <div class="tiles">${tilesOf(THEMES)}</div>
-    <h2>Par ouverture</h2>
+    <h2>${t`Par ouverture`}</h2>
     <div class="tiles">${tilesOf(OPENING_THEMES)}</div>
-    ${history.length > 1 ? `<h2>Ton évolution</h2>${lineChart(history, { label: 'Score aux problèmes', id: 'problemes' })}` : ''}
-    <p class="fine">Problèmes : base publique de Lichess (CC0), tirés de vraies parties.</p>`;
+    ${history.length > 1 ? `<h2>${t`Ton évolution`}</h2>${lineChart(history, { label: t`Score aux problèmes`, id: 'problemes' })}` : ''}
+    <p class="fine">${t`Problèmes : base publique de Lichess (CC0), tirés de vraies parties.`}</p>`;
 }
 
 // ---------- Déroulement ----------
@@ -116,13 +116,13 @@ async function startProblem(theme, isReplay = false) {
           weakness: advice,
         }));
   } catch {
-    if (my === token) say('Il me faut Internet pour charger d’autres problèmes de ce type.');
+    if (my === token) say(t`Il me faut Internet pour charger d’autres problèmes de ce type.`);
     return;
   }
   if (my !== token) return;
   if (!problem) {
     drawMenu();
-    if (!isReplay) say('Tu as fait tous les problèmes de ce thème !');
+    if (!isReplay) say(t`Tu as fait tous les problèmes de ce thème !`);
     return;
   }
   free.close();
@@ -137,7 +137,7 @@ async function startProblem(theme, isReplay = false) {
     side: chess.turn() === 'w' ? 'b' : 'w',
     step: 0,
     mode: 'wait',
-    title: 'Regarde bien…',
+    title: t`Regarde bien…`,
     text: '',
     arrow: null,
     marked: null,
@@ -153,7 +153,7 @@ async function startProblem(theme, isReplay = false) {
   await pause(START_DELAY);
   if (my !== token) return;
   playNext();
-  ask('À toi de jouer', `Ton adversaire vient de jouer ${spoken(chess.history().at(-1))}.`);
+  ask(t`À toi de jouer`, t`Ton adversaire vient de jouer ${spoken(chess.history().at(-1))}.`);
 }
 
 function say(text) {
@@ -184,7 +184,7 @@ async function tryMove(move) {
   if (!isRight) {
     settle(false);
     if (run.step === 1) run.tried = played.lan;
-    Object.assign(run, { mode: 'retry', title: 'Pas celui-là', text: 'Il y a plus fort. Regarde encore.' });
+    Object.assign(run, { mode: 'retry', title: t`Pas celui-là`, text: t`Il y a plus fort. Regarde encore.` });
     react('mistake');
     draw();
     return;
@@ -192,17 +192,17 @@ async function tryMove(move) {
   run.step++;
   if (run.step >= problem.moves.length || chess.isCheckmate()) {
     settle(true);
-    finish(run.change > 0 ? 'Bravo !' : 'Trouvé !');
+    finish(run.change > 0 ? t`Bravo !` : t`Trouvé !`);
     react('good');
     return;
   }
-  Object.assign(run, { mode: 'wait', title: 'Oui !', text: 'Continue…' });
+  Object.assign(run, { mode: 'wait', title: t`Oui !`, text: t`Continue…` });
   react('tick');
   draw();
   await pause(REPLY_DELAY);
   if (my !== token) return;
   playNext();
-  ask('Et maintenant ?', '');
+  ask(t`Et maintenant ?`, '');
 }
 
 /** Résume l'idée : le premier coup de la solution, et ce qu'il fait. */
@@ -221,14 +221,14 @@ function finish(title) {
 
 function retry() {
   run.chess.undo();
-  ask('Essaie encore', '');
+  ask(t`Essaie encore`, '');
 }
 
 function hint() {
   run.isHelped = true;
   const square = run.problem.moves[run.step].slice(0, 2);
   run.marked = { from: square, to: square };
-  run.text = 'Joue la pièce surlignée.';
+  run.text = t`Joue la pièce surlignée.`;
   draw();
 }
 
@@ -241,7 +241,7 @@ function showSolution() {
   const left = run.problem.moves.length - run.step;
   while (run.step < run.problem.moves.length) playNext();
   Object.assign(run, { back: left, marked: null });
-  finish('La solution');
+  finish(t`La solution`);
   react('help');
   startAutoplay($('qSteps'));
 }
@@ -269,7 +269,7 @@ function openWhyNot() {
   const my = run;
   run.why = createWhy({
     explain: explainTried,
-    loading: 'Ton coup',
+    loading: t`Ton coup`,
     fen: move.before,
     tried: move.lan,
     analyse: analysisOf,
@@ -340,8 +340,8 @@ function buttonsFor(length) {
   if (why) {
     drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast, text: why.step.text });
     return mode === 'done'
-      ? button('whyClose', 'Fermer') + button('next', 'Problème suivant', 'main')
-      : button('whyClose', 'Fermer l’explication', 'wide');
+      ? button('whyClose', t`Fermer`) + button('next', t`Problème suivant`, 'main')
+      : button('whyClose', t`Fermer l’explication`, 'wide');
   }
   const isBusy = mode === 'wait';
   drawSteps($('qSteps'), {
@@ -355,18 +355,18 @@ function buttonsFor(length) {
   if (isBusy) return '';
   if (mode === 'done')
     return (
-      button('why', 'Pourquoi ?') +
-      button('free', 'Jouer d’ici') +
-      button('next', 'Problème suivant', 'main wide')
+      button('why', t`Pourquoi ?`) +
+      button('free', t`Jouer d’ici`) +
+      button('next', t`Problème suivant`, 'main wide')
     );
-  if (back) return button('now', 'Revenir à la position', 'wide');
-  const solution = button('solution', 'Voir la solution');
+  if (back) return button('now', t`Revenir à la position`, 'wide');
+  const solution = button('solution', t`Voir la solution`);
   return mode === 'play'
-    ? button('hint', 'Indice') + solution
-    : button('whyNot', 'Pourquoi pas ?') +
+    ? button('hint', t`Indice`) + solution
+    : button('whyNot', t`Pourquoi pas ?`) +
         solution +
-        button('free', 'Jouer d’ici') +
-        button('retry', 'Réessayer', 'main');
+        button('free', t`Jouer d’ici`) +
+        button('retry', t`Réessayer`, 'main');
 }
 
 function drawBar() {
@@ -377,8 +377,8 @@ function drawBar() {
       ? `<span class="${change > 0 ? 'good' : 'bad'}">${sign}${Math.abs(change)}</span>`
       : '';
   $('qBar').innerHTML = isReplay
-    ? '<strong>À refaire</strong>'
-    : `<strong>${record.rating} ${points}</strong><span>Série : ${record.streak}</span>`;
+    ? `<strong>${t`À refaire`}</strong>`
+    : `<strong>${record.rating} ${points}</strong><span>${t`Série : ${record.streak}`}</span>`;
 }
 
 function drawWhy() {
@@ -407,8 +407,8 @@ function draw() {
   const fen = last ? last.after : problem.fen;
   run.shown = fen;
   const isPast = back > 0 && mode !== 'done';
-  const title = !isPast ? run.title : last ? capital(spoken(last.san)) : 'Juste avant';
-  const text = isPast ? 'Rejoue le coup avec la flèche de droite.' : run.text;
+  const title = !isPast ? run.title : last ? capital(spoken(last.san)) : t`Juste avant`;
+  const text = isPast ? t`Rejoue le coup avec la flèche de droite.` : run.text;
   const upcoming = mode === 'done' && history[shown]; // la solution se relit avec une flèche avant chaque coup
   const arrows = upcoming
     ? [{ ...upcoming, role: upcoming.color === side ? 'best' : 'reply' }]
@@ -426,13 +426,13 @@ function draw() {
   });
   input.decorate();
   drawBar();
-  const color = mode === 'retry' ? 'bad' : mode === 'done' && title !== 'La solution' ? 'good' : '';
+  const color = mode === 'retry' ? 'bad' : mode === 'done' && title !== t`La solution` ? 'good' : '';
   const names = problem.themes.map(nameOf).filter(Boolean);
   const tags =
     mode === 'done' ? `<p>${names.map((name) => `<span class="tag">${name}</span>`).join(' ')}</p>` : '';
   $('qPanel').innerHTML = `
     ${arrowLegend(arrows)}
-    <small>Tu as les ${side === 'w' ? 'blancs' : 'noirs'}.${mode === 'done' ? ` Difficulté : ${problem.rating}.` : ''}</small>
+    <small>${t`Tu as les ${side === 'w' ? t`blancs` : t`noirs`}.${mode === 'done' ? t` Difficulté : ${problem.rating}.` : ''}`}</small>
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>
     ${tags}`;

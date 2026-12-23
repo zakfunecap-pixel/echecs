@@ -2,6 +2,9 @@
 import { findPlayer } from '../data/chesscom.js';
 import { choosePlayer, knownPlayers, player } from '../data/player.js';
 import { $, esc } from '../dom.js';
+import { jokesSwitch } from '../fun.js';
+import { t } from '../i18n.js';
+import { languageButtons } from './language.js';
 
 const isInstalled = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
@@ -18,6 +21,9 @@ export function askPlayer() {
   $('whoKnown').innerHTML = others
     .map((name) => `<button type="button" data-name="${esc(name)}">${esc(name)}</button>`)
     .join('');
+  // Premier lancement : la langue et les piques se choisissent avant d'entrer. Ensuite, c'est à l'accueil.
+  $('whoLanguage').innerHTML = player() ? '' : languageButtons();
+  $('whoJokes').innerHTML = player() ? '' : jokesSwitch();
   $('whoClose').hidden = !player();
   $('whoInstall').hidden = Boolean(isInstalled() || player());
   $('whoMsg').textContent = '';
@@ -30,18 +36,18 @@ async function submit(event) {
   event.preventDefault();
   const name = $('whoName').value.trim().replace(/^@/, '');
   if (!/^[\w-]{2,40}$/.test(name)) {
-    $('whoMsg').textContent = 'Écris ton pseudo chess.com, sans espace ni accent.';
+    $('whoMsg').textContent = t`Écris ton pseudo chess.com, sans espace ni accent.`;
     return;
   }
   $('whoGo').disabled = true;
-  $('whoMsg').textContent = 'Je te cherche sur chess.com…';
+  $('whoMsg').textContent = t`Je te cherche sur chess.com…`;
   try {
     const profile = await findPlayer(name);
     if (profile) {
       openAs(profile);
       return;
     }
-    $('whoMsg').textContent = `Je ne trouve pas « ${name} » sur chess.com. Vérifie l’orthographe.`;
+    $('whoMsg').textContent = t`Je ne trouve pas « ${name} » sur chess.com. Vérifie l’orthographe.`;
   } catch (error) {
     $('whoMsg').textContent = error.message;
   }
@@ -52,7 +58,7 @@ async function submit(event) {
 export async function shareApp() {
   const url = new URL('./', document.baseURI).href;
   if (navigator.share) {
-    await navigator.share({ title: 'Échecs', url }).catch(() => {}); // partage annulé
+    await navigator.share({ title: t`Échecs`, url }).catch(() => {}); // partage annulé
     return false;
   }
   await navigator.clipboard.writeText(url);

@@ -8,17 +8,18 @@ import { $, esc, formatDate, icon, plural } from '../dom.js';
 import { recentGames } from '../insights.js';
 import { state } from '../state.js';
 import { startTraining } from './play.js';
+import { t } from '../i18n.js';
 
 const PAGE = 12;
 const LEVEL = 15; // moyen : l'adversaire se défend sans être injouable
 let shown = PAGE;
 
-const REASON = { mat: 'mat', abandon: 'abandon', temps: 'temps écoulé', départ: 'départ' };
+const REASON = { mat: t`mat`, abandon: t`abandon`, temps: t`temps écoulé`, départ: t`départ` };
 export const conversionId = (game) => `gagne/${game.id}`;
 export const percentOf = ({ won, total }) => Math.round((100 * won) / total);
 
 const leadText = (lead) =>
-  lead >= 9 ? "l'équivalent d'une dame" : lead >= 5 ? "l'équivalent d'une tour" : 'une pièce';
+  lead >= 9 ? t`l'équivalent d'une dame` : lead >= 5 ? t`l'équivalent d'une tour` : t`une pièce`;
 
 /**
  * Une pièce de plus ne suffit pas toujours : le moteur vérifie les parties affichées, et celles où
@@ -40,44 +41,44 @@ export async function drawWinning() {
   const { total, won, missed } = result;
   if (!total) {
     return {
-      title: 'Gagner mes parties gagnées',
+      title: t`Gagner mes parties gagnées`,
       isWaiting: true,
-      html: '<p class="empty">Je n’ai pas encore trouvé de partie où tu avais une pièce de plus.</p>',
+      html: `<p class="empty">${t`Je n’ai pas encore trouvé de partie où tu avais une pièce de plus.`}</p>`,
     };
   }
   const list = missed.slice(0, shown);
   const done = missed.filter(({ game }) => reviewOf(conversionId(game)).level).length;
   const rows = list.map(({ game, lead }, i) => {
-    const ending = game.outcome === 'draw' ? 'nulle' : `perdue (${REASON[game.reason] || 'fin inconnue'})`;
+    const ending = game.outcome === 'draw' ? t`nulle` : t`perdue (${REASON[game.reason] || t`fin inconnue`})`;
     const isDone = reviewOf(conversionId(game)).level > 0;
     return `
       <button class="row" data-act="replay-${i}">
         <span class="bd mini" data-board="${i}"></span>
         <span>
-          <strong>Tu avais ${leadText(lead)} de plus</strong>
-          <small>${isDone ? '<span class="good">Gagnée depuis. </span>' : ''}Partie ${ending} contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}</small>
+          <strong>${t`Tu avais ${leadText(lead)} de plus`}</strong>
+          <small>${t`${isDone ? `<span class="good">${t`Gagnée depuis.`} </span>` : ''}Partie ${ending} contre ${esc(game.opp)}, le ${formatDate(game.end, 'long')}`}</small>
         </span>
         ${icon('next')}
       </button>`;
   });
   const html = `
     <div class="card">
-      <h2>${percentOf(result)} % de tes avantages gagnés</h2>
-      <p>Avec une pièce de plus, tu as gagné ${won} partie${plural(won)} sur ${total}. Chaque partie ci-dessous est un point que tu avais presque.</p>
+      <h2>${t`${percentOf(result)} % de tes avantages gagnés`}</h2>
+      <p>${t`Avec une pièce de plus, tu as gagné ${won} partie${plural(won)} sur ${total}. Chaque partie ci-dessous est un point que tu avais presque.`}</p>
       <div class="meter" style="margin-top:12px"><i style="width:${percentOf(result)}%"></i></div>
     </div>
-    <h2>Les trois règles</h2>
+    <h2>${t`Les trois règles`}</h2>
     <ol>
-      <li>Enlève d'abord ses menaces. Tu n'as plus besoin de prendre de risques.</li>
-      <li>Échange les pièces, surtout les dames. Garde tes pions.</li>
-      <li>Avant chaque coup, vérifie que tu ne rends rien.</li>
+      <li>${t`Enlève d'abord ses menaces. Tu n'as plus besoin de prendre de risques.`}</li>
+      <li>${t`Échange les pièces, surtout les dames. Garde tes pions.`}</li>
+      <li>${t`Avant chaque coup, vérifie que tu ne rends rien.`}</li>
     </ol>
-    <button class="wide" style="margin-top:12px" data-go="lecon-echanger-devant">Voir la leçon</button>
-    <h2>${missed.length} partie${plural(missed.length)} à rejouer</h2>
-    <p class="hint">Touche une partie : tu reprends au moment où tu étais nettement devant, contre l'ordinateur.${done ? ` ${done} déjà gagnée${plural(done)}.` : ''}</p>
+    <button class="wide" style="margin-top:12px" data-go="lecon-echanger-devant">${t`Voir la leçon`}</button>
+    <h2>${t`${missed.length} partie${plural(missed.length)} à rejouer`}</h2>
+    <p class="hint">${t`Touche une partie : tu reprends au moment où tu étais nettement devant, contre l'ordinateur.${done ? t` ${done} déjà gagnée${plural(done)}.` : ''}`}</p>
     <p id="wait" class="note" style="margin-top:12px" role="status" hidden></p>
     <div class="group" style="margin-top:12px">${rows.join('')}</div>
-    ${missed.length > shown ? '<button class="wide" style="margin-top:12px" data-more>Voir plus</button>' : ''}`;
+    ${missed.length > shown ? `<button class="wide" style="margin-top:12px" data-more>${t`Voir plus`}</button>` : ''}`;
 
   const replay = async (game) => {
     const say = (text) => {
@@ -88,14 +89,14 @@ export async function drawWinning() {
       wait.scrollIntoView({ block: 'center' });
     };
     const { hash } = location;
-    say('Je cherche le meilleur moment pour reprendre…');
+    say(t`Je cherche le meilleur moment pour reprendre…`);
     stopBackground();
     try {
       const start = await winningStart(game);
       if (location.hash !== hash) return;
       if (!start) {
         say(
-          "Dans cette partie, l'adversaire avait de vraies menaces : ton avantage ne suffisait pas. Choisis-en une autre.",
+          t`Dans cette partie, l'adversaire avait de vraies menaces : ton avantage ne suffisait pas. Choisis-en une autre.`,
         );
         return;
       }
@@ -103,16 +104,16 @@ export async function drawWinning() {
         fen: start.fen,
         side: game.side,
         level: LEVEL,
-        name: `Gagne cette position (contre ${game.opp})`,
+        name: t`Gagne cette position (contre ${game.opp})`,
         exercise: { id: conversionId(game), target: 'win' },
       });
     } catch (error) {
-      say(`Le moteur ne répond pas (${error.message}). Réessaie.`);
+      say(t`Le moteur ne répond pas (${error.message}). Réessaie.`);
     }
   };
   return {
     html,
-    title: 'Gagner mes parties gagnées',
+    title: t`Gagner mes parties gagnées`,
     draw: () => {
       for (const element of $('page').querySelectorAll('[data-board]')) {
         const { game, ply } = list[element.dataset.board];

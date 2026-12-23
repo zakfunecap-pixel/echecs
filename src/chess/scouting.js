@@ -7,12 +7,13 @@ import { isError, plies, review } from './analysis.js';
 import { classify, GROUP_OF } from './mistakes.js';
 import { firstMoves, openingOf } from './repertoire.js';
 import { spoken } from './words.js';
+import { percent, t } from '../i18n.js';
 
 const ENOUGH = 5; // parties d'une même situation avant d'en tirer un conseil
 const PHASES = {
-  ouverture: "dans l'ouverture",
-  'milieu de jeu': 'au milieu de la partie',
-  finale: 'en finale',
+  ouverture: t`dans l'ouverture`,
+  'milieu de jeu': t`au milieu de la partie`,
+  finale: t`en finale`,
 };
 
 const share = (count, total) => (total ? count / total : 0);
@@ -38,7 +39,7 @@ function viewOf(game, name) {
 function systemOf({ side, moves }) {
   if (moves.length < 4) return null;
   const [first, second] = moves.map((move) => spoken(move.san));
-  return side === 'w' ? first : `${second} contre ${first}`;
+  return side === 'w' ? first : t`${second} contre ${first}`;
 }
 
 const scoreOf = (views) =>
@@ -114,28 +115,20 @@ export function scout(name, duels, others, analyses) {
   };
 }
 
-const percent = (value) => `${Math.round(100 * value)} %`;
-
 const ATTACK = {
-  pieces:
-    'laisse souvent des pièces en prise. Garde la tension, multiplie les petites menaces et regarde à chaque coup ce qui est sans défense.',
-  tactique: 'tombe dans les combinaisons. Garde les pièces, ouvre le jeu et cherche les doubles attaques.',
-  mat: 'défend mal son roi. Garde les dames et amène tes pièces près du roque.',
-  occasion:
-    'laisse passer des gains. Si tu es en difficulté, continue à poser des problèmes : tout n’est pas perdu.',
-  position:
-    'perd le fil quand la position est calme. Joue solide, sans te presser, et attends la faute adverse.',
+  pieces: t`laisse souvent des pièces en prise. Garde la tension, multiplie les petites menaces et regarde à chaque coup ce qui est sans défense.`,
+  tactique: t`tombe dans les combinaisons. Garde les pièces, ouvre le jeu et cherche les doubles attaques.`,
+  mat: t`défend mal son roi. Garde les dames et amène tes pièces près du roque.`,
+  occasion: t`laisse passer des gains. Si tu es en difficulté, continue à poser des problèmes : tout n’est pas perdu.`,
+  position: t`perd le fil quand la position est calme. Joue solide, sans te presser, et attends la faute adverse.`,
 };
 
 const DEFEND = {
-  pieces: 'Ici, tu perds surtout des pièces laissées en prise. Vérifie chacune de tes pièces avant de jouer.',
-  tactique:
-    'Ici, tu te fais surtout surprendre par des combinaisons. Cherche les échecs et les prises adverses avant chaque coup.',
-  mat: 'Ici, le danger est sur ton roi. Roque tôt et garde un cavalier à côté.',
-  occasion:
-    'Ici, tu laisses surtout passer des gains. Après une erreur adverse, prends le temps de chercher la punition.',
-  position:
-    'Ici, tu perds surtout des positions calmes. Améliore ta pièce la moins active au lieu de forcer.',
+  pieces: t`Ici, tu perds surtout des pièces laissées en prise. Vérifie chacune de tes pièces avant de jouer.`,
+  tactique: t`Ici, tu te fais surtout surprendre par des combinaisons. Cherche les échecs et les prises adverses avant chaque coup.`,
+  mat: t`Ici, le danger est sur ton roi. Roque tôt et garde un cavalier à côté.`,
+  occasion: t`Ici, tu laisses surtout passer des gains. Après une erreur adverse, prends le temps de chercher la punition.`,
+  position: t`Ici, tu perds surtout des positions calmes. Améliore ta pièce la moins active au lieu de forcer.`,
 };
 
 /**
@@ -150,41 +143,41 @@ export function planAgainst(portrait) {
   if (mistakes.length >= ENOUGH) {
     const top = groups.find(({ group }) => group !== 'position') || groups[0];
     attack.push(
-      `Ton adversaire ${ATTACK[top.group]} (${top.count} de ses ${mistakes.length} grosses erreurs, sur ${analysed} parties analysées.)`,
+      t`Ton adversaire ${ATTACK[top.group]} (${top.count} de ses ${mistakes.length} grosses erreurs, sur ${analysed} parties analysées.)`,
     );
     const worst = [...phases].sort((a, b) => b.count - a.count)[0];
     if (share(worst.count, mistakes.length) >= 0.5) {
       attack.push(
-        `Ses erreurs arrivent surtout ${PHASES[worst.phase]} : ${worst.count} sur ${mistakes.length}.`,
+        t`Ses erreurs arrivent surtout ${PHASES[worst.phase]} : ${worst.count} sur ${mistakes.length}.`,
       );
     }
   }
   if (lost >= ENOUGH && share(lostOnTime, lost) >= 0.3) {
     attack.push(
-      `Ses défaites viennent souvent du temps (${lostOnTime} sur ${lost}). Joue vite et garde la position compliquée.`,
+      t`Ses défaites viennent souvent du temps (${lostOnTime} sur ${lost}). Joue vite et garde la position compliquée.`,
     );
   }
   // On compare chaque début à la moyenne de ce joueur : c'est l'écart qui compte, pas le résultat brut.
   for (const [systems, colour] of [
-    [portrait.asWhite, 'blancs'],
-    [portrait.asBlack, 'noirs'],
+    [portrait.asWhite, t`blancs`],
+    [portrait.asBlack, t`noirs`],
   ]) {
     const usual = systems.filter(({ count }) => count >= ENOUGH);
     if (!usual.length) continue;
     const total = systems.reduce((sum, { count }) => sum + count, 0);
     const mean = systems.reduce((sum, { count, score }) => sum + count * score, 0) / total;
     const describe = ({ system, score, count }) =>
-      `${system} (${percent(score)} des points sur ${count} parties, contre ${percent(mean)} en moyenne avec les ${colour})`;
+      t`${system} (${percent(score)} des points sur ${count} parties, contre ${percent(mean)} en moyenne avec les ${colour})`;
     const [worst] = [...usual].sort((x, y) => x.score - y.score);
     const [best] = [...usual].sort((x, y) => y.score - x.score);
     if (worst.score <= mean - 0.1)
-      attack.push(`Son début le moins réussi : ${describe(worst)}. Cherche cette position.`);
+      attack.push(t`Son début le moins réussi : ${describe(worst)}. Cherche cette position.`);
     if (best.score >= mean + 0.1)
-      defend.push(`Son début le plus réussi : ${describe(best)}. Prépare ta réponse.`);
+      defend.push(t`Son début le plus réussi : ${describe(best)}. Prépare ta réponse.`);
   }
   const mineTotal = myGroups.reduce((sum, { count }) => sum + count, 0);
   const mineTop = myGroups.find(({ group }) => group !== 'position');
   if (mineTop && mineTotal >= ENOUGH)
-    defend.unshift(`${DEFEND[mineTop.group]} (${mineTop.count} erreurs sur ${mineTotal}.)`);
+    defend.unshift(t`${DEFEND[mineTop.group]} (${mineTop.count} erreurs sur ${mineTotal}.)`);
   return { attack, defend };
 }

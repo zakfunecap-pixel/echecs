@@ -6,6 +6,7 @@ import { finalEvaluation, fromUci, gradeMove } from './analysis.js';
 import { analysisOf } from './evaluations.js';
 import { positionKey } from './openings.js';
 import { savedSuite } from './suites.js';
+import { t } from '../i18n.js';
 
 const REPLY_DELAY = 650; // ms, pour laisser le temps de lire l'avis
 const ARROWS_DELAY = 2400; // ms après un coup faible : le temps de voir la flèche rouge et la verte
@@ -96,7 +97,7 @@ export function createExploration(
   }
 
   function fail(my, reason) {
-    if (my === token) error = `Le moteur ne répond pas (${reason.message}).`;
+    if (my === token) error = t`Le moteur ne répond pas (${reason.message}).`;
     end(my);
   }
 

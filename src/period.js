@@ -1,5 +1,6 @@
 // Filtre par année ou par mois, commun à la liste des parties et aux adversaires.
 import { esc } from './dom.js';
+import { locale, t } from './i18n.js';
 
 const keyOf = (time) => {
   const date = new Date(time);
@@ -11,7 +12,7 @@ export const isInPeriod = (game, period) => !period || keyOf(game.end).startsWit
 
 const monthName = (key) => {
   const [year, month] = key.split('/');
-  const name = new Date(+year, month - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const name = new Date(+year, month - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   return name[0].toUpperCase() + name.slice(1);
 };
 
@@ -31,13 +32,13 @@ export function periodSelect(list, period) {
     const months = keys.filter((key) => key.startsWith(`${year}/`));
     return `
       <optgroup label="${year}">
-        ${option(year, `Toute l'année ${year} (${counts.get(year)})`)}
+        ${option(year, t`Toute l'année ${year} (${counts.get(year)})`)}
         ${months.map((key) => option(key, `${monthName(key)} (${counts.get(key)})`)).join('')}
       </optgroup>`;
   });
   return `
-    <select data-filter="period" aria-label="Période">
-      ${option('', `Toutes les dates (${list.length})`)}
+    <select data-filter="period" aria-label="${t`Période`}">
+      ${option('', t`Toutes les dates (${list.length})`)}
       ${groups.join('')}
     </select>`;
 }

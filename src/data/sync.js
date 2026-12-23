@@ -10,6 +10,7 @@ import { fillHistory, pastMonths, stopFilling } from './history.js';
 import { loadMonth, monthsToRefresh } from './chesscom.js';
 import { addGame } from './collection.js';
 import { storage } from './storage.js';
+import { t } from '../i18n.js';
 
 let lastRequest = 0;
 let retries = 0;
@@ -22,7 +23,7 @@ export const checkedRecently = () => Date.now() - lastRequest < SYNC.minInterval
 /** Date de la dernière partie publiée par chess.com, ou '' (les parties collées ne comptent pas). */
 export function lastPublished() {
   const [game] = [...games.values()].filter(({ url }) => url).sort(byDate);
-  return game ? `${formatDate(game.end)} à ${formatTime(game.end)}` : '';
+  return game ? t`${formatDate(game.end)} à ${formatTime(game.end)}` : '';
 }
 
 export function setSyncMessage(message) {
@@ -36,7 +37,7 @@ export async function refresh({ isRetry = false } = {}) {
   clearTimeout(timer);
   if (running) return;
   if (!navigator.onLine) {
-    setSyncMessage('Hors ligne. Tes nouvelles parties arriveront avec Internet.');
+    setSyncMessage(t`Hors ligne. Tes nouvelles parties arriveront avec Internet.`);
     return;
   }
   if (checkedRecently()) {
@@ -46,7 +47,7 @@ export async function refresh({ isRetry = false } = {}) {
 
   running = true;
   lastRequest = Date.now();
-  setSyncMessage('Recherche de nouvelles parties…');
+  setSyncMessage(t`Recherche de nouvelles parties…`);
   const known = new Set(games.keys());
   let error = null;
   try {
@@ -66,9 +67,9 @@ export async function refresh({ isRetry = false } = {}) {
   const fresh = [...games.values()].filter((game) => !known.has(game.id)).sort(byDate);
   // Délai réel de chess.com, essais compris : utile pour savoir à quoi s'attendre.
   const wait = known.size && fresh.length ? Math.round((Date.now() - fresh[0].end) / 60_000) : 0;
-  const lag = wait > 0 && wait < 120 ? `, reçue ${wait} min après la fin` : '';
-  const count = fresh.length ? `${fresh.length} nouvelle${plural(fresh.length)}` : 'Rien de nouveau';
-  setSyncMessage(error ? error.message : `${count}${lag}, vérifié à ${formatTime(Date.now())}.`);
+  const lag = wait > 0 && wait < 120 ? t`, reçue ${wait} min après la fin` : '';
+  const count = fresh.length ? t`${fresh.length} nouvelle${plural(fresh.length)}` : t`Rien de nouveau`;
+  setSyncMessage(error ? error.message : t`${count}${lag}, vérifié à ${formatTime(Date.now())}.`);
   if (fresh.length) {
     emit('games');
     if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement

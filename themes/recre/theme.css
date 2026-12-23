@@ -358,6 +358,6 @@ textarea {
 
 /* Liste des erreurs d'une partie : du texte à lire, pas des boutons d'action */
 #errs button:not(.main, .big) {
-  text-align: left;
+  text-align: start;
   font-weight: 600;
 }

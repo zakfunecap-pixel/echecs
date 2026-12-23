@@ -5,9 +5,10 @@ import { $, gameRows, openRow, plural, recordOf, recordText } from '../dom.js';
 import { isInPeriod, periodSelect } from '../period.js';
 import { byDate, games, on, state } from '../state.js';
 import { openImportDialog } from './importDialog.js';
+import { t } from '../i18n.js';
 
 const PAGE = 60;
-const OUTCOMES = { all: 'Toutes', loss: 'Défaites', win: 'Victoires', draw: 'Nulles' };
+const OUTCOMES = { all: t`Toutes`, loss: t`Défaites`, win: t`Victoires`, draw: t`Nulles` };
 
 const filters = { outcome: 'all', period: '' };
 let shown = PAGE;
@@ -20,7 +21,7 @@ export function drawList() {
   $('filters').innerHTML = `
     <div class="filters">
       ${periodSelect([...games.values()], filters.period)}
-      <div class="seg" role="group" aria-label="Résultat">
+      <div class="seg" role="group" aria-label="${t`Résultat`}">
         ${Object.entries(OUTCOMES)
           .map(
             ([key, name]) =>
@@ -28,21 +29,20 @@ export function drawList() {
           )
           .join('')}
       </div>
-      ${all.length ? `<small>${all.length} partie${plural(all.length)} : ${recordText(recordOf(all))}.</small>` : ''}
+      ${all.length ? `<small>${t`${all.length} partie${plural(all.length)} : ${recordText(recordOf(all))}.`}</small>` : ''}
     </div>`;
-  $('rows').innerHTML = gameRows(list.slice(0, shown)) || '<p class="empty">Aucune partie ici.</p>';
+  $('rows').innerHTML = gameRows(list.slice(0, shown)) || `<p class="empty">${t`Aucune partie ici.`}</p>`;
   $('more').hidden = list.length <= shown;
   drawInfo();
 }
 
 /** État de la recherche de parties, visible aussi sur l'accueil. */
 export function drawInfo() {
-  $('info').textContent = state.syncMessage || (games.size ? '' : "Aucune partie pour l'instant.");
+  $('info').textContent = state.syncMessage || (games.size ? '' : t`Aucune partie pour l'instant.`);
   $('check').disabled = isSyncing();
 }
 
-const HOW_TO_COPY =
-  'Dans chess.com : ouvre la partie, touche la loupe (analyse), puis Options, Partager et Copier. Reviens ici et touche à nouveau « Coller ».';
+const HOW_TO_COPY = t`Dans chess.com : ouvre la partie, touche la loupe (analyse), puis Options, Partager et Copier. Reviens ici et touche à nouveau « Coller ».`;
 
 /** Colle une partie copiée dans chess.com, sans attendre qu'elle soit publiée, puis l'ouvre. */
 async function pasteGame() {
@@ -57,12 +57,12 @@ async function pasteGame() {
   if (added < 0) {
     const last = lastPublished();
     openImportDialog(
-      `${HOW_TO_COPY} Sinon, elle arrivera toute seule : chess.com peut mettre jusqu'à 12 heures à la publier.${last ? ` Dernière partie reçue : ${last}.` : ''}`,
+      t`${HOW_TO_COPY} Sinon, elle arrivera toute seule : chess.com peut mettre jusqu'à 12 heures à la publier.${last ? t` Dernière partie reçue : ${last}.` : ''}`,
     );
   } else if (added) {
     const [game] = [...games.values()].filter(({ id }) => !known.has(id)).sort(byDate);
     location.hash = `g-${game.id}`;
-  } else setSyncMessage('Cette partie est déjà dans la liste.');
+  } else setSyncMessage(t`Cette partie est déjà dans la liste.`);
 }
 
 export function initListView() {
@@ -70,7 +70,7 @@ export function initListView() {
   $('clip').onclick = pasteGame;
   $('check').onclick = () => {
     if (checkedRecently()) {
-      setSyncMessage("Déjà vérifié il y a moins d'une minute. Nouvel essai automatique");
+      setSyncMessage(t`Déjà vérifié il y a moins d'une minute. Nouvel essai automatique`);
     }
     refresh();
   };

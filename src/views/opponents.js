@@ -9,12 +9,13 @@ import { $, esc, gameRows, icon, plural, recordBar, recordOf, recordText } from 
 import { isInPeriod, periodSelect } from '../period.js';
 import { analyses, byDate, games, rivalGames, state } from '../state.js';
 import { capital, moveLabel } from '../chess/words.js';
+import { t } from '../i18n.js';
 
 const PAGE = 40;
 const filters = { period: '', name: '' };
 let shown = PAGE;
 
-const count = (list) => `${list.length} partie${plural(list.length)}`;
+const count = (list) => t`${list.length} partie${plural(list.length)}`;
 
 export async function drawOpponents() {
   const all = [...games.values()];
@@ -26,7 +27,7 @@ export async function drawOpponents() {
   );
   const rows = list.slice(0, shown).map(([name, played]) => {
     const record = recordOf(played);
-    const tag = followed.has(name) ? ' <span class="tag" style="margin:0">Suivi</span>' : '';
+    const tag = followed.has(name) ? ` <span class="tag" style="margin:0">${t`Suivi`}</span>` : '';
     return `
       <button class="row plain" data-go="adversaire-${encodeURIComponent(name)}">
         <span>
@@ -34,24 +35,24 @@ export async function drawOpponents() {
           <small>${recordText(record)}</small>
           ${recordBar(record)}
         </span>
-        <span class="end"><span class="count">${played.length}</span><br>partie${plural(played.length)}</span>
+        <span class="end"><span class="count">${played.length}</span><br>${t`partie${plural(played.length)}`}</span>
       </button>`;
   });
   const history =
     done < total
-      ? `<p class="note">Historique : ${done} mois sur ${total} chargés. Le reste arrive petit à petit quand l'appli est ouverte, pour respecter les limites de chess.com.</p>`
+      ? `<p class="note">${t`Historique : ${done} mois sur ${total} chargés. Le reste arrive petit à petit quand l'appli est ouverte, pour respecter les limites de chess.com.`}</p>`
       : '';
   return {
-    title: 'Mes adversaires',
+    title: t`Mes adversaires`,
     html: `
       <div class="filters">
         ${periodSelect(all, filters.period)}
-        <input id="search" type="search" placeholder="Chercher un pseudo" aria-label="Chercher un pseudo" value="${esc(filters.name)}" autocomplete="off" autocapitalize="off">
+        <input id="search" type="search" placeholder="${t`Chercher un pseudo`}" aria-label="${t`Chercher un pseudo`}" value="${esc(filters.name)}" autocomplete="off" autocapitalize="off">
       </div>
       ${history}
-      <h2>${list.length} adversaire${plural(list.length)}, les plus joués d'abord</h2>
-      <div class="group">${rows.join('') || '<p class="empty">Personne ici.</p>'}</div>
-      ${list.length > shown ? '<button class="wide" style="margin-top:12px" data-more>Voir plus</button>' : ''}`,
+      <h2>${t`${list.length} adversaire${plural(list.length)}, les plus joués d'abord`}</h2>
+      <div class="group">${rows.join('') || `<p class="empty">${t`Personne ici.`}</p>`}</div>
+      ${list.length > shown ? `<button class="wide" style="margin-top:12px" data-more>${t`Voir plus`}</button>` : ''}`,
     more: () => (shown += PAGE),
     filter: ({ period, name }) => {
       Object.assign(filters, period == null ? {} : { period }, name == null ? {} : { name });
@@ -76,7 +77,7 @@ const systemsTable = (title, systems) =>
           ({ system, count: played, score }) => `
             <div class="row plain">
               <strong>${esc(capital(system))}</strong>
-              <span class="end">${played} partie${plural(played)}<br>${Math.round(100 * score)} % des points</span>
+              <span class="end">${t`${played} partie${plural(played)}`}<br>${t`${Math.round(100 * score)} % des points`}</span>
             </div>`,
         )
         .join('')}</div>`
@@ -88,11 +89,13 @@ function openingRows(myOpenings) {
     ({ id, count: played, score }) => `
       <button class="row plain" data-go="ouverture-${id}">
         <span><strong>${esc(OPENINGS[id].name)}</strong>
-          <small>Toi : ${Math.round(100 * score)} % des points sur ${played} partie${plural(played)}</small></span>
+          <small>${t`Toi : ${Math.round(100 * score)} % des points sur ${played} partie${plural(played)}`}</small></span>
         ${icon('next')}
       </button>`,
   );
-  return rows.length ? `<h2>Les ouvertures à préparer</h2><div class="group">${rows.join('')}</div>` : '';
+  return rows.length
+    ? `<h2>${t`Les ouvertures à préparer`}</h2><div class="group">${rows.join('')}</div>`
+    : '';
 }
 
 /** @param {string} name pseudo de l'adversaire */
@@ -115,45 +118,44 @@ export async function drawOpponent(name) {
   const examples = portrait.mistakes.filter(({ game }) => games.has(game.id)).slice(0, 3);
 
   const basis = isFollowed
-    ? `D'après ${count(duels)} contre toi et ${count(others)} contre d'autres joueurs, mises à jour deux fois par jour.`
-    : `D'après ${count(duels)} contre toi. Les parties contre d'autres joueurs ne sont lues que pour tes adversaires les plus fréquents.`;
+    ? t`D'après ${count(duels)} contre toi et ${count(others)} contre d'autres joueurs, mises à jour deux fois par jour.`
+    : t`D'après ${count(duels)} contre toi. Les parties contre d'autres joueurs ne sont lues que pour tes adversaires les plus fréquents.`;
   const wait = pending
-    ? `<p class="note" style="margin-top:12px">${pending} partie${plural(pending)} encore à analyser. Reste sur cette page, le plan se précise tout seul.</p>`
+    ? `<p class="note" style="margin-top:12px">${t`${pending} partie${plural(pending)} encore à analyser. Reste sur cette page, le plan se précise tout seul.`}</p>`
     : '';
-  const notEnough =
-    '<p class="hint">Pas encore assez de parties analysées pour donner un conseil fiable.</p>';
+  const notEnough = `<p class="hint">${t`Pas encore assez de parties analysées pour donner un conseil fiable.`}</p>`;
 
   const html = `
     <div class="card">
-      <h2>${record.score} % des points pour toi</h2>
-      <p>${recordText(record)}, sur ${count(list)}.</p>
+      <h2>${t`${record.score} % des points pour toi`}</h2>
+      <p>${t`${recordText(record)}, sur ${count(list)}.`}</p>
       ${recordBar(record)}
     </div>
-    <h2>Comment attaquer</h2>
+    <h2>${t`Comment attaquer`}</h2>
     ${attack.length ? bullets(attack) : notEnough}
-    <h2>Comment te défendre</h2>
+    <h2>${t`Comment te défendre`}</h2>
     ${defend.length ? bullets(defend) : notEnough}
-    <p class="hint" style="margin-top:12px">${basis} ${portrait.analysed} analysée${plural(portrait.analysed)} par le moteur.</p>
+    <p class="hint" style="margin-top:12px">${t`${basis} ${portrait.analysed} analysée${plural(portrait.analysed)} par le moteur.`}</p>
     ${wait}
-    <button class="main big" style="margin-top:16px" data-go="seance-defense-${encodeURIComponent(name)}">M'entraîner contre ses débuts</button>
+    <button class="main big" style="margin-top:16px" data-go="seance-defense-${encodeURIComponent(name)}">${t`M'entraîner contre ses débuts`}</button>
     ${openingRows(portrait.myOpenings)}
-    <h2>Son jeu</h2>
-    ${systemsTable('Avec les blancs', portrait.asWhite)}
-    ${systemsTable('Avec les noirs', portrait.asBlack)}
+    <h2>${t`Son jeu`}</h2>
+    ${systemsTable(t`Avec les blancs`, portrait.asWhite)}
+    ${systemsTable(t`Avec les noirs`, portrait.asBlack)}
     ${
       top
-        ? `<h3 style="margin:20px 0 8px">Ses grosses erreurs</h3>
+        ? `<h3 style="margin:20px 0 8px">${t`Ses grosses erreurs`}</h3>
           <div class="group">${portrait.groups
             .map(
               ({ group, count: number }) => `
-                <div class="row plain"><strong>${esc(GROUP_NAME[group].replace('ton roi', 'son roi'))}</strong><span class="end count">${number}</span></div>`,
+                <div class="row plain"><strong>${esc(GROUP_NAME[group])}</strong><span class="end count">${number}</span></div>`,
             )
             .join('')}</div>`
         : ''
     }
     ${
       examples.length
-        ? `<h3 style="margin:20px 0 8px">Exemples contre toi</h3>
+        ? `<h3 style="margin:20px 0 8px">${t`Exemples contre toi`}</h3>
           <div class="group">${examples
             .map(
               ({ game, move, ply }, i) => `
@@ -166,10 +168,10 @@ export async function drawOpponent(name) {
             .join('')}</div>`
         : ''
     }
-    <h2>Vos parties</h2>
+    <h2>${t`Vos parties`}</h2>
     <div class="filters">${periodSelect(duels, duelFilters.period)}</div>
-    <div class="group">${gameRows(list.slice(0, duelFilters.shown)) || '<p class="empty">Aucune partie ici.</p>'}</div>
-    ${list.length > duelFilters.shown ? '<button class="wide" style="margin-top:12px" data-more>Voir plus</button>' : ''}`;
+    <div class="group">${gameRows(list.slice(0, duelFilters.shown)) || `<p class="empty">${t`Aucune partie ici.`}</p>`}</div>
+    ${list.length > duelFilters.shown ? `<button class="wide" style="margin-top:12px" data-more>${t`Voir plus`}</button>` : ''}`;
   return {
     html,
     title: name,

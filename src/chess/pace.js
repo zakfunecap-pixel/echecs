@@ -3,8 +3,18 @@
 import { STATS } from '../config.js';
 import { byDate, games } from '../state.js';
 import { paceOf, ratings } from './trends.js';
+import { t } from '../i18n.js';
 
-const PHRASE = { Blitz: 'de blitz', Rapide: 'rapides', Bullet: 'de bullet', Différé: 'en différé' };
+const PHRASE = { Blitz: t`de blitz`, Rapide: t`rapides`, Bullet: t`de bullet`, Différé: t`en différé` };
+
+const NAME = { Blitz: t`Blitz`, Rapide: t`Rapide`, Bullet: t`Bullet`, Différé: t`Différé` };
+
+/** Cadence d'une partie, à afficher : « Blitz 5+3 ». */
+export const paceName = (game) =>
+  game.tc
+    ?.replace(paceOf(game), (pace) => NAME[pace] ?? pace)
+    .replace(/(\d+) min/, (_, count) => t`${count} min`)
+    .replace(/(\d+) s/, (_, count) => t`${count} s`);
 
 export function mainPace(list = [...games.values()]) {
   const counts = {};

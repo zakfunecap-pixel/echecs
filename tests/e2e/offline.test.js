@@ -41,6 +41,11 @@ test('sans réseau : parties, analyse, problèmes, série éclair et ordinateur'
   await app.waitText('#table', /Revenir à la position/);
   await page.click('#pNow');
 
+  // L'autre langue est déjà dans la réserve.
+  await app.go('');
+  await page.click('#page [data-language=ar]');
+  await app.waitText('#page', /حصتك اليوم/);
+
   assert.deepEqual(app.errors, []);
   await app.close();
 });

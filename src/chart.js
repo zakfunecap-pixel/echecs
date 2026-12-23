@@ -1,5 +1,6 @@
 // Petites courbes, une seule série à la fois. Toucher la courbe affiche la valeur du point le plus proche.
 import { esc, formatDate } from './dom.js';
+import { t } from './i18n.js';
 
 const [WIDTH, HEIGHT] = [340, 130];
 const PAD = { left: 6, right: 40, top: 14, bottom: 6 };
@@ -36,7 +37,7 @@ export function lineChart(points, { label, format = String, span = 60, id }) {
   return `
     <figure class="chart" data-chart="${esc(data)}">
       <figcaption><span>${esc(label)}</span><output></output></figcaption>
-      <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${esc(`${label} : de ${format(points[0].value)} à ${format(points.at(-1).value)}`)}">
+      <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${esc(t`${label} : de ${format(points[0].value)} à ${format(points.at(-1).value)}`)}">
         <defs><linearGradient id="fill-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="from"/><stop offset="1" class="to"/></linearGradient></defs>
         <line class="grid" x1="0" x2="${WIDTH}" y1="${base}" y2="${base}"/>
         <polygon fill="url(#fill-${id})" points="${spots[0][0]},${base} ${line} ${endX},${base}"/>
@@ -61,7 +62,7 @@ export function initCharts(root) {
     const [x, y, date, value] = spots.reduce((best, spot) =>
       Math.abs(spot[0] - wanted) < Math.abs(best[0] - wanted) ? spot : best,
     );
-    chart.querySelector('output').textContent = `${value}, le ${date}`;
+    chart.querySelector('output').textContent = t`${value}, le ${date}`;
     const cursor = chart.querySelector('.cursor');
     cursor.removeAttribute('hidden');
     cursor.setAttribute('x1', x);

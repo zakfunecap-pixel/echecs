@@ -2,6 +2,7 @@
 import { stopBackground } from './background.js';
 import { whiteChances } from './chess/analysis.js';
 import { analysisOf, knownAnalysis } from './chess/evaluations.js';
+import { t } from './i18n.js';
 
 const ROOM = 32; // part de la barre qu'il faut pour écrire « Blancs »
 const DELAY = 120; // ms : quand les coups défilent vite, seule la dernière position est étudiée
@@ -12,7 +13,7 @@ let isRunning = false;
 
 const HTML = `
   <b></b>
-  <span class="track"><i>Blancs</i><i>Noirs</i></span>
+  <span class="track"><i>${t`Blancs`}</i><i>${t`Noirs`}</i></span>
   <b></b>`;
 
 function paint(bar, evaluation) {
@@ -22,7 +23,7 @@ function paint(bar, evaluation) {
   if (!evaluation) {
     // Le moteur réfléchit : la barre garde sa place d'avant, sans chiffre périmé.
     left.textContent = right.textContent = '…';
-    bar.setAttribute('aria-label', 'Chances de gagner : calcul en cours');
+    bar.setAttribute('aria-label', t`Chances de gagner : calcul en cours`);
     return;
   }
   const exact = whiteChances(evaluation);
@@ -34,7 +35,7 @@ function paint(bar, evaluation) {
   // Trop peu de place pour le mot : il serait coupé.
   track.firstElementChild.classList.toggle('mute', white < ROOM);
   track.lastElementChild.classList.toggle('mute', 100 - white < ROOM);
-  bar.setAttribute('aria-label', `Chances de gagner : Blancs ${white} %, Noirs ${100 - white} %`);
+  bar.setAttribute('aria-label', t`Chances de gagner : Blancs ${white} %, Noirs ${100 - white} %`);
 }
 
 async function run() {

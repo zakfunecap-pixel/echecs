@@ -7,9 +7,10 @@ import { SYNC } from '../config.js';
 import { formatTime } from '../dom.js';
 import { trimPgn } from './compact.js';
 import { storage } from './storage.js';
+import { t } from '../i18n.js';
 
 const waitMessage = (until) =>
-  `chess.com demande de patienter. Nouvel essai à partir de ${formatTime(until)}.`;
+  t`chess.com demande de patienter. Nouvel essai à partir de ${formatTime(until)}.`;
 
 /** « 2026/12 » */
 export const monthKey = (date) =>
@@ -48,7 +49,7 @@ async function request(url) {
       signal: AbortSignal.timeout(SYNC.timeout), // sinon, une requête figée par iOS bloquerait les suivantes
     });
   } catch {
-    throw new Error('chess.com est injoignable. Vérifie ta connexion.');
+    throw new Error(t`chess.com est injoignable. Vérifie ta connexion.`);
   }
   if (response.status === 403 || response.status === 429) {
     const until = Date.now() + SYNC.pauseAfterRefusal;
@@ -56,7 +57,7 @@ async function request(url) {
     throw new Error(waitMessage(until));
   }
   if (!response.ok && response.status !== 404)
-    throw new Error(`chess.com a répondu par une erreur (${response.status}).`);
+    throw new Error(t`chess.com a répondu par une erreur (${response.status}).`);
   return response;
 }
 

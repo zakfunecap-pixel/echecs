@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseGame } from '../../src/chess/analysis.js';
+import { parseGame, playLine } from '../../src/chess/analysis.js';
 import { facedOpenings, facedPositions } from '../../src/chess/defence.js';
-import { explainLine } from '../../src/chess/lines.js';
+import { describeMove } from '../../src/chess/lines.js';
 import { adviceFor } from '../../src/chess/mistakes.js';
 import { adjust, levelFor, pickMove } from '../../src/chess/opponent.js';
 import { chooseOpenings, openingOf, openingResults } from '../../src/chess/repertoire.js';
@@ -74,9 +74,10 @@ test('espace les révisions réussies et ramène vite les échecs', () => {
 
 test('explique une suite sans inventer', () => {
   const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
-  const { notes } = explainLine(fen, { cp: 20, best: 'f1c4', pv: ['f1c4', 'g7g6', 'h5f3'] }, 'w');
+  const moves = playLine(fen, ['f1c4', 'g7g6', 'h5f3']);
+  const notes = moves.map((move, i) => describeMove(move, moves[i - 1]));
   assert.match(notes[0], /menace mat par dame prend f7/);
-  assert.match(notes[1], /Sa réponse attaque la dame en h5/);
+  assert.match(notes[1], /attaque la dame en h5/);
   assert.match(notes[2], /met la dame à l'abri/);
 });
 

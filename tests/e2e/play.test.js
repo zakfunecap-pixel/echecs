@@ -1,6 +1,7 @@
 // Partie contre l'ordinateur.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { makeGame, QUEEN_BLUNDER } from '../games.js';
 import { openApp } from './helpers.js';
 
 const store = (app, key, value) =>
@@ -79,6 +80,29 @@ test('une victoire fait monter le niveau, l’annuler le fait redescendre', asyn
   await page.click('#pUndo');
   await page.click('#pNew');
   await app.waitText('#sLevel', /Niveau 9/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('une gaffe contre l’ordinateur est analysée toute seule et devient un exercice', async () => {
+  const app = await openApp();
+  const { page } = app;
+  const { pgn } = makeGame({ id: 'ordi', moves: QUEEN_BLUNDER });
+  await page.evaluate(async (text) => {
+    const { parseGame } = await import('./src/chess/analysis.js');
+    const { saveTrainingGame } = await import('./src/data/collection.js');
+    const { player } = await import('./src/data/player.js');
+    saveTrainingGame({ ...parseGame(text, player()), id: 'ordi-1' });
+  }, pgn);
+  await app.go('parties'); // le moteur est libre : la partie passe à l'analyse
+  await page.evaluate(async () => {
+    const { analyses, on } = await import('./src/state.js');
+    if (!analyses.has('ordi-1')) await new Promise((resolve) => on('analysis', resolve));
+  });
+  await app.go('seance-jour');
+  await app.waitText('#practice', /Contre l'ordinateur, tu as joué la flèche rouge/);
+  await app.go('profil');
+  await app.waitText('#page', /Il me faut des parties/); // le bilan ne compte que les vraies parties
   assert.deepEqual(app.errors, []);
   await app.close();
 });

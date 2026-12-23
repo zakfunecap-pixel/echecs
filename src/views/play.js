@@ -188,7 +188,7 @@ async function opponentTurn() {
     if (!checkEnd()) draw();
   } catch (error) {
     if (my !== token) return;
-    note = `L'ordinateur ne répond pas (${error.message}).`;
+    note = t`L'ordinateur ne répond pas (${error.message}).`;
     draw();
   }
 }
@@ -201,9 +201,9 @@ function playMove(move) {
   react('move');
   clearHints();
   if (expected && san !== expected) {
-    note = `Dans l'ouverture conseillée, le coup est ${spoken(expected)}. Tu peux annuler, ou continuer librement.`;
+    note = t`Dans l'ouverture conseillée, le coup est ${spoken(expected)}. Tu peux annuler, ou continuer librement.`;
   } else if (expected && !bookMove()) {
-    note = 'Ouverture terminée. À toi de jouer la suite !';
+    note = t`Ouverture terminée. À toi de jouer la suite !`;
   }
   save();
   draw();
@@ -244,7 +244,7 @@ async function checkHold() {
   if (!best || table !== current || current.result) return;
   const isMyMove = fen.split(' ')[1] === side;
   const score = best.mate == null ? best.cp : best.mate * 1000;
-  if ((isMyMove ? score : -score) > -HOLDABLE) finish('draw', 'position tenue');
+  if ((isMyMove ? score : -score) > -HOLDABLE) finish('draw', t`position tenue`);
 }
 
 function undo() {
@@ -275,18 +275,21 @@ async function showHint() {
     arrow = { from: move.from, to: move.to };
     note = sentence(move, chess.history({ verbose: true }).at(-1));
   } catch {
-    note = "L'indice n'a pas pu être calculé.";
+    note = t`L'indice n'a pas pu être calculé.`;
   }
   draw();
 }
 
 // ---------- Fin de partie ----------
 
+/** Fins gardées sous forme de code, à dire dans la langue de l'appli. */
+const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat` };
+
 function drawReason(chess) {
   if (chess.isStalemate()) return 'pat';
-  if (chess.isThreefoldRepetition()) return 'répétition';
-  if (chess.isInsufficientMaterial()) return 'matériel insuffisant';
-  return 'règle des 50 coups';
+  if (chess.isThreefoldRepetition()) return t`répétition`;
+  if (chess.isInsufficientMaterial()) return t`matériel insuffisant`;
+  return t`règle des 50 coups`;
 }
 
 function checkEnd() {
@@ -308,8 +311,8 @@ function finish(outcome, reason) {
     const isReached = outcome === 'win' || (exercise.target === 'draw' && outcome === 'draw');
     recordReview(exercise.id, isReached);
     note = isReached
-      ? 'Objectif atteint, bravo !'
-      : 'Pas encore. Rejoue la même position : c’est en recommençant que ça rentre.';
+      ? t`Objectif atteint, bravo !`
+      : t`Pas encore. Rejoue la même position : c’est en recommençant que ça rentre.`;
   }
   save();
   react(outcome);
@@ -325,16 +328,16 @@ function adjustLevel(outcome, reason) {
   const after = adjust(before, outcome, isHelped);
   table.previous = before;
   setStrength(after);
-  if (after.level > before.level) return `Bien joué ! La prochaine partie sera au niveau ${after.level}.`;
-  if (after.level < before.level) return `Deux défaites de suite : je redescends au niveau ${after.level}.`;
-  if (outcome === 'win' && isHelped) return 'Gagné, mais avec de l’aide : le niveau ne change pas.';
-  return outcome === 'win' ? 'Bravo, tu bats le niveau maximum !' : '';
+  if (after.level > before.level) return t`Bien joué ! La prochaine partie sera au niveau ${after.level}.`;
+  if (after.level < before.level) return t`Deux défaites de suite : je redescends au niveau ${after.level}.`;
+  if (outcome === 'win' && isHelped) return t`Gagné, mais avec de l’aide : le niveau ne change pas.`;
+  return outcome === 'win' ? t`Bravo, tu bats le niveau maximum !` : '';
 }
 
 /** Donne à la partie la même forme qu'une partie chess.com, pour l'analyser avec le même écran. */
 function toGame(outcome, reason) {
   const { chess, side, name } = table;
-  const computer = `Ordinateur (niveau ${table.level})`;
+  const computer = t`Ordinateur (niveau ${table.level})`;
   const [white, black] = side === 'w' ? [player(), computer] : [computer, player()];
   const whiteWins = (outcome === 'win') === (side === 'w');
   chess.setHeader('White', white);
@@ -348,8 +351,8 @@ function toGame(outcome, reason) {
     side,
     outcome,
     reason,
-    opening: name || 'Partie libre',
-    tc: 'Entraînement',
+    opening: name || t`Partie libre`,
+    tc: t`Entraînement`,
     inc: 0,
     white,
     black,
@@ -412,17 +415,17 @@ function describeLevel(level) {
   const own = ownLevel();
   if (own == null) return '';
   const gap = level - own;
-  if (gap <= -3) return 'Bien plus facile que tes adversaires';
-  if (gap < 0) return 'Un peu plus facile que tes adversaires';
-  if (!gap) return 'Comme tes adversaires';
-  if (gap <= 2) return 'Un peu plus dur que tes adversaires';
-  return gap < 7 ? 'Plus dur que tes adversaires' : 'Très dur';
+  if (gap <= -3) return t`Bien plus facile que tes adversaires`;
+  if (gap < 0) return t`Un peu plus facile que tes adversaires`;
+  if (!gap) return t`Comme tes adversaires`;
+  if (gap <= 2) return t`Un peu plus dur que tes adversaires`;
+  return gap < 7 ? t`Plus dur que tes adversaires` : t`Très dur`;
 }
 
 const stepper = (level) => `
-  <button data-step="-1" aria-label="Baisser le niveau"${level === 1 ? ' disabled' : ''}>−</button>
-  <span><strong>Niveau ${level} sur ${MAX_LEVEL}</strong><small>${describeLevel(level)}</small></span>
-  <button data-step="1" aria-label="Augmenter le niveau"${level === MAX_LEVEL ? ' disabled' : ''}>+</button>`;
+  <button data-step="-1" aria-label="${t`Baisser le niveau`}"${level === 1 ? ' disabled' : ''}>−</button>
+  <span><strong>${t`Niveau ${level} sur ${MAX_LEVEL}`}</strong><small>${describeLevel(level)}</small></span>
+  <button data-step="1" aria-label="${t`Augmenter le niveau`}"${level === MAX_LEVEL ? ' disabled' : ''}>+</button>`;
 
 function drawSetup() {
   const { level, auto } = currentStrength();
@@ -447,11 +450,11 @@ function changeLevel(event) {
 function statusText() {
   const { result, chess } = table;
   if (result) {
-    const titles = { win: 'Gagné', loss: 'Perdu', draw: 'Partie nulle' };
-    return `${titles[result.outcome]} : ${result.reason}.`;
+    const titles = { win: t`Gagné`, loss: t`Perdu`, draw: t`Partie nulle` };
+    return `${titles[result.outcome]} : ${REASON[result.reason] || result.reason}.`;
   }
-  if (!isMyTurn()) return "L'ordinateur réfléchit…";
-  return chess.isCheck() ? 'Échec ! À toi de jouer.' : 'À toi de jouer.';
+  if (!isMyTurn()) return t`L'ordinateur réfléchit…`;
+  return chess.isCheck() ? t`Échec ! À toi de jouer.` : t`À toi de jouer.`;
 }
 
 function draw() {
@@ -483,7 +486,7 @@ function draw() {
   $('pState').textContent = statusText();
   $('pNote').textContent = note;
   $('pNote').hidden = !note;
-  $('pInfo').textContent = [`Ordinateur niveau ${table.level}`, name].filter(Boolean).join(', ');
+  $('pInfo').textContent = [t`Ordinateur niveau ${table.level}`, name].filter(Boolean).join(', ');
   $('pMoves').innerHTML = history
     .map((move, i) => {
       const number = move.before.split(' ')[5];
@@ -512,7 +515,7 @@ function resign() {
   const button = $('pResign');
   const reset = () => {
     delete button.dataset.sure;
-    button.textContent = 'Abandonner';
+    button.textContent = t`Abandonner`;
   };
   if (button.dataset.sure) {
     reset();
@@ -520,7 +523,7 @@ function resign() {
     return;
   }
   button.dataset.sure = 'oui';
-  button.textContent = "Confirmer l'abandon";
+  button.textContent = t`Confirmer l'abandon`;
   setTimeout(reset, 4000);
 }
 
