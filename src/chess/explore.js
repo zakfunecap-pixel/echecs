@@ -1,11 +1,11 @@
 // Essai de coups à partir d'une position : l'utilisateur joue et chaque coup est noté, ou le moteur
 // déroule la meilleure suite. Les deux se mélangent librement dans une seule ligne de coups.
 import { Chess } from '../../vendor/chess.js';
+import { PACE } from '../config.js';
 import { finalEvaluation, fromUci, gradeMove } from './analysis.js';
 import { evaluate } from './engine.js';
 
-const REPLY_DELAY = 500; // ms, pour laisser le temps de lire l'avis
-const PACE = 1000; // ms entre deux coups quand la suite se déroule toute seule
+const REPLY_DELAY = 650; // ms, pour laisser le temps de lire l'avis
 const MAX_AUTO = 16; // coups déroulés d'affilée ; un nouvel appui continue
 
 const evaluateFen = async (fen) => {

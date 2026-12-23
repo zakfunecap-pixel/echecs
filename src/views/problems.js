@@ -10,21 +10,21 @@ import { mainRating } from '../chess/pace.js';
 import { createWhy, explainTried, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
-import { $, esc, plural, drawSteps, initSteps, stepTo } from '../dom.js';
+import { $, esc, plural } from '../dom.js';
+import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { insights } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 
 const START_DELAY = 600;
-const REPLY_DELAY = 500;
-const SOLUTION_DELAY = 1000;
+const REPLY_DELAY = 650;
 const DEFAULT_RATING = 900;
 const START_BONUS = 150; // un problème se cherche sans pendule : on part un peu au-dessus du classement
 
 /**
  * Problème en cours, ou null :
  *   problem, chess, step (prochain coup de problem.moves), theme, isReplay
- *   mode      'wait' (l'adversaire ou la solution joue), 'play', 'retry', 'done'
+ *   mode      'wait' (l'adversaire joue), 'play', 'retry', 'done'
  *   isSettled le résultat est déjà compté ; change : points gagnés ou perdus
  *   isHelped  indice demandé
  *   back      coups remontés avec ◀, sans effet sur le résultat
@@ -208,26 +208,17 @@ function hint() {
   draw();
 }
 
-/** Déroule la solution, une flèche avant chaque coup. */
-async function showSolution() {
-  const my = ++token;
+/** Déroule la solution. Tout est déjà joué : on peut mettre en pause, reculer ou passer à la suite. */
+function showSolution() {
+  token++;
   settle(false);
   if (run.mode === 'retry') run.chess.undo();
   input.reset();
-  Object.assign(run, { mode: 'wait', title: 'La solution', text: '', isBad: false, marked: null });
-  while (run.step < run.problem.moves.length) {
-    const isMine = run.chess.turn() === run.side;
-    run.arrow = { ...fromUci(run.problem.moves[run.step]), role: isMine ? 'best' : 'reply' };
-    draw();
-    await pause(SOLUTION_DELAY);
-    if (my !== token) return;
-    playNext();
-    run.arrow = null;
-    draw();
-    await pause(REPLY_DELAY);
-    if (my !== token) return;
-  }
+  const left = run.problem.moves.length - run.step;
+  while (run.step < run.problem.moves.length) playNext();
+  Object.assign(run, { back: left, marked: null });
   finish('La solution');
+  startAutoplay($('qSteps'));
 }
 
 /** Explication du premier coup de la solution, image par image. */
@@ -291,13 +282,18 @@ const button = (action, text, className = '') =>
 function buttonsFor(length) {
   const { mode, back, why } = run;
   if (why) {
-    drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast });
+    drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast, text: why.step.text });
     return mode === 'done'
       ? button('whyClose', 'Fermer') + button('next', 'Problème suivant', 'main')
       : button('whyClose', 'Fermer l’explication', 'wide');
   }
   const isBusy = mode === 'wait';
-  drawSteps($('qSteps'), { noBack: isBusy || back === length, noForward: isBusy || !back });
+  drawSteps($('qSteps'), {
+    isBusy,
+    rewind: mode === 'done' ? 0 : Math.min(2, length),
+    noBack: isBusy || back === length,
+    noForward: isBusy || !back,
+  });
   if (isBusy) return '';
   if (mode === 'done') return button('why', 'Pourquoi ?') + button('next', 'Problème suivant', 'main');
   if (back) return button('now', 'Revenir à la position', 'wide');
@@ -337,7 +333,12 @@ function draw() {
   const isPast = back > 0 && mode !== 'done';
   const title = !isPast ? run.title : last ? capital(spoken(last.san)) : 'Juste avant';
   const text = isPast ? 'Rejoue le coup avec la flèche de droite.' : run.text;
-  const arrows = arrow && !back ? [arrow] : [];
+  const upcoming = mode === 'done' && history[shown]; // la solution se relit avec une flèche avant chaque coup
+  const arrows = upcoming
+    ? [{ ...upcoming, role: upcoming.color === side ? 'best' : 'reply' }]
+    : arrow && !back
+      ? [arrow]
+      : [];
   drawBoard({
     element: $('qBoard'),
     fen,

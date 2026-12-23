@@ -10,7 +10,8 @@ import { rushPuzzles } from '../chess/session.js';
 import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
 import { storage } from '../data/storage.js';
-import { $, esc, plural, drawSteps, initSteps } from '../dom.js';
+import { $, esc, plural } from '../dom.js';
+import { drawSteps, initSteps } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { capital, spoken } from '../chess/words.js';
@@ -198,7 +199,7 @@ function draw() {
     <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? 'La solution' : hasPlayed ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
     <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>`;
   const isFrozen = !puzzle.last || run.locked || hasPlayed;
-  drawSteps($('rSteps'), { noBack: isFrozen || isBack, noForward: isFrozen || !isBack });
+  drawSteps($('rSteps'), { noBack: isFrozen || isBack, noForward: isFrozen || !isBack, hasPlay: false });
 }
 
 export function initRushView() {

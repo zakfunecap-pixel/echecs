@@ -17,7 +17,8 @@ import { analyse } from '../chess/engine.js';
 import { createExploration } from '../chess/explore.js';
 import { describeMove, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
-import { $, esc, moveChip, OUTCOME, plural, drawSteps, initSteps, stepTo } from '../dom.js';
+import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
+import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
 import { startTraining } from './play.js';
@@ -32,14 +33,11 @@ const KIND = {
   blunder: { text: 'Gaffe', color: 'bad', mark: '??' },
 };
 
-const PLAY_DELAY = 1100; // ms entre deux coups en lecture automatique
-
 /**
  * Partie affichée, ou null :
  *   game, moves, evs, report   données et résultat de review()
  *   ply                        demi-coup affiché (0 = départ)
  *   mode                       'moves' (coup par coup) ou 'errors' (d'une faute à l'autre, avec la solution)
- *   isPlaying                  la partie se déroule toute seule
  *   exploration                essai de coups ou suite du moteur, voir chess/explore.js
  *   closed                     passe à true quand on quitte l'écran
  */
@@ -86,7 +84,6 @@ export function openGame(game, ply = null) {
 export function closeGame() {
   if (!view) return;
   view.closed = true;
-  stopPlaying();
   view.exploration?.stop();
   view = null;
 }
@@ -213,7 +210,6 @@ const input = createMoveInput($('board'), {
 
 /** Commence un essai de coups à partir d'une position. Options : voir createExploration. */
 function explore(fen, options) {
-  stopPlaying();
   stopBackground();
   leaveSideLine();
   scrollTo(0, 0);
@@ -275,7 +271,7 @@ function draw() {
 
 /** Choix « Coup par coup » ou « Mes erreurs », et bouton du bas qui va avec. */
 function drawMode() {
-  const { mode, report, isPlaying } = view;
+  const { mode, report, exploration } = view;
   const count = report?.errors.length;
   for (const button of $('mode').children) {
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -286,13 +282,18 @@ function drawMode() {
   const at = place();
   const isAtEnd = at.index === at.count;
   // Dans un essai, ▶ continue après le dernier coup : le moteur joue le meilleur.
-  const noForward = view.exploration ? isAtEnd && view.exploration.isOver : isAtEnd;
-  drawSteps($('steps'), { noBack: !at.index, noForward, noLast: isAtEnd });
-  const [before, play, after] = $('jumps').children;
+  const noForward = exploration ? isAtEnd && exploration.isOver : isAtEnd;
+  drawSteps($('steps'), {
+    noBack: !at.index,
+    noForward,
+    noLast: isAtEnd,
+    // Un essai a sa propre lecture : le moteur y joue les deux camps.
+    ...(exploration && { isPlaying: exploration.status === 'line', canPlay: !exploration.isOver }),
+  });
+  const [before, after] = $('jumps').children;
   before.hidden = after.hidden = !report?.errors.length;
   before.disabled = !errorAt(-1);
   after.disabled = !errorAt(1);
-  play.textContent = isPlaying ? 'Pause' : 'Lecture';
 }
 
 /** Une faute : ce qui a été joué, pourquoi c'est mauvais, et le bon coup en vert. */
@@ -512,43 +513,12 @@ function goTo(ply) {
 }
 
 function setMode(mode) {
-  stopPlaying();
   leaveSideLine();
   const { index } = place();
   view.mode = mode;
   // « Mes erreurs » revient à la dernière faute regardée ; « Coup par coup » part de l'endroit affiché.
   if (mode === 'moves') goTo(index);
   else goTo(view.lastError || (view.report.key || view.report.errors[0]).i + 1);
-}
-
-// ---------- Lecture automatique ----------
-
-let playTimer = 0;
-
-function stopPlaying() {
-  clearInterval(playTimer);
-  if (view) view.isPlaying = false;
-}
-
-function togglePlaying() {
-  if (view.isPlaying) {
-    stopPlaying();
-    draw();
-    return;
-  }
-  leaveSideLine();
-  view.ply = place().index;
-  view.mode = 'moves';
-  if (view.ply === view.moves.length) view.ply = 0;
-  view.isPlaying = true;
-  const step = () => {
-    goTo(view.ply + 1);
-    if (view.ply < view.moves.length) return;
-    stopPlaying();
-    draw();
-  };
-  playTimer = setInterval(step, PLAY_DELAY);
-  step();
 }
 
 /** Où l'on est dans ce qui est affiché : essai de coups ou partie. */
@@ -571,14 +541,12 @@ function errorAt(direction) {
 function jumpToError(direction) {
   const error = errorAt(direction);
   if (!error) return;
-  stopPlaying();
   view.mode = 'errors';
   goTo(error.i + 1);
 }
 
 function navigate(direction) {
   if (!view) return;
-  stopPlaying();
   const { index, count } = place();
   const target = stepTo(direction, index, count);
   if (view.exploration) {
@@ -645,16 +613,18 @@ export function initGameView() {
   $('board').addEventListener('pointerdown', () => {
     if (view?.exploration?.status === 'line') view.exploration.pause();
   });
-  initSteps($('steps'), navigate);
+  initSteps($('steps'), navigate, () => {
+    if (!view.exploration) return false;
+    ACTIONS.line();
+    return true;
+  });
   $('jumps').onclick = (event) => {
     const { jump } = event.target.closest('button')?.dataset || {};
-    if (jump === 'play') togglePlaying();
-    else if (jump) jumpToError(+jump);
+    if (jump) jumpToError(+jump);
   };
   $('moves').onclick = (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    stopPlaying();
     view.mode = 'moves';
     goTo(+button.dataset.i);
     showBoard();
@@ -666,14 +636,12 @@ export function initGameView() {
   $('errs').onclick = (event) => {
     const button = event.target.closest('.er');
     if (!button) return;
-    stopPlaying();
     view.mode = 'errors';
     goTo(+button.dataset.i);
     showBoard();
   };
   $('svg').onpointerdown = $('svg').onpointermove = (event) => {
     if (event.type === 'pointermove' && !event.buttons) return;
-    stopPlaying();
     view.mode = 'moves';
     const box = $('svg').getBoundingClientRect();
     goTo(Math.round(((event.clientX - box.left) / box.width) * view.moves.length));

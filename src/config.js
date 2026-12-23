@@ -54,3 +54,6 @@ export const RIVALS = { count: 4, minimumGames: 3, keptGames: 60, analysedDuels:
 
 /** Bilan des erreurs : nombre de parties de blitz prises en compte, et minimum pour donner un conseil. */
 export const STATS = { window: 200, minimum: 30 };
+
+/** ms entre deux coups quand ils se déroulent tout seuls : le temps de suivre des yeux. */
+export const PACE = 1400;

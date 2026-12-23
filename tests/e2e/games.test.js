@@ -133,10 +133,10 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await page.click('[data-mode=moves]');
   await step('first');
   await app.waitText('#verdict', /Position de départ/);
-  await page.click('#jumps [data-jump=play]'); // lecture automatique
+  await page.click('#steps [data-n=play]'); // lecture automatique
   await app.waitText('#verdict', /Partie du pion roi/);
   await app.waitText('#verdict', /2\. /);
-  await page.click('#jumps [data-jump=play]');
+  await page.click('#steps [data-n=play]');
   await page.click('[data-mode=errors]');
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
 

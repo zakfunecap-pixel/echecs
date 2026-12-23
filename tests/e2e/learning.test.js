@@ -140,6 +140,23 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
   assert.ok((await page.locator('.demo [data-arrow]').count()) > 1);
   await page.click('.demo [data-act=rival]');
   await app.waitText('.demo .mv', /Pion d5/);
+  // ⏯ déroule la variante, se met en pause, et s'arrête d'elle-même au bout.
+  const player = page.locator('.demo [data-n=play]');
+  const text = () => app.text('.demo .mv');
+  await player.click();
+  await page.waitForFunction(() => !/Pion d5/.test(document.querySelector('.demo .mv').innerText));
+  await player.click();
+  assert.equal(await player.getAttribute('aria-pressed'), 'false');
+  const paused = await text();
+  await page.waitForTimeout(4600);
+  assert.equal(await text(), paused, 'en pause');
+  await page.click('.demo [data-n=last]');
+  await page.click('.demo [data-n=prev]');
+  await player.click();
+  await app.waitText('#page', /Continue pour voir la suite/);
+  await page.waitForSelector('.demo [data-n=play][aria-pressed=false]');
+  await page.click('.demo [data-n=first]');
+  for (let i = 0; i < 2; i++) await forward();
   for (let i = 2; i < length; i++) await forward();
   await app.waitText('#page', /Continue pour voir la suite/);
   for (let i = 0; i < 13; i++) await forward(); // 12 coups enregistrés, puis le moteur

@@ -54,6 +54,8 @@ test('un problème raté coûte des points et revient dans « à refaire »', as
   await page.click('[data-act=solution]');
   await page.waitForSelector('#qBoard [data-arrow=best]');
   await app.waitText('#qPanel', /La solution[\s\S]*Mat en 2/);
+  await page.waitForSelector('#qSteps [data-n=next][disabled]'); // la solution s'est déroulée seule
+  await page.waitForSelector('#qSteps [data-n=play][aria-pressed=false]');
   await page.click('#back');
   await page.click('[data-go=problemes]');
   await page.click('[data-replay]');

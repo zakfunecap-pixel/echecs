@@ -12,7 +12,8 @@ import { mainRating } from '../chess/pace.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
-import { $, moveChip, gameRows, openRow, pressOnly, drawSteps, initSteps, stepTo } from '../dom.js';
+import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
+import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { repliesSeen } from '../insights.js';
 import { byDate, on, state, trainingGames } from '../state.js';
@@ -408,7 +409,7 @@ function draw() {
     flip: side === 'b',
   });
   input.decorate();
-  drawSteps($('pSteps'), { noBack: back === history.length, noForward: !back });
+  drawSteps($('pSteps'), { noBack: back === history.length, noForward: !back, rewind: result ? 0 : 2 });
   $('pNow').hidden = !back;
 
   $('pState').textContent = statusText();

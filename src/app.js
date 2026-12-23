@@ -32,7 +32,8 @@ import { choosePlayer, player } from './data/player.js';
 import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
-import { $, initHold, openRow, OUTCOME } from './dom.js';
+import { $, openRow, OUTCOME } from './dom.js';
+import { initStepGestures } from './steps.js';
 import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
 import { drawErrorGroup, drawErrors } from './views/errors.js';
@@ -287,7 +288,7 @@ async function start() {
   initPage();
   initListView();
   initImportDialog();
-  initHold();
+  initStepGestures();
   initGameView();
   initPlayView();
   initPracticeView(openAt);

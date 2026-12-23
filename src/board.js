@@ -66,7 +66,7 @@ export const arrowLegend = (arrows) =>
         .join('')}</p>`
     : '';
 
-const SLIDE = 380; // ms
+const SLIDE = 500; // ms
 
 const shown = new WeakMap(); // dernière position dessinée dans chaque conteneur
 

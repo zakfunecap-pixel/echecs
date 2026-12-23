@@ -11,7 +11,8 @@ import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { LESSONS } from '../chess/themes.js';
 import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
-import { $, moveChips, drawSteps, initSteps, stepTo, esc, plural } from '../dom.js';
+import { $, moveChips, esc, plural } from '../dom.js';
+import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { insights, openingsToLearn, repliesSeen } from '../insights.js';
 import { drawDefence } from './defence.js';
 import { trainingTiles } from './home.js';
@@ -278,7 +279,7 @@ function lineViewer({ moves, fen, side }) {
       drawBoard({ element: board, fen: shown, last, arrows, flip: side === 'b' });
       page.querySelector('.mv').innerHTML =
         `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
-      drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast });
+      drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast, text });
       help.hidden = false;
       help.textContent = 'Fermer l’explication';
       return;
@@ -292,9 +293,12 @@ function lineViewer({ moves, fen, side }) {
     const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
     page.querySelector('.mv').innerHTML = last
       ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : `${line.note()} ${weakness}`))}${busy ? '' : more}`
-      : 'Touche ▶ pour dérouler les coups.';
+      : 'Touche ⏯ pour dérouler les coups, ou ▶ pour aller un par un.';
     const noForward = busy || isOver;
     drawSteps(steps, {
+      isBusy: busy,
+      isPausePoint: isAtEnd, // la variante est finie : ⏯ ou ▶ continue avec le moteur
+      text: isBeyond ? '' : line.note(),
       noBack: busy || !line.index,
       noForward,
       noLast: noForward || line.index === line.count,

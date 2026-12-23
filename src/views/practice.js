@@ -8,7 +8,8 @@ import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { recordReview, reviewOf } from '../data/progress.js';
-import { $, esc, plural, drawSteps, initSteps, stepTo } from '../dom.js';
+import { $, esc, plural } from '../dom.js';
+import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
 import { createWhy, explainTried } from '../chess/why.js';
 import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.js';
@@ -18,9 +19,9 @@ import { state } from '../state.js';
 import { startTraining } from './play.js';
 import { capital, spoken } from '../chess/words.js';
 
-const REPLY_DELAY = 550;
+const REPLY_DELAY = 650;
 const LEAD = 2; // derniers coups rejoués avant l'exercice
-const LEAD_DELAY = 900; // temps pour voir chaque coup rejoué avant l'exercice
+const LEAD_DELAY = 1200; // temps pour voir chaque coup rejoué avant l'exercice
 const PASS_RATE = 0.7; // part de réussites pour valider une leçon
 
 /**
@@ -681,17 +682,19 @@ const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openin
 const button = (action, text, className = '', isDisabled = false) =>
   `<button data-act="${action}" class="${className}"${isDisabled ? ' disabled' : ''}>${text}</button>`;
 
-/** État de ⏮ ◀ ▶ ⏭ à chaque étape de l'exercice. */
+/** État de ⏮ ◀ ⏯ ▶ ⏭ à chaque étape de l'exercice. */
 function stepsState() {
   const { mode, back, why } = session;
-  if (mode === 'why') return { noBack: why.isFirst, noForward: why.isLast };
-  if (mode === 'lead') return { noBack: true };
+  if (mode === 'why') return { noBack: why.isFirst, noForward: why.isLast, text: why.step.text };
+  if (mode === 'lead') return { noBack: true, canPlay: false };
   const { busy, isOver, index, count } = session.follow || {};
   const isFollowing = mode === 'follow';
   const isBusy = mode === 'wait' || (isFollowing && busy);
   // Une fois la réponse connue, ▶ déroule la suite.
   const hasMore = isFollowing ? !isOver : canFollow();
   return {
+    isBusy,
+    rewind: Math.min(LEAD, pastMoves().length), // ⏯ remontre ce qui vient d'arriver
     noBack: isBusy || (back === pastMoves().length && !(isFollowing && index)),
     noForward: isBusy || (!back && !hasMore),
     noLast: isBusy || (!back && !(isFollowing && index < count)),
@@ -848,7 +851,7 @@ export function initPracticeView(openAt) {
     hint,
     now: () => browse(0),
     skip: skipLead,
-    follow: () => follow(),
+    follow: () => startAutoplay($('xSteps')), // ▶ ouvre la suite, puis elle se déroule
     why: openWhy,
     whyClose: closeWhy,
     rival: openRival,
