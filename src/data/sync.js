@@ -64,8 +64,11 @@ export async function refresh({ isRetry = false } = {}) {
   running = false;
 
   const fresh = [...games.values()].filter((game) => !known.has(game.id)).sort(byDate);
+  // Délai réel de chess.com, essais compris : utile pour savoir à quoi s'attendre.
+  const wait = known.size && fresh.length ? Math.round((Date.now() - fresh[0].end) / 60_000) : 0;
+  const lag = wait > 0 && wait < 120 ? `, reçue ${wait} min après la fin` : '';
   const count = fresh.length ? `${fresh.length} nouvelle${plural(fresh.length)}` : 'Rien de nouveau';
-  setSyncMessage(error ? error.message : `${count}, vérifié à ${formatTime(Date.now())}.`);
+  setSyncMessage(error ? error.message : `${count}${lag}, vérifié à ${formatTime(Date.now())}.`);
   if (fresh.length) {
     emit('games');
     if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement

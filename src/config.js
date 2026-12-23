@@ -39,7 +39,8 @@ export const ANALYSIS = { depth: 16, movetime: 450 };
 export const SYNC = {
   minInterval: 60_000, // chess.com garde sa réponse 60 s : demander plus tôt ne sert à rien
   timeout: 45_000, // une requête sans réponse est abandonnée
-  retryMinutes: [1, 2, 4, 8, 15, 30], // nouveaux essais tant que l'écran reste allumé
+  // Nouveaux essais tant que l'écran reste allumé. Serrés pendant 20 minutes : c'est là qu'on attend sa partie.
+  retryMinutes: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 5, 10, 15, 30],
   fillDelay: 30_000, // entre deux mois d'historique ou deux adversaires
   maxMonths: 24, // historique lu au plus pour les autres joueurs
   firstMonths: 3, // mois lus d'affilée au premier lancement, tant qu'il y a peu de parties

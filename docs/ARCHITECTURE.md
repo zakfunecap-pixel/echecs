@@ -93,6 +93,8 @@ L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà prov
 - Au premier 403 ou 429, tout s'arrête pendant 6 heures. **Ne pas contourner cette pause.**
 - chess.com publie une partie terminée avec un délai variable : sa documentation annonce « at most once every 12 hours ». D'où « Partie tout juste finie ? Colle-la ici » sous l'heure de la dernière vérification. iOS n'a pas de `share_target`, et Safari ne partage pas ses données avec l'appli installée : un bouton Partager direct ou un lien depuis un raccourci ne peuvent donc pas remplacer le presse-papiers.
 
+- Mesuré le 23/12/2026 : une partie est arrivée 14 minutes après sa fin, avec des essais à 1, 3, 7 puis 15 minutes. L'appli essaie désormais chaque minute pendant dix minutes, puis toutes les deux minutes (`SYNC.retryMinutes`), et affiche le délai constaté.
+
 ## Plusieurs joueurs
 
 - `data/player.js` garde le pseudo dans `localStorage`. Au premier lancement, l'appli le demande et le vérifie sur chess.com (`findPlayer`). Changer de joueur recharge la page.
