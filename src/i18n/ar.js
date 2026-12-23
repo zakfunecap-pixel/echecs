@@ -215,6 +215,9 @@ export default {
   'Derrière {0}, {1} vise {2}. Si la pièce de devant bouge, tu es attaqué.':
     'خلف {0}، هناك {1} على خط {2}. إذا تحرّكت القطعة الأمامية، يبدأ الهجوم.',
   "Quitte cette ligne avant qu'elle ne s'ouvre.": 'اترك هذا الخط قبل أن يُفتح.',
+  '{0} et {1} visent ton pion en {2}. Seul ton roi le défend.':
+    '{0} و{1} يستهدفان بيدقك في {2}. لا يحميه إلا ملكك.',
+  'Défends ce pion avec une pièce, ou chasse une des deux.': 'احمِ هذا البيدق بقطعة، أو اطرد إحدى القطعتين.',
   "Sans {0}, c'est mat en {1}.": 'بدون {0}، كش مات في {1}.',
   'Garde cette pièce en place, ou défends la case {0} une deuxième fois.':
     'أبقِ هذه القطعة في مكانها، أو دافع عن الخانة {0} مرة ثانية.',

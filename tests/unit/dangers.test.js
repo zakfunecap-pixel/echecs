@@ -63,6 +63,18 @@ test('une seule pièce empêche le mat', () => {
   );
 });
 
+test('deux pièces l’une derrière l’autre visent un pion que seul le roi défend', () => {
+  const fen = (row) => `r1bq1rk1/ppp2ppp/${row}/3p4/3P4/2PB1N2/PPQ2PPP/R1B2RK1 b - - 0 1`;
+  const danger = first(fen('2n5'), 'b');
+  assert.equal(danger.type, 'siege');
+  assert.equal(
+    describeDanger(danger).text,
+    'Son fou et sa dame visent ton pion en h7. Seul ton roi le défend.',
+  );
+  assert.deepEqual(arrowsOf(danger), ['d3h7', 'c2h7']);
+  assert.deepEqual(dangersFor(fen('2n2n2'), 'b'), [], 'le cavalier défend h7');
+});
+
 test('au début de la partie, ou en échec, aucune alerte', () => {
   assert.deepEqual(dangersFor('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'w'), []);
   assert.deepEqual(dangersFor('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1', 'w'), []);

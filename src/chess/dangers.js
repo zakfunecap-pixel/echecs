@@ -7,6 +7,7 @@
 //   take     une pièce est déjà attaquée, et mal défendue
 //   behind   une pièce adverse en cache une autre : si elle s'écarte, le roi ou la dame est attaqué
 //   guard    une seule pièce empêche le mat : si elle bouge ou se fait prendre, c'est fini
+//   siege    deux pièces visent un pion à côté du roi, que lui seul défend
 //
 // Tout est lu sur l'échiquier, sans moteur : c'est immédiat, même hors ligne. Une menace n'est donnée que si
 // le mat ou l'attaque est vérifié en jouant les coups.
@@ -284,9 +285,31 @@ function guards(board, side) {
   return found;
 }
 
+/** Deux pièces sur le même pion, devant ou l'une derrière l'autre : le roi ne pourra pas reprendre. */
+function sieges(board, side) {
+  const rival = other(side);
+  const king = kingOf(board, side);
+  const found = [];
+  for (const [dx, dy] of RAYS.q) {
+    const last = shift(king, dx, dy);
+    const target = last && board.get(last);
+    if (target?.type !== 'p' || target.color !== side) continue;
+    if (attackersOf(board, last, side).some(({ type }) => type !== 'k')) continue;
+    const pieces = attackersOf(board, last, rival).filter(({ type }) => type !== 'k');
+    for (const piece of pieces.sort((a, b) => valueOf(a.type) - valueOf(b.type))) {
+      const helpers = helpersOf(board, piece, last);
+      if (!helpers.length) continue;
+      found.push({ type: 'siege', piece, last, target, helpers });
+      break;
+    }
+  }
+  return found;
+}
+
 // ---------- Tri ----------
 
 const QUIET_MATE = 6; // mat en préparation : passe après une tour perdue tout de suite, avant un cavalier
+const SHELTER = 2; // un pion perdu, et le roi à découvert
 const KEPT = 3;
 const MEMORY = 200;
 
@@ -295,6 +318,7 @@ function weightOf({ type, piece, target, targets, isBare }) {
   if (type === 'mate') return KING_VALUE;
   if (type === 'aim' || type === 'rank') return QUIET_MATE;
   if (type === 'take') return valueOf(target.type) - (isBare ? 0 : valueOf(piece.type));
+  if (type === 'siege') return SHELTER;
   if (type !== 'fork') return MIN_TARGET - (type === 'guard' ? 0.5 : 0.6);
   // Le roi doit bouger : c'est l'autre cible qui sera perdue.
   const [, second] = targets.map((one) => valueOf(one.type)).sort((a, b) => b - a);
@@ -318,6 +342,7 @@ function find(fen, side) {
         ...takes(board, side),
         ...guards(board, side),
         ...discoveries(board, side),
+        ...sieges(board, side),
       ];
   const sorted = found.sort((a, b) => weightOf(b) - weightOf(a));
   return [...new Map(sorted.reverse().map((danger) => [ideaOf(danger), danger])).values()]
@@ -403,6 +428,10 @@ export function describeDanger({ type, piece, first, last, helpers, targets, tar
       t`Sans ${placed(guard)}, c'est mat en ${last}.`,
       t`Garde cette pièce en place, ou défends la case ${last} une deuxième fois.`,
     ],
+    siege: () => [
+      t`${capital(his)} et ${helper} visent ton pion en ${last}. Seul ton roi le défend.`,
+      t`Défends ce pion avec une pièce, ou chasse une des deux.`,
+    ],
   }[type]();
   return { title, text, advice };
 }
@@ -422,5 +451,6 @@ export function dangerArrows({ type, piece, first, last, helpers, targets, targe
     take: () => [arrow(piece.square, target.square)],
     behind: () => [arrow(piece.square, target.square)],
     guard: () => [arrow(piece.square, last), ...support()],
+    siege: () => [arrow(piece.square, last), ...support()],
   }[type]();
 }
