@@ -1,11 +1,11 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
+import { START_FEN } from '../chess/analysis.js';
 import { paceText } from '../chess/pace.js';
 import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.js';
 import { createWhy } from '../chess/why.js';
-import { createContinuation } from '../chess/continuation.js';
 import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
 import { ENOUGH_GAMES } from '../chess/repertoire.js';
@@ -13,13 +13,30 @@ import { LESSONS } from '../chess/themes.js';
 import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, moveChips, esc, plural } from '../dom.js';
+import { t } from '../i18n.js';
+import { createMoveInput } from '../moveInput.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { insights, openingsToLearn, repliesSeen } from '../insights.js';
 import { drawDefence } from './defence.js';
+import {
+  arrowsIn,
+  describeExploration,
+  drawExploration,
+  drawTools,
+  isCurrent,
+  moveIn,
+  openExploration,
+  pauseOnTouch,
+  playIn,
+  positionIn,
+  runTool,
+  stepsIn,
+  turnIn,
+} from './explorer.js';
 import { trainingTiles } from './home.js';
 import { startTraining } from './play.js';
 import { link } from './progress.js';
-import { capital, spoken } from '../chess/words.js';
+import { spoken } from '../chess/words.js';
 
 const percent = (value) => `${Math.round(100 * value)} %`;
 
@@ -264,72 +281,122 @@ export async function drawOpening(id) {
 }
 
 /**
- * Échiquier avec « coup précédent / suivant », prolongé par les meilleurs coups du moteur.
- * @param {{moves: object[], fen?: string, side: 'w'|'b'}} options
+ * Échiquier libre dans une page : il part d'une variante connue, ou d'une simple position, et continue avec
+ * le moteur aussi loin qu'on veut. On peut y jouer les deux camps.
+ * @param {object} options
+ * @param {object[]} [options.moves] variante connue
+ * @param {string} [options.fen] position de départ
+ * @param {'w'|'b'} options.side camp de l'utilisateur
+ * @param {() => boolean} [options.isFlipped] vu du côté des noirs
+ * @param {(line: object) => void} [options.onDraw] appelé après chaque dessin
+ * @param {object} [options.setup] autres réglages de createExploration
  */
-function lineViewer({ moves, fen, side }) {
-  const draw = () => {
+export function lineViewer({
+  moves = [],
+  fen = START_FEN,
+  side,
+  isFlipped = () => side === 'b',
+  onDraw = () => {},
+  setup = {},
+}) {
+  let input = null;
+  let element = null; // échiquier de la page, recréé à chaque ouverture
+  let why = null; // explication du coup adverse, ouverte à la demande
+
+  function prepare(board, steps, tools) {
+    element = board;
+    input = createMoveInput(board, {
+      position: () => positionIn(line),
+      side: () => (why ? null : turnIn(line)),
+      onMove: (move) => playIn(line, move),
+      redraw: draw,
+    });
+    pauseOnTouch(board, () => line);
+    initSteps(steps, walk, () => !why && runTool(line, 'line'));
+    tools.onclick = (event) => {
+      input.reset();
+      runTool(line, event.target.closest('button')?.dataset.act);
+    };
+  }
+
+  function walk(step) {
+    input.reset();
+    if (why) why.goTo(stepTo(step, why.index, why.count));
+    else moveIn(line, step);
+  }
+
+  function draw() {
     const page = $('page');
-    const board = page.querySelector('[data-board]');
-    if (!board) return; // l'écran a changé pendant la recherche
-    const bar = page.querySelector('.chances');
-    const steps = page.querySelector('.movebar');
-    const [help] = page.querySelectorAll('[data-act=rival]');
-    initSteps(steps, (step) => actions[step]());
+    const board = page.querySelector('.demo .bd');
+    if (!board || !line || !isCurrent(line)) return; // l'écran a changé pendant la recherche
+    const [bar, steps, tools] = ['.chances', '.movebar', '.tools'].map((name) => page.querySelector(name));
+    const help = page.querySelector('.demo [data-act=rival]');
+    if (element !== board) prepare(board, steps, tools);
+    tools.hidden = Boolean(why);
     if (why) {
       const { arrows, last, fen: shown, title, text } = why.step;
       drawChances(bar, shown);
-      drawBoard({ element: board, fen: shown, last, arrows, flip: side === 'b' });
+      drawBoard({ element: board, fen: shown, last, arrows, flip: isFlipped() });
       page.querySelector('.mv').innerHTML =
         `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
       drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast, text });
       help.hidden = false;
-      help.textContent = 'Fermer l’explication';
+      help.textContent = t`Fermer l’explication`;
       return;
     }
-    const { last, upcoming, isBeyond, isAtEnd, isOver, busy, error } = line;
-    help.hidden = busy || !last || last.color === side;
-    help.textContent = 'Et son coup ?';
-    const weakness = last && last.color !== side ? weaknessOf(last) : '';
-    drawChances(bar, line.fen);
-    drawBoard({ element: board, fen: line.fen, last, arrow: upcoming, flip: side === 'b' });
-    const tag = isBeyond ? '<span class="tag">La suite, avec les meilleurs coups</span><br>' : '';
-    const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
-    page.querySelector('.mv').innerHTML = last
-      ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : `${line.note()} ${weakness}`))}${busy ? '' : more}`
-      : 'Touche ⏯ pour dérouler les coups, ou ▶ pour aller un par un.';
-    const noForward = busy || isOver;
-    drawSteps(steps, {
-      isBusy: busy,
-      isPausePoint: isAtEnd, // la variante est finie : ⏯ ou ▶ continue avec le moteur
-      text: isBeyond ? '' : line.note(),
-      noBack: busy || !line.index,
-      noForward,
-      noLast: noForward || line.index === line.count,
-    });
-  };
-  const line = createContinuation({ fen, moves, side, onChange: draw });
-  let why = null; // explication du coup adverse, ouverte à la demande
-  const walk = (step) => (why ? why.goTo(stepTo(step, why.index, why.count)) : null);
-  const actions = {
-    first: () => (why ? walk('first') : line.goTo(0)),
-    prev: () => (why ? walk('prev') : line.goTo(line.index - 1)),
-    next: () => (why ? walk('next') : line.next()),
-    last: () => (why ? walk('last') : line.goTo(line.count)),
-  };
+    const { index, status } = line;
+    const known = knownIn(line);
+    const last = line.steps[index - 1];
+    const isTheirs = last?.by === 'line' && last.color !== side;
+    help.hidden = !known || !isTheirs || status === 'line';
+    help.textContent = t`Et son coup ?`;
+    drawExploration(line, { board, bar, flip: isFlipped() });
+    input.decorate();
+    drawSteps(steps, stepsIn(line));
+    drawTools(tools, line);
+    page.querySelector('.mv').innerHTML = textOf(last, isTheirs);
+    onDraw(line);
+  }
+
+  /** Coups de la variante. Sur l'échiquier libre, ceux gardés de la dernière fois n'en sont pas une. */
+  const knownIn = ({ known, isNeutral }) => (isNeutral ? 0 : known);
+
+  function textOf(last, isTheirs) {
+    const { index, isOver } = line;
+    const known = knownIn(line);
+    if (known && !last)
+      return t`Touche ⏯ pour dérouler les coups, ▶ pour aller un par un, ou joue toi-même.`;
+    const { title, mark, color, text, note } = describeExploration(line);
+    const isBeyond = known && last?.by === 'line' && !last.isGiven;
+    const parts = [
+      isBeyond && `<span class="tag">${t`La suite, avec les meilleurs coups`}</span><br>`,
+      arrowLegend(arrowsIn(line)),
+      `<strong>${esc(title)}</strong>`,
+      mark && `<span class="${color}">${mark}</span>`,
+      esc(text),
+      isTheirs && weaknessOf(last) && esc(weaknessOf(last)),
+      last?.isGiven && last.isFound && `<strong class="good">${t`Bien joué, c’est le coup prévu.`}</strong>`,
+      last?.isGiven && index === known && !isOver && t`Fin de la variante : la suite vient du moteur.`,
+      last && last.by !== 'line' && note && `<strong>${esc(note)}</strong>`,
+      last?.by === 'line' && isOver && `<strong>${esc(note)}</strong>`,
+    ];
+    return parts.filter(Boolean).join(' ');
+  }
+
   /** « Et son coup ? » : ouvre ou ferme l'explication. La variante reste où elle était. */
-  const rival = async () => {
+  async function rival() {
     if (why) {
       why = null;
       draw();
       return;
     }
-    const move = line.last;
+    const shown = line.index;
+    const move = line.steps[shown - 1];
     const faced = facedIn(await repliesSeen(), move);
-    if (why || line.last !== move) return;
+    if (why || line.index !== shown) return;
     const opened = createWhy({
       explain: explainRival,
-      loading: 'Et son coup ?',
+      loading: t`Et son coup ?`,
       fen: move.after,
       last: move,
       move,
@@ -339,21 +406,24 @@ function lineViewer({ moves, fen, side }) {
     });
     why = opened;
     draw();
-  };
-  loadRatings().then(draw);
+  }
+
+  const line = openExploration(fen, side, () => draw(), { moves, ...setup });
+  if (moves.length) loadRatings().then(draw);
   const html = `
     <div class="card demo">
       <div>
-        <div class="chances" role="img" aria-label="Chances de gagner"></div>
-        <div class="bd" data-board></div>
-        <div class="movebar" role="group" aria-label="Parcourir les coups"></div>
+        <div class="chances" role="img" aria-label="${t`Chances de gagner`}"></div>
+        <div class="bd"></div>
+        <div class="movebar" role="group" aria-label="${t`Parcourir les coups`}"></div>
+        <div class="tools two"></div>
       </div>
       <div>
         <p class="mv"></p>
-        <button class="wide" style="margin-top:12px" data-act="rival" hidden>Et son coup ?</button>
+        <button class="wide" style="margin-top:12px" data-act="rival" hidden></button>
       </div>
     </div>`;
-  return { html, draw, actions: { rival } };
+  return { html, draw, line, actions: { rival } };
 }
 
 /** @param {string} key « <ouverture>/<numéro de variante> » */

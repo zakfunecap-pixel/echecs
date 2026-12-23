@@ -1,17 +1,15 @@
-// Essai de coups à partir d'une position : l'utilisateur joue et chaque coup est noté, ou le moteur
-// déroule la meilleure suite. Les deux se mélangent librement dans une seule ligne de coups.
+// Échiquier libre : l'utilisateur joue pour les deux camps et chaque coup est noté, ou le moteur déroule la
+// meilleure suite. Les deux se mélangent dans une seule ligne de coups, qui peut partir d'une variante connue.
 import { Chess } from '../../vendor/chess.js';
-import { PACE } from '../config.js';
+import { PACE, readingTime } from '../config.js';
 import { finalEvaluation, fromUci, gradeMove } from './analysis.js';
-import { evaluate } from './engine.js';
+import { analysisOf } from './evaluations.js';
+import { positionKey } from './openings.js';
+import { savedSuite } from './suites.js';
 
 const REPLY_DELAY = 650; // ms, pour laisser le temps de lire l'avis
-const MAX_AUTO = 16; // coups déroulés d'affilée ; un nouvel appui continue
-
-const evaluateFen = async (fen) => {
-  const known = finalEvaluation(fen);
-  return known ? { ...known, over: true, best: '', pv: [] } : evaluate(fen);
-};
+const ARROWS_DELAY = 2400; // ms après un coup faible : le temps de voir la flèche rouge et la verte
+const MAX_AUTO = 300; // garde-fou : la suite se déroule jusqu'au bout de la partie, ou jusqu'à un appui
 
 const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 
@@ -19,30 +17,57 @@ const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
  * Un coup de la ligne : ceux de chess.js, avec { uci, n, mine } et
  *   by    'user' (joué par l'utilisateur), 'reply' (réponse à son coup) ou 'line' (ligne de l'ordinateur)
  *   kind, text, w0, w1, best   note du coup, pour ceux de l'utilisateur, une fois le moteur passé
+ *   note      texte écrit d'avance, pour une variante connue
+ *   isGiven   vient de la variante connue ; isFound : l'utilisateur l'a joué lui-même
  *
  * @param {string} start position de départ
- * @param {'w'|'b'} side camp de l'utilisateur
+ * @param {'w'|'b'} camp camp de l'utilisateur
  * @param {() => void} onChange appelé à chaque changement à afficher
  * @param {object} [options]
  * @param {string} [options.title] ce que montre la ligne de l'ordinateur ; elle est alors chargée d'avance
  * @param {object} [options.evaluation] avis déjà connu sur la position de départ
+ * @param {object[]} [options.moves] variante connue : coups de chess.js, avec `note` s'il y a un texte
+ * @param {number} [options.index] coups de cette variante déjà joués à l'ouverture
+ * @param {boolean} [options.autoReply] l'ordinateur répond pour l'adversaire
+ * @param {boolean} [options.isGraded] false : ni note ni moteur, pour jouer à deux
+ * @param {boolean} [options.isNeutral] personne n'a de camp attitré : « ton coup » est celui qu'on vient de jouer
  */
-export function createExploration(start, side, onChange, { title = '', evaluation = null } = {}) {
+export function createExploration(
+  start,
+  camp,
+  onChange,
+  {
+    title = '',
+    evaluation = null,
+    moves: given = [],
+    index: first = 0,
+    autoReply: replies = true,
+    isGraded = true,
+    isNeutral = false,
+  } = {},
+) {
+  let side = camp; // change seulement sur un échiquier neutre
   const evaluations = new Map(evaluation ? [[start, evaluation]] : []); // par FEN
   let steps = [];
   let index = 0; // coups joués à l'endroit affiché
   let saved = null; // ligne de l'ordinateur quittée pour essayer autre chose : { steps, index }
   let status = ''; // '', 'grading' (note un coup), 'reply' (l'ordinateur répond), 'line' (la suite se déroule), 'step'
   let error = '';
-  let autoReply = true;
+  let autoReply = replies;
   let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 
   const fen = () => (index ? steps[index - 1].after : start);
   const turn = () => fen().split(' ')[1];
-  const isOver = () => Boolean(finalEvaluation(fen()));
+  /** Troisième passage par la même position : la partie serait nulle, et le moteur tournerait en rond. */
+  function isRepeated() {
+    const key = positionKey(fen());
+    const seen = [start, ...steps.slice(0, index).map((step) => step.after)];
+    return seen.filter((position) => positionKey(position) === key).length > 2;
+  }
+  const isOver = () => Boolean(finalEvaluation(fen())) || isRepeated();
 
   async function evaluationOf(position) {
-    if (!evaluations.has(position)) evaluations.set(position, await evaluateFen(position));
+    if (!evaluations.has(position)) evaluations.set(position, await analysisOf(position));
     return evaluations.get(position);
   }
 
@@ -50,7 +75,8 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
   function add(move, by) {
     const played = new Chess(fen()).move(move);
     const n = +played.before.split(' ')[5];
-    const step = Object.assign(played, { uci: played.lan, n, mine: played.color === side, by });
+    const step = Object.assign(played, { uci: played.lan, n, by });
+    step.mine = isNeutral ? by === 'user' : step.color === side;
     steps = [...steps.slice(0, index), step];
     index++;
     return step;
@@ -79,9 +105,25 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
    * @returns le coup, avec sa note si le moteur a répondu
    */
   async function play(move) {
+    const expected = steps[index];
+    if (expected?.by === 'line' && expected.uci === move.from + move.to + (move.promotion || '')) {
+      // Le coup prévu : on avance dans la ligne, et l'adversaire y répond.
+      expected.isFound = true;
+      index++;
+      begin('');
+      onChange();
+      reply();
+      return expected;
+    }
     const isOnLine = [steps[index - 1], steps[index]].some((step) => step?.by === 'line');
-    if (isOnLine) saved = { steps, index };
+    // La variante connue reste celle où l'on revient, même après un détour par une autre ligne.
+    if (isOnLine && !saved?.isGiven) saved = { steps, index, isGiven: Boolean(steps[0].isGiven) };
     const step = add(move, 'user');
+    if (!isGraded) {
+      begin('');
+      onChange();
+      return step;
+    }
     const my = begin('grading');
     onChange();
     try {
@@ -99,11 +141,20 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
 
   /** Fait jouer l'adversaire, si c'est à lui et si la réponse automatique est active. */
   async function reply(by = 'reply') {
-    if (!autoReply || index < steps.length || turn() === side || isOver()) return;
+    const upcoming = steps[index];
+    if (!autoReply || (upcoming && upcoming.by !== 'line') || turn() === side || isOver()) return;
     const my = begin('reply');
     onChange();
+    if (upcoming) {
+      await wait(REPLY_DELAY);
+      if (my !== token) return;
+      index++;
+      end(my);
+      return;
+    }
     try {
-      const [{ best }] = await Promise.all([evaluationOf(fen()), wait(REPLY_DELAY)]);
+      const delay = steps[index - 1]?.text ? ARROWS_DELAY : REPLY_DELAY;
+      const [{ best }] = await Promise.all([evaluationOf(fen()), wait(delay)]);
       if (my !== token) return;
       add(fromUci(best), by);
       evaluationOf(fen()).then(onChange, () => {}); // pour la barre, et pour noter plus vite le coup suivant
@@ -117,9 +168,12 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
   async function advance(my) {
     if (steps[index]?.by === 'line') index++;
     else {
-      const { best } = await evaluationOf(fen());
+      const suite = await savedSuite(fen());
+      const { best } = suite ? {} : await evaluationOf(fen());
       if (my !== token) return;
-      add(fromUci(best), 'line');
+      const target = index + 1;
+      for (const uci of suite || [best]) add(fromUci(uci), 'line');
+      index = target;
     }
     evaluationOf(fen()).then(onChange, () => {});
     onChange();
@@ -134,6 +188,8 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
         const pace = wait(PACE);
         await advance(my);
         await pace;
+        const { note = '', isGiven } = steps[index - 1] || {};
+        if (isGiven && note && my === token) await wait(readingTime(note) - PACE);
       }
       end(my);
     } catch (reason) {
@@ -165,11 +221,12 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
   function pause() {
     begin('');
     onChange();
-    reply('line');
+    if (index === steps.length) reply('line');
   }
 
   /** Reprend le dernier coup de l'utilisateur, et la réponse qui l'a suivi. */
   function undo() {
+    if (steps[index - 1]?.by === 'line') return goTo(index - 1); // la ligne reste entière
     begin('');
     do index = Math.max(0, index - 1);
     while (index && autoReply && turn() !== side);
@@ -188,22 +245,26 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
 
   function toggleAutoReply() {
     autoReply = !autoReply;
+    if (isNeutral) side = turn(); // l'ordinateur prend l'autre camp
     begin('');
     onChange();
     reply();
   }
 
   // La suite déjà connue est là dès le départ : on peut la lire en entier et y sauter.
-  if (title && evaluation) {
-    for (const uci of evaluation.pv) add(fromUci(uci), 'line');
-    index = 0;
+  for (const move of given) {
+    Object.assign(add(fromUci(move.lan || move.uci), 'line'), { isGiven: true, note: move.note });
   }
+  if (!given.length && title && evaluation) for (const uci of evaluation.pv) add(fromUci(uci), 'line');
+  index = first;
 
   // Évalue la position de départ tout de suite : la barre est juste et le premier avis vient plus vite.
-  evaluationOf(start).then(onChange, () => {});
+  if (isGraded) evaluationOf(fen()).then(onChange, () => {});
 
   return {
-    side,
+    get side() {
+      return side;
+    },
     title,
     get steps() {
       return steps;
@@ -232,6 +293,14 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
     get canGoBackToLine() {
       return Boolean(saved);
     },
+    /** La ligne quittée est-elle la variante connue, et non une suite du moteur ? */
+    get isLineGiven() {
+      return Boolean(saved?.isGiven);
+    },
+    /** Nombre de coups de la variante connue. */
+    known: given.length,
+    isGraded,
+    isNeutral,
     evaluation: (position = fen()) => evaluations.get(position),
     play,
     reply,

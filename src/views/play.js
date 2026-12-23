@@ -18,9 +18,11 @@ import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
 import { isFun, react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
+import { t } from '../i18n.js';
 import { repliesSeen } from '../insights.js';
 import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
+import { createOverlay, playIn, positionIn, turnIn } from './explorer.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
@@ -143,6 +145,7 @@ function save() {
 
 function clearHints() {
   token++;
+  free.close();
   note = '';
   arrow = null;
   input.reset();
@@ -361,11 +364,38 @@ function toGame(outcome, reason) {
 // ---------- Affichage ----------
 
 const input = createMoveInput($('pBoard'), {
-  position: () => table.chess,
-  side: () => (isMyTurn() && !back ? table.side : null),
-  onMove: playMove,
+  position: () => (free.isOpen ? positionIn(free.current) : new Chess(table.shown)),
+  side: () => {
+    if (!table) return null;
+    if (free.isOpen) return turnIn(free.current);
+    if (isMyTurn() && !back) return table.side;
+    // Partie finie, ou coup d'avant affiché : on y essaie ce qu'on veut, sans toucher à la partie.
+    return table.result || back ? table.shown.split(' ')[1] : null;
+  },
+  onMove: (move) => {
+    if (free.isOpen) playIn(free.current, move);
+    else if (isMyTurn() && !back) playMove(move);
+    else playIn(explore(), move);
+  },
   redraw: () => draw(),
 });
+
+// Échiquier libre par-dessus la partie : elle attend, intacte.
+const free = createOverlay(
+  { board: $('pBoard'), bar: $('pBar'), steps: $('pSteps'), panel: $('pFree'), tools: $('pTools') },
+  { quit: t`Revenir à la partie`, redraw: () => draw() },
+);
+
+/** Ouvre l'échiquier libre sur la position affichée. Avec l'avis du moteur, la partie compte comme aidée. */
+function explore() {
+  const { chess, start, side } = table;
+  if (!table.result && !table.isHelped) {
+    table.isHelped = true;
+    save();
+  }
+  const moves = chess.history({ verbose: true });
+  return free.open({ fen: start, side, moves, index: moves.length - back });
+}
 
 function show() {
   $('setup').hidden = Boolean(table);
@@ -430,6 +460,14 @@ function draw() {
   const history = chess.history({ verbose: true });
   const last = history[history.length - back - 1];
   const fen = back ? history[history.length - back].before : chess.fen();
+  table.shown = fen;
+  $('pSide').hidden = free.isOpen;
+  $('pFree').hidden = !free.isOpen;
+  if (free.isOpen) {
+    free.draw();
+    input.decorate();
+    return;
+  }
   drawChances($('pBar'), fen);
   drawBoard({
     element: $('pBoard'),
@@ -457,6 +495,7 @@ function draw() {
   $('pHint').disabled = !isMyTurn();
   $('pResign').hidden = Boolean(result);
   $('pReview').hidden = !saved;
+  $('pTry').disabled = !result && !isMyTurn();
   $('pAgain').hidden = !result || !table.exercise;
   $('pLevel').hidden = Boolean(table.exercise);
   $('pLevel').innerHTML = stepper(table.level);
@@ -508,10 +547,15 @@ export async function initPlayView() {
   const browse = (step) => {
     const count = table.chess.history().length;
     input.reset();
+    if (free.isOpen) return free.step(step);
     back = count - stepTo(step, count - back, count);
     draw();
   };
-  initSteps($('pSteps'), browse);
+  initSteps($('pSteps'), browse, free.togglePlay);
+  $('pTry').onclick = () => {
+    explore();
+    draw();
+  };
   $('pNow').onclick = () => browse('last');
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;

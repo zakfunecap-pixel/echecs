@@ -1,26 +1,14 @@
 // Lecture d'une variante coup par coup, prolongée par les meilleurs coups du moteur.
 //
-// Les suites des ouvertures et des leçons sont calculées d'avance (tools/make-suites.mjs) : elles
-// s'affichent tout de suite. Au-delà, le moteur du téléphone cherche les coups suivants à la demande.
-import { SUITES_URL } from '../config.js';
+// Les coups sont seulement lus ici. Pour en jouer, voir explore.js.
 import { finalEvaluation, playLine, START_FEN } from './analysis.js';
 import { evaluate } from './engine.js';
 import { describeMove } from './lines.js';
 import { positionKey } from './openings.js';
+import { savedSuite } from './suites.js';
 
 const MAX_SUITE = 40;
 const SURE_MOVES = 4; // au-delà, la fin d'une suite du moteur est moins fiable : on relance la recherche
-
-let suites = null;
-async function savedSuite(fen) {
-  suites ||= fetch(SUITES_URL)
-    .then((response) => (response.ok ? response.json() : {}))
-    .catch(() => {
-      suites = null; // hors ligne : nouvel essai la prochaine fois
-      return {};
-    });
-  return (await suites)[positionKey(fen)]?.split(' ');
-}
 
 /**
  * @param {object} options
@@ -70,8 +58,14 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
     get isAtEnd() {
       return index === known.length;
     },
+    /** Partie finie, ou troisième passage par la même position : le moteur tournerait en rond. */
     get isOver() {
-      return Boolean(finalEvaluation(line.fen));
+      const key = positionKey(line.fen);
+      const seen = moves.slice(0, index).filter(({ after }) => positionKey(after) === key);
+      return Boolean(finalEvaluation(line.fen)) || seen.length > 2;
+    },
+    get moves() {
+      return moves;
     },
     note,
     next,

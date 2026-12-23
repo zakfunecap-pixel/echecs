@@ -167,15 +167,14 @@ export async function findProblem({ id, pack }) {
 }
 
 /** Un problème au format des exercices ; `last` est le coup de l'adversaire juste avant. */
-export function toExercise({ fen, moves }) {
+export function toExercise({ id, fen, moves }) {
   const chess = new Chess(fen);
   const last = chess.move(fromUci(moves[0]));
-  return { fen: chess.fen(), line: moves.slice(1), last };
+  return { id, fen: chess.fen(), line: moves.slice(1), last };
 }
 
-/** Problèmes de plus en plus durs, pour la série éclair. */
-export async function risingProblems(rating, count, random = Math.random) {
-  const seen = new Set();
+/** Problèmes de plus en plus durs, pour la série éclair, sans ceux déjà vus (`seen`). */
+export async function risingProblems(rating, count, seen = new Set(), random = Math.random) {
   const list = [];
   for (let i = 0; i < count; i++) {
     const problem = await pickProblem({ rating: rating + i * 20, seen }, random);

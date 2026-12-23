@@ -2,6 +2,7 @@
 import { player } from './player.js';
 import { parseGame, readPaste } from '../chess/analysis.js';
 import { analyses, emit, games, trainingGames } from '../state.js';
+import { packAnalysis, unpackAnalysis } from './compact.js';
 import { storage } from './storage.js';
 
 // Signature (joueurs et coups) de chaque partie, pour repérer une partie collée puis lue sur chess.com.
@@ -51,7 +52,7 @@ export async function addPastedGames(text) {
 
 export function saveAnalysis(id, analysis) {
   analyses.set(id, analysis);
-  storage.set(`an/${id}`, analysis);
+  storage.set(`an/${id}`, packAnalysis(analysis));
   emit('analysis', id);
 }
 
@@ -62,7 +63,12 @@ export function saveTrainingGame(game) {
 
 /** Recharge tout ce qui est enregistré sur l'appareil. */
 export async function loadStored() {
-  for (const [id, analysis] of await storage.all('an/')) analyses.set(id, analysis);
+  for (const [id, stored] of await storage.all('an/')) {
+    const analysis = unpackAnalysis(stored);
+    if (!analysis) continue;
+    analyses.set(id, analysis);
+    if (stored.evs) storage.set(`an/${id}`, packAnalysis(analysis)); // ancienne forme, quatre fois plus lourde
+  }
   for (const [, month] of await storage.all('mois/')) month.pgns.forEach(addGame);
   for (const [id, game] of await storage.all('ordi/')) trainingGames.set(id, game);
 }

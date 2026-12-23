@@ -8,6 +8,7 @@ import { createContinuation } from '../chess/continuation.js';
 import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
+import { forgetSession, resumeSession, saveSession } from '../data/savedSession.js';
 import { recordReview, reviewOf } from '../data/progress.js';
 import { $, esc, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
@@ -18,8 +19,10 @@ import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.j
 import { repliesSeen } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
+import { createOverlay, playIn, positionIn, turnIn } from './explorer.js';
 import { startTraining } from './play.js';
 import { capital, spoken } from '../chess/words.js';
+import { t } from '../i18n.js';
 
 const REPLY_DELAY = 650;
 const LEAD = 2; // derniers coups rejoués avant l'exercice
@@ -49,13 +52,18 @@ export async function openPractice(source, redo = false) {
   const my = token;
   $('xPanel').innerHTML = '<p>Préparation…</p>';
   $('xButtons').innerHTML = $('xBoard').innerHTML = '';
-  const created = await createSession(source, redo).catch(() => null);
+  const resumed = redo ? null : await resumeSession(source).catch(() => null);
+  const created = resumed || (await createSession(source, redo).catch(() => null));
   if (my !== token) return '';
   $('xBar').hidden = $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
   if (created?.isAllDone) {
     $('xPanel').innerHTML = `
       <h2 class="good">Tout est fait, bravo !</h2>
-      <p>Les exercices réussis ne reviennent plus. Ceux que tu as ratés reviendront à partir de demain.</p>`;
+      <p>${
+        created.isRevision
+          ? 'Tu sais ces variantes. Elles reviendront dans quelques jours, pour ne pas les oublier.'
+          : 'Les exercices réussis ne reviennent plus. Ceux que tu as ratés reviendront à partir de demain.'
+      }</p>`;
     $('xButtons').innerHTML =
       button('problems', 'Faire des problèmes', 'main') + button('redo', 'Tout refaire');
     pending = source;
@@ -67,13 +75,14 @@ export async function openPractice(source, redo = false) {
       <p>Il faut d'abord des parties analysées, ou une connexion pour charger les exercices.</p>`;
     return created?.title || 'Entraînement';
   }
-  session = { ...created, name: created.title, source, index: 0, right: 0, saved: [] };
+  session = { index: 0, right: 0, saved: [], ...created, name: created.title, source };
   startItem();
   return created.title;
 }
 
 export function closePractice() {
   token++;
+  free.close();
   session = null;
 }
 
@@ -81,6 +90,9 @@ export function closePractice() {
 
 function startItem() {
   token++;
+  free.close();
+  if (session.isRestored) session.isRestored = false;
+  else saveSession(session);
   input.reset();
   const { kind, fen, history } = item();
   Object.assign(session, {
@@ -164,12 +176,17 @@ function goToItem(index) {
   const { mode, modeBefore, saved } = session;
   if (mode !== 'end') {
     const isDone = /done|follow/.test(mode === 'why' ? modeBefore : mode);
-    saved[session.index] = { isDone, ...Object.fromEntries(KEPT.map((key) => [key, session[key]])) };
+    saved[session.index] = {
+      ...saved[session.index],
+      isDone,
+      ...Object.fromEntries(KEPT.map((key) => [key, session[key]])),
+    };
   }
   token++;
+  free.close();
   input.reset();
   session.index = index;
-  if (saved[index]?.isDone) {
+  if (saved[index]?.isDone && saved[index].chess) {
     Object.assign(session, saved[index], { mode: 'done', back: 0, follow: null, why: null });
     draw();
   } else startItem();
@@ -253,16 +270,25 @@ function finishItem(title, text) {
     text: [text, habitText()].filter(Boolean).join(' '),
     arrow: null,
   });
-  if (session.clean) session.right++;
+  const { index, saved } = session;
+  if (session.clean && !saved[index]?.isDone) session.right++;
   recordReview(item().id, session.clean);
+  saved[index] = { ...saved[index], isDone: true, clean: session.clean, isNew: true };
+  saveSession(session);
   draw();
 }
+
+/** Un exercice a-t-il été fini depuis la reprise ? */
+const doneNow = () => session.saved.some((entry) => entry?.isDone && entry.isNew);
 
 const skippedItems = () => session.items.map((_, i) => i).filter((i) => !session.saved[i]?.isDone);
 
 function next() {
-  if (session.index + 1 < session.items.length) {
-    goToItem(session.index + 1);
+  let target = session.index + 1;
+  // Après une reprise, les exercices déjà faits avant la pause ne sont pas redemandés.
+  while (session.saved[target]?.isDone && !session.saved[target].chess) target++;
+  if (target < session.items.length) {
+    goToItem(target);
     return;
   }
   goToItem(session.index); // garde l'état du dernier exercice
@@ -270,6 +296,7 @@ function next() {
   const { right, items, lessonId, isFinished } = session;
   if (lessonId && !isFinished) recordReview(`lecon/${lessonId}`, right / items.length >= PASS_RATE);
   const skipped = skippedItems().length;
+  if (!skipped) forgetSession(session.source);
   session.mode = 'end';
   session.isFinished = true;
   if (right === items.length) react('perfect');
@@ -680,12 +707,42 @@ function followView() {
 // ---------- Affichage ----------
 
 const input = createMoveInput($('xBoard'), {
-  position: () => session.chess,
-  side: () =>
-    session?.mode === 'play' && !session.back && item().kind !== 'judge' ? session.chess.turn() : null,
-  onMove: (move) => (item().kind === 'line' ? tryLineMove(move) : tryPuzzleMove(move)),
+  position: () => (free.isOpen ? positionIn(free.current) : new Chess(session.shown)),
+  side: () => {
+    if (!session) return null;
+    if (free.isOpen) return turnIn(free.current);
+    return isAnswering() || canExplore() ? session.shown.split(' ')[1] : null;
+  },
+  onMove: (move) => {
+    if (free.isOpen) playIn(free.current, move);
+    else if (!isAnswering()) playIn(explore(), move);
+    else if (item().kind === 'line') tryLineMove(move);
+    else tryPuzzleMove(move);
+  },
   redraw: () => draw(),
 });
+
+const isAnswering = () => session.mode === 'play' && !session.back && item().kind !== 'judge';
+
+/** Tant que la réponse est attendue, l'échiquier ne sert qu'à répondre. Ensuite, on y essaie ce qu'on veut. */
+const canExplore = () => /done|follow|retry|why/.test(session.mode);
+
+// Échiquier libre par-dessus l'exercice : « Revenir à l'exercice » le retrouve tel quel.
+const free = createOverlay(
+  { board: $('xBoard'), bar: $('xBar'), steps: $('xSteps'), panel: $('xPanel'), tools: $('xTools') },
+  { quit: t`Revenir à l’exercice`, redraw: () => draw() },
+);
+
+/** Ouvre l'échiquier libre sur la position affichée, avec les coups qui y mènent. */
+function explore() {
+  const { mode, shown } = session;
+  const side = sideOf(item());
+  if (mode === 'why') return free.open({ fen: shown, side });
+  const moves = [...pastMoves(), ...(mode === 'follow' ? session.follow.moves : [])];
+  const index = moves.findLastIndex(({ after }) => after === shown) + 1;
+  if (!index && moves[0]?.before !== shown) return free.open({ fen: shown, side });
+  return free.open({ fen: moves[0].before, side, moves, index });
+}
 
 const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openingId].side : side);
 
@@ -752,13 +809,14 @@ function buttonsFor() {
   }
   if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
   if (mode === 'why') return [button('whyClose', 'Fermer l’explication', 'wide')];
-  if (mode === 'follow') return [button('why', 'Pourquoi ?'), nextButton('main')];
+  if (mode === 'follow')
+    return [button('why', 'Pourquoi ?'), button('free', 'Jouer d’ici'), nextButton('main wide')];
   const past = pastButtons();
   if (back || mode === 'wait') return past;
   if (mode === 'done') {
     const extra = [];
     if (!isLine) extra.push(button('why', 'Pourquoi ?'));
-    if (canFollow()) extra.push(button('follow', 'Voir la suite'));
+    if (canFollow()) extra.push(button('follow', 'Voir la suite'), button('free', 'Jouer d’ici'));
     if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
     if (shownRivalMove()) extra.push(button('rival', 'Et son coup ?'));
     if (isLine) extra.push(button('play', "Jouer contre l'ordinateur"));
@@ -769,7 +827,8 @@ function buttonsFor() {
       ...past,
       button('whyNot', 'Pourquoi pas ?'),
       button('solution', 'Voir la solution'),
-      button('retry', 'Réessayer', 'main wide'),
+      button('free', 'Jouer d’ici'),
+      button('retry', 'Réessayer', 'main'),
     ];
   }
   if (current.kind === 'judge') return [...past, button('safe', 'Coup sûr'), button('blunder', 'Gaffe')];
@@ -784,6 +843,12 @@ function buttonsFor() {
 
 function draw() {
   if (!session || state.view !== 'practice') return;
+  $('xJumps').hidden = $('xButtons').hidden = free.isOpen;
+  if (free.isOpen) {
+    free.draw();
+    input.decorate();
+    return;
+  }
   const { chess, isBad, items, index, mode } = session;
   const { fen, last, arrow, title, text } =
     mode === 'follow'
@@ -796,6 +861,7 @@ function draw() {
             ...(mode === 'lead' && { last: null, ...session.lead }),
             ...pastView(),
           };
+  session.shown = fen;
   const { played } = item();
   const arrows =
     mode === 'why'
@@ -821,7 +887,7 @@ function draw() {
     arrows,
     flip: sideOf(item()) === 'b',
   });
-  if (!/lead|why/.test(mode) && !session.back) input.decorate(); // la position affichée n'est pas encore celle à jouer
+  if (mode !== 'lead') input.decorate(); // les derniers coups se rejouent : rien à toucher
   const color = session.back
     ? ''
     : mode === 'retry'
@@ -838,6 +904,7 @@ function draw() {
     <small>${mode === 'end' ? 'Séance terminée' : `Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>
+    ${session.isResumed && !doneNow() && mode !== 'end' ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
     ${session.back ? '' : reasonText()}`;
   $('xBar').hidden = $('xSteps').hidden = mode === 'end';
   drawJumps();
@@ -867,6 +934,10 @@ export function initPracticeView(openAt) {
     whyClose: closeWhy,
     rival: openRival,
     whyNot: openWhyNot,
+    free: () => {
+      explore();
+      draw();
+    },
     solution: showSolution,
     again: () => openPractice(session.source),
     skipped: () => goToItem(skippedItems()[0]),
@@ -885,7 +956,15 @@ export function initPracticeView(openAt) {
       startTraining({ side, name, book: line.moves.map((move) => move.san) });
     },
   };
-  initSteps($('xSteps'), step);
+  initSteps(
+    $('xSteps'),
+    (direction) => {
+      input.reset();
+      if (free.isOpen) free.step(direction);
+      else step(direction);
+    },
+    free.togglePlay,
+  );
   $('xJumps').onclick = (event) => {
     const { jump } = event.target.closest('button')?.dataset || {};
     if (jump) goToItem(session.mode === 'end' ? session.index : session.index + +jump);

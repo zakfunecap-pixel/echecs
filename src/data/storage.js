@@ -4,7 +4,7 @@
 //   mois/AAAA/MM   { pgns, at }   parties d'un mois lues sur chess.com
 //   mois/ajouts    { pgns, at }   parties collées à la main
 //   joueur/<nom>/AAAA/MM   { pgns, at }   parties d'un adversaire suivi
-//   an/<partie>    { evs }        analyse Stockfish
+//   an/<partie>    { court }      analyse Stockfish, voir compact.js (avant : { evs })
 //   ordi/<partie>  partie jouée contre l'ordinateur
 //   jeu            partie en cours contre l'ordinateur
 //   niveau         ancien réglage du niveau (0 à 4), plus utilisé
@@ -15,6 +15,8 @@
 //   avantages      plus grand avantage de chaque partie, voir chess/conversion.js
 //   eclair         meilleurs scores de la série éclair
 //   problemes      score, séries et problèmes déjà vus, voir problemRecord.js
+//   seance/<source>   séance laissée en cours, voir savedSession.js
+//   libre          position de l'échiquier libre
 //   pause          date avant laquelle ne plus interroger chess.com (aussi dans localStorage, pour tous les joueurs)
 import { isOwner, player } from './player.js';
 
@@ -68,6 +70,14 @@ export const storage = {
   get: (key) => run('readonly', (store) => store.get(key)).catch(() => undefined),
 
   set: (key, value) => run('readwrite', (store) => store.put(value, key)).catch(() => {}),
+
+  remove: (key) => run('readwrite', (store) => store.delete(key)).catch(() => {}),
+
+  /** Clés qui commencent par `prefix`, en entier. */
+  keys: (prefix) =>
+    run('readonly', (store) => store.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`))).catch(
+      () => [],
+    ),
 
   /** Toutes les paires dont la clé commence par `prefix`, rendues sans ce préfixe. */
   async all(prefix) {

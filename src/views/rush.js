@@ -22,6 +22,7 @@ const LIVES = 3;
 const FLASH = 350; // ms, pour voir son coup avant la position suivante
 const REVEAL = 1400;
 const KEPT_RUNS = 30;
+const KEPT_SEEN = 5000;
 
 /** Série en cours : { puzzles, index, score, missed, end, chess, last, arrow, isBad, locked, result } */
 let run = null;
@@ -122,13 +123,15 @@ function play(move) {
 async function finish() {
   clearInterval(timer);
   token++;
-  const { score, missed } = run;
+  const { score, missed, puzzles, index } = run;
   run = null;
   const previous = (await storage.get('eclair')) || { best: 0, runs: [] };
   const isRecord = score > previous.best;
   await storage.set('eclair', {
     best: Math.max(score, previous.best),
     runs: [{ at: Date.now(), score }, ...previous.runs].slice(0, KEPT_RUNS),
+    // Ces positions ne reviendront plus, ni ici ni ailleurs.
+    seen: [...(previous.seen || []), ...puzzles.slice(0, index + 1).map(({ id }) => id)].slice(-KEPT_SEEN),
   });
   if (state.view !== 'rush') return;
   $('rBoard').hidden = $('rBar').hidden = true;

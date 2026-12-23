@@ -107,3 +107,12 @@ async function loadRival(name) {
 export async function loadRivals() {
   for (const name of followedRivals()) await loadRival(name);
 }
+
+/** Efface les parties d'adversaires qui ne servent plus : joueurs qu'on ne suit plus et mois anciens. */
+export async function forgetOldRivals(now = new Date()) {
+  const followed = followedRivals();
+  if (!followed.length) return; // les parties de l'utilisateur ne sont peut-être pas encore lues
+  const kept = [monthKey(now), pastMonths(now)[0]];
+  const useful = new Set(followed.flatMap((name) => kept.map((month) => rivalKey(name, month))));
+  for (const key of await storage.keys('joueur/')) if (!useful.has(key)) storage.remove(key);
+}

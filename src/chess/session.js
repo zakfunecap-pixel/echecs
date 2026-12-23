@@ -7,7 +7,7 @@
 // `played` est le coup de la partie, `history` les coups qui mènent à la position.
 import { Chess } from '../../vendor/chess.js';
 import { PUZZLES_URL } from '../config.js';
-import { isDue, isKnown, pickFresh, reviewOf, sortForPractice, triedIds } from '../data/progress.js';
+import { isDone, isDue, isKnown, pickFresh, reviewOf, sortForPractice, triedIds } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
 import { analyses, findGame } from '../state.js';
@@ -32,6 +32,8 @@ async function loadPuzzles() {
 
 /** Variantes d'ouverture : elles se révisent, donc elles reviennent. */
 const pick = (items, count) => sortForPractice(items, (item) => item.id).slice(0, count);
+
+const isToReview = ({ id }) => !reviewOf(id).tries || isDue(id);
 
 const cameFrom = (last, prompt) => `Ton adversaire vient de jouer ${spoken(last.san)}. ${prompt}`;
 
@@ -180,9 +182,10 @@ const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }
 });
 
 /** Problèmes déjà faits, dans « Problèmes » comme dans les séances. */
-async function seenProblems() {
+export async function seenProblems() {
   const { seen = [] } = (await storage.get('problemes')) || {};
-  return new Set([...seen, ...triedIds('exo/lichess-')]);
+  const { seen: rushed = [] } = (await storage.get('eclair')) || {};
+  return new Set([...seen, ...rushed, ...triedIds('exo/lichess-')]);
 }
 
 function problemItem(problem, prompt) {
@@ -223,7 +226,6 @@ const openingItems = (openingId) =>
 async function dailyItems() {
   const info = await insights();
   const openings = openingsToLearn(info).filter((choice) => choice.reason !== 'new');
-  const isToReview = ({ id }) => !reviewOf(id).tries || isDue(id);
   const lines = openings.flatMap((choice) => pick(openingItems(choice.id).filter(isToReview), 1));
   const group = info.advice || 'pieces';
   const [habit] = (await habitsFrom(info)).habits;
@@ -270,10 +272,9 @@ async function poolOf(type, key) {
   }
   if (type === 'gaffe') return { title: 'Coup sûr ou gaffe', items: await judgeItems(), count: 10 };
   if (type === 'motif' && HABITS[key]) return { title: HABITS[key].title, items: await habitItems(key) };
-  // Choisis un par un par l'utilisateur : toujours proposés, dans l'ordre.
   if (type === 'partie') {
     const items = gameItems(key);
-    return { title: 'Mes erreurs dans cette partie', items, count: items.length, isChosen: true };
+    return { title: 'Mes erreurs dans cette partie', items, count: items.length, isOrdered: true };
   }
   if (type === 'position') {
     const wanted = decodeURIComponent(key);
@@ -296,9 +297,16 @@ export async function createSession(source, redo = false) {
   if (type === 'jour') return { title: 'Séance du jour', items: await dailyItems() };
   const pool = await poolOf(type, key);
   if (!pool) return null;
-  const { title, items, lessonId, count = SIZE, isRevision, isChosen } = pool;
-  const chosen = isChosen ? items.slice(0, count) : (isRevision || redo ? pick : pickFresh)(items, count);
-  return { title, lessonId, items: chosen, isAllDone: items.length > 0 && !chosen.length };
+  const { title, items, lessonId, count = SIZE, isRevision, isChosen, isOrdered } = pool;
+  let chosen;
+  if (isChosen) chosen = items.slice(0, count);
+  else if (redo) chosen = pick(items, count);
+  // Une variante revient quand il est temps de la réviser, pas avant.
+  else if (isRevision) chosen = pick(items.filter(isToReview), count);
+  // Les fautes d'une partie gardent leur ordre ; celles déjà corrigées sont passées.
+  else if (isOrdered) chosen = items.filter(({ id }) => !isDone(id));
+  else chosen = pickFresh(items, count);
+  return { title, lessonId, isRevision, items: chosen, isAllDone: items.length > 0 && !chosen.length };
 }
 
 const RUSH_LENGTH = 60;
@@ -306,7 +314,7 @@ const RUSH_START = 550; // le début doit aller vite
 
 /** Tactiques de la série éclair, du plus facile au plus difficile : problèmes de Lichess, sinon les exercices. */
 export async function rushPuzzles() {
-  const problems = await risingProblems(RUSH_START, RUSH_LENGTH).catch(() => []);
+  const problems = await risingProblems(RUSH_START, RUSH_LENGTH, await seenProblems()).catch(() => []);
   return problems.length === RUSH_LENGTH ? problems : ownRushPuzzles();
 }
 

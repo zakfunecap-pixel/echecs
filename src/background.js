@@ -1,8 +1,8 @@
-// Analyse en arrière-plan : dernière partie, bilan des erreurs, puis adversaires suivis.
+// Analyse en arrière-plan : dernières parties, bilan des erreurs, puis adversaires suivis.
 // Elle s'interrompt dès que le moteur est utile ailleurs ou que l'appli passe en arrière-plan.
 import { analyse } from './chess/engine.js';
 import { plies, positionsOf } from './chess/analysis.js';
-import { RIVALS } from './config.js';
+import { AHEAD, RIVALS } from './config.js';
 import { saveAnalysis } from './data/collection.js';
 import { followedRivals } from './data/history.js';
 import { insights } from './insights.js';
@@ -31,7 +31,7 @@ export function pendingFor(name) {
   ].filter((game) => !analyses.has(game.id));
 }
 
-/** Ordre : dernière partie, fiche ouverte, bilan des erreurs, puis adversaires suivis. */
+/** Ordre : dernière partie, fiche ouverte, autres parties récentes, bilan des erreurs, puis adversaires suivis. */
 async function nextGame() {
   const newest = newestGame();
   if (newest && !analyses.has(newest.id) && Date.now() - newest.end < RECENT) return newest;
@@ -39,6 +39,8 @@ async function nextGame() {
     const [game] = pendingFor(state.rival);
     if (game) return game;
   }
+  const recent = lastOf(games.values(), AHEAD).find((game) => !analyses.has(game.id));
+  if (recent) return recent;
   const { pending } = await insights();
   return pending[0] || followedRivals().flatMap(pendingFor)[0];
 }

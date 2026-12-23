@@ -6,25 +6,26 @@ import { arrowLegend, drawBoard } from '../board.js';
 import { chancesFor, fromUci, plies, positionsOf, review, START_FEN } from '../chess/analysis.js';
 import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
-import { createExploration } from '../chess/explore.js';
-import { describeMove, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
 import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
+import { t } from '../i18n.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
+import {
+  drawExploration,
+  drawTools,
+  explorationPanel,
+  moveIn,
+  openExploration,
+  pauseOnTouch,
+  playIn,
+  runTool,
+  stepsIn,
+} from './explorer.js';
 import { startTraining } from './play.js';
-import { moveLabel, spoken } from '../chess/words.js';
-
-/** Texte et couleur de chaque note, et signe d'usage dans la liste des coups. */
-const KIND = {
-  best: { text: 'Très bon coup', color: 'good', mark: '' },
-  ok: { text: 'Bon coup', color: 'good', mark: '' },
-  inacc: { text: 'Imprécision', color: 'mid', mark: '?!' },
-  mistake: { text: 'Erreur', color: 'bad', mark: '?' },
-  blunder: { text: 'Gaffe', color: 'bad', mark: '??' },
-};
+import { KIND, moveLabel, spoken } from '../chess/words.js';
 
 /**
  * Partie affichée, ou null :
@@ -65,13 +66,14 @@ export function openGame(game, ply = null) {
   scrollTo(0, 0);
 
   const evs = analyses.get(game.id)?.evs;
-  if (evs?.length === moves.length + 1) showReport(evs);
-  else {
-    stopBackground(); // cette partie passe devant l'analyse en arrière-plan
-    runAnalysis(view);
+  if (evs?.length === moves.length + 1) {
+    showReport(evs);
+    return;
   }
+  stopBackground(); // cette partie passe devant l'analyse en arrière-plan
   drawMoves();
   draw();
+  runAnalysis(view);
 }
 
 export function closeGame() {
@@ -108,19 +110,24 @@ async function runAnalysis(target) {
   fill.style.width = 0;
 
   const { fens, end } = positionsOf(target.moves);
-  const onStep = (done, total) => {
+  const follow = (label) => (done, total) => {
     if (target.closed) return;
-    text.textContent = `Analyse en cours : ${done} positions sur ${total}`;
+    text.textContent = `${label} : ${Math.round((100 * done) / total)} %`;
     fill.style.width = `${(100 * done) / total}%`;
   };
+  const stopped = () => target.closed;
   try {
-    const evs = await analyse(fens, end, onStep, () => target.closed);
+    // Un premier avis en quelques secondes, puis l'analyse complète le corrige sans déplacer l'utilisateur.
+    if (!target.report) {
+      const sketch = await analyse(fens, end, follow('Premier avis'), stopped, true);
+      if (sketch && !target.closed) showReport(sketch);
+    }
+    const evs = await analyse(fens, end, follow("Tu peux déjà regarder, j'affine l'analyse"), stopped);
     if (!evs) return;
     saveAnalysis(target.game.id, { evs });
     if (target.closed) return;
     showReport(evs);
-    drawMoves();
-    draw();
+    $('prog').hidden = true;
   } catch (error) {
     if (target.closed) return;
     text.innerHTML = `L'analyse s'est arrêtée (${esc(error.message)}). <button id="retry">Réessayer</button>`;
@@ -130,11 +137,14 @@ async function runAnalysis(target) {
 
 function showReport(evs) {
   const { game, moves } = view;
+  const isFirst = !view.report;
   const report = review(game, moves, evs);
   Object.assign(view, { evs, report });
-  if (view.wantedPly != null) view.ply = view.wantedPly;
-  else if (report.key) view.ply = report.key.i + 1;
-  if (currentError()) view.mode = 'errors';
+  if (isFirst) {
+    if (view.wantedPly != null) view.ply = view.wantedPly;
+    else if (report.key) view.ply = report.key.i + 1;
+    if (currentError()) view.mode = 'errors';
+  } else if (view.mode === 'errors' && !currentError()) view.mode = 'moves'; // ce n'était pas une faute
 
   const titles = {
     loss: 'Pourquoi tu as perdu',
@@ -142,7 +152,6 @@ function showReport(evs) {
     draw: 'Pourquoi ça finit en nulle',
   };
   const count = report.errors.length;
-  $('prog').hidden = true;
   $('why').innerHTML = `
     <h2>${titles[game.outcome]}</h2>
     ${report.why.map((sentence) => `<p>${esc(sentence)}</p>`).join('')}
@@ -166,6 +175,8 @@ function showReport(evs) {
     : '';
   $('curve').hidden = false;
   drawCurve();
+  drawMoves();
+  draw();
 }
 
 // ---------- Position affichée ----------
@@ -184,7 +195,6 @@ function shownFen() {
 }
 
 function shownEvaluation() {
-  if (view.exploration) return view.exploration.evaluation();
   return view.evs?.[view.mode === 'errors' ? view.ply - 1 : view.ply];
 }
 
@@ -196,21 +206,17 @@ const input = createMoveInput($('board'), {
   },
   onMove: (move) => {
     if (!view.exploration) explore(shownFen());
-    const { exploration } = view;
-    exploration.play(move).then((step) => {
-      if (view?.exploration === exploration && step.mine) reactToGrade(step.kind);
-    });
+    playIn(view.exploration, move);
   },
   redraw: () => draw(),
 });
 
 /** Commence un essai de coups à partir d'une position. Options : voir createExploration. */
 function explore(fen, options) {
-  stopBackground();
   leaveSideLine();
   scrollTo(0, 0);
   const target = view;
-  view.exploration = createExploration(
+  view.exploration = openExploration(
     fen,
     view.game.side,
     () => view === target && view.exploration && draw(),
@@ -249,12 +255,9 @@ function draw() {
   $('game').classList.toggle('focus', Boolean(view.exploration));
   const flip = view.game.side === 'b';
   if (view.exploration) {
-    const { steps, index, fen } = view.exploration;
-    const last = steps[index - 1];
-    const bad = last?.kind === 'mistake' || last?.kind === 'blunder';
-    const upcoming = steps[index]?.by === 'line' && { ...steps[index], role: 'plan' };
-    drawBoard({ fen, last, bad, arrow: upcoming || null, flip });
-    drawExplorationPanel();
+    drawExploration(view.exploration, { board: $('board'), bar: $('bar'), flip });
+    $('verdict').innerHTML = explorationPanel(view.exploration);
+    drawTools($('tools'), view.exploration, t`Revenir à la partie`);
   } else if (view.mode === 'errors') {
     const move = currentMove();
     const arrows = arrowsFor(move);
@@ -268,7 +271,7 @@ function draw() {
     drawMovePanel(move, arrows);
   }
   input.decorate();
-  drawEvaluationBar();
+  if (!view.exploration) drawEvaluationBar();
   drawCurveDot();
   for (const button of $('moves').querySelectorAll('button')) {
     button.setAttribute('aria-current', +button.dataset.i === view.ply);
@@ -288,15 +291,10 @@ function drawMode() {
   errors.textContent = !report ? 'Analyse…' : count ? `Mes erreurs (${count})` : 'Aucune erreur';
   const at = place();
   const isAtEnd = at.index === at.count;
-  // Dans un essai, ▶ continue après le dernier coup : le moteur joue le meilleur.
-  const noForward = exploration ? isAtEnd && exploration.isOver : isAtEnd;
-  drawSteps($('steps'), {
-    noBack: !at.index,
-    noForward,
-    noLast: isAtEnd,
-    // Un essai a sa propre lecture : le moteur y joue les deux camps.
-    ...(exploration && { isPlaying: exploration.status === 'line', canPlay: !exploration.isOver }),
-  });
+  drawSteps(
+    $('steps'),
+    exploration ? stepsIn(exploration) : { noBack: !at.index, noForward: isAtEnd, noLast: isAtEnd },
+  );
   const [before, after] = $('jumps').children;
   before.hidden = after.hidden = !report?.errors.length;
   before.disabled = !errorAt(-1);
@@ -391,74 +389,6 @@ function drawMovePanel(move, arrows) {
     <div class="two">${buttons.join('')}</div>`;
 }
 
-/** Essai de coups : avis sur le coup affiché, et boutons sous l'échiquier. */
-function drawExplorationPanel() {
-  const { steps, index, title: name, status, error, isOver, turn, side } = view.exploration;
-  const step = steps[index - 1];
-  const judged = step?.by === 'reply' ? steps[index - 2] : step; // la réponse ne cache pas l'avis
-  let title = name || 'À toi de jouer';
-  let body = name ? '' : "Touche une pièce, puis sa case d'arrivée. Je te dis si le coup est bon.";
-  if (judged?.kind) {
-    const { text, color } = KIND[judged.kind];
-    title = `${esc(moveLabel(judged))} <span class="${color}">${text}</span>`;
-    const change = `Tes chances passent de ${chance(judged, 'w0')} % à ${chance(judged, 'w1')} %.`;
-    const praise = judged.uci === judged.best ? "C'est le meilleur coup. " : '';
-    body = judged.text || praise + change;
-  } else if (judged?.by === 'user') {
-    title = esc(moveLabel(judged));
-    body = 'Je regarde ce coup…';
-  } else if (step) {
-    title = esc(moveLabel(step));
-    body = `${step.mine ? 'Ton coup' : 'Sa réponse'} ${describeMove(step, steps[index - 2])}.`;
-  }
-
-  let note = '';
-  if (error) note = error;
-  else if (isOver && new Chess(shownFen()).isCheckmate())
-    note = turn === side ? 'Tu es mat.' : 'Échec et mat, bravo !';
-  else if (isOver) note = 'Partie nulle.';
-  else if (step?.by === 'reply') note = `L'ordinateur répond ${spoken(step.san)}. À toi.`;
-  else if (status === 'reply') note = "L'ordinateur répond…";
-  else if (step?.by === 'line' && !status) note = 'Continue avec ▶, ou joue ton propre coup.';
-
-  const start = steps[0]?.before || shownFen();
-  const evaluation = view.exploration.evaluation(start);
-  const idea = name && evaluation?.pv.length ? summarize(start, evaluation, side) : '';
-  const rows = steps.map((move, i) => {
-    const { text, color } = KIND[move.kind] || {};
-    move.note ||= `${move.mine ? 'Ton coup' : 'Sa réponse'} ${describeMove(move, steps[i - 1])}.`;
-    const mark = text ? `<span class="${color}">${text}.</span> ` : '';
-    return `
-      <button data-line="${i + 1}" aria-current="${i === index - 1}">
-        <strong>${esc(moveLabel(move))}</strong> ${mark}${esc(move.note)}
-      </button>`;
-  });
-  $('verdict').innerHTML = `
-    ${name && step ? `<small>${esc(name)}</small>` : ''}
-    <h2>${title}</h2>
-    <p>${esc(body)}</p>
-    ${note ? `<p><strong>${esc(note)}</strong></p>` : ''}
-    ${idea ? `<p>${esc(idea)}</p>` : ''}
-    ${rows.length ? `<h3>Toute la suite</h3><div class="steps">${rows.join('')}</div>` : ''}`;
-  drawTools();
-}
-
-/** Les boutons restent en place, seuls leur texte et leur état changent : un appui n'est jamais perdu. */
-function drawTools() {
-  const { index, status, isOver, canGoBackToLine, autoReply } = view.exploration;
-  const [line, undo, auto] = $('tools').children;
-  line.textContent = status === 'line' ? 'Pause' : 'Meilleur coup';
-  line.disabled = isOver && status !== 'line';
-  undo.dataset.act = canGoBackToLine ? 'backToLine' : 'undo';
-  undo.textContent = canGoBackToLine ? "Ligne de l'ordi" : 'Reprendre';
-  undo.disabled = !canGoBackToLine && !index;
-  auto.textContent = autoReply ? "L'ordi répond" : 'Je joue les deux';
-  auto.setAttribute('aria-pressed', autoReply);
-}
-
-/** Chances de l'utilisateur avant ('w0') ou après ('w1') un coup, quel que soit le camp qui joue. */
-const chance = (step, when) => Math.round(step.mine ? step[when] : 100 - step[when]);
-
 function drawMoves() {
   const { moves, report } = view;
   let html = '';
@@ -551,8 +481,7 @@ function navigate(direction) {
   const target = stepTo(direction, index, count);
   if (view.exploration) {
     input.reset();
-    if (direction === 'next') view.exploration.next();
-    else view.exploration.goTo(target);
+    moveIn(view.exploration, direction);
     return;
   }
   // Depuis une faute, on continue librement : ◀ le coup d'avant, ▶ la faute jouée.
@@ -581,20 +510,6 @@ const ACTIONS = {
     const name = `position du coup ${move.n} contre ${view.game.opp}`;
     startTraining({ fen: move.before, side: view.game.side, name });
   },
-  line: () => {
-    input.reset();
-    if (view.exploration.status === 'line') view.exploration.pause();
-    else view.exploration.playLine();
-  },
-  undo: () => {
-    input.reset();
-    view.exploration.undo();
-  },
-  backToLine: () => {
-    input.reset();
-    view.exploration.backToLine();
-  },
-  auto: () => view.exploration.toggleAutoReply(),
   quit: () => goTo(view.ply),
 };
 
@@ -608,15 +523,18 @@ export function initGameView() {
     if (button?.dataset.line) view.exploration.goTo(+button.dataset.line);
     else ACTIONS[button?.dataset.act]?.();
   };
-  $('tools').onclick = (event) => ACTIONS[event.target.closest('button')?.dataset.act]?.();
-  // Toucher l'échiquier pendant que la suite se déroule l'arrête : on peut jouer son coup.
-  $('board').addEventListener('pointerdown', () => {
-    if (view?.exploration?.status === 'line') view.exploration.pause();
-  });
+  $('tools').onclick = (event) => {
+    const { act } = event.target.closest('button')?.dataset || {};
+    if (!act) return;
+    input.reset();
+    if (act === 'quit') ACTIONS.quit();
+    else runTool(view.exploration, act);
+  };
+  pauseOnTouch($('board'), () => view?.exploration);
   initSteps($('steps'), navigate, () => {
     if (!view.exploration) return false;
-    ACTIONS.line();
-    return true;
+    input.reset();
+    return runTool(view.exploration, 'line');
   });
   $('jumps').onclick = (event) => {
     const { jump } = event.target.closest('button')?.dataset || {};

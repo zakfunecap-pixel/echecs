@@ -140,7 +140,7 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
   assert.ok((await page.locator('.demo [data-arrow]').count()) > 1);
   await page.click('.demo [data-act=rival]');
   await app.waitText('.demo .mv', /Pion d5/);
-  // ⏯ déroule la variante, se met en pause, et s'arrête d'elle-même au bout.
+  // ⏯ déroule la variante et se met en pause. Au bout, elle continue avec le moteur.
   const player = page.locator('.demo [data-n=play]');
   const text = () => app.text('.demo .mv');
   await player.click();
@@ -153,12 +153,14 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
   await page.click('.demo [data-n=last]');
   await page.click('.demo [data-n=prev]');
   await player.click();
-  await app.waitText('#page', /Continue pour voir la suite/);
+  await app.waitText('#page .mv', /Fin de la variante/);
+  await app.waitText('#page .mv', /La suite, avec les meilleurs coups/);
+  await player.click();
   await page.waitForSelector('.demo [data-n=play][aria-pressed=false]');
   await page.click('.demo [data-n=first]');
   for (let i = 0; i < 2; i++) await forward();
   for (let i = 2; i < length; i++) await forward();
-  await app.waitText('#page', /Continue pour voir la suite/);
+  await app.waitText('#page', /Fin de la variante/);
   for (let i = 0; i < 13; i++) await forward(); // 12 coups enregistrés, puis le moteur
   await app.waitText('#page .mv', /La suite, avec les meilleurs coups[\s\S]*(Ton coup|Sa réponse)/);
   await page.waitForSelector('.movebar [data-n=next]:not([disabled])');

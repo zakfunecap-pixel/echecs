@@ -1,12 +1,14 @@
 // Stockfish dans un Web Worker. Le moteur ne traite qu'une demande à la fois : tout passe par `queue`.
-import { ANALYSIS } from '../config.js';
+import { ANALYSIS, SKETCH } from '../config.js';
 
 const STARTUP_TIMEOUT = 60_000;
+const KEPT = 4000; // positions gardées en mémoire, une cinquantaine de parties
 
 let worker = null;
 let ready = null; // promesse résolue quand le moteur est prêt
 let pending = null; // demande en cours : { resolve, reject, last, lines }
 let queue = Promise.resolve();
+const known = new Map(); // avis complets, par FEN : une analyse interrompue reprend où elle en était
 
 function boot() {
   return (ready ||= new Promise((resolve, reject) => {
@@ -71,36 +73,49 @@ function enqueue(task) {
 const scoreOf = (info) => info.match(/score (cp|mate) (-?\d+)/) || [null, 'cp', 0];
 const variationOf = (info) => info.split(' pv ')[1]?.trim().split(' ') || [];
 
-async function evaluateNow(fen) {
-  const { last, best } = await ask(fen, ANALYSIS);
+async function evaluateNow(fen, limits = ANALYSIS) {
+  if (known.has(fen)) return known.get(fen);
+  const { last, best } = await ask(fen, limits);
   const [, unit, value] = scoreOf(last);
   const sign = fen.split(' ')[1] === 'w' ? 1 : -1; // Stockfish parle pour le camp au trait
   const pv = variationOf(last);
-  return { [unit]: value * sign, best, pv: (pv.length ? pv : [best]).slice(0, 10) };
+  const evaluation = { [unit]: value * sign, best, pv: (pv.length ? pv : [best]).slice(0, 10) };
+  if (limits === ANALYSIS) {
+    if (known.size >= KEPT) known.delete(known.keys().next().value);
+    known.set(fen, evaluation);
+  }
+  return evaluation;
 }
+
+/** Démarre le moteur d'avance : la première analyse n'aura pas à l'attendre. */
+export const warmUp = () => enqueue(boot).catch(() => {});
 
 /** Évalue une seule position, du point de vue des blancs. */
 export const evaluate = (fen) => enqueue(() => evaluateNow(fen));
 
 /**
- * Évalue toutes les positions d'une partie, du point de vue des blancs.
+ * Évalue toutes les positions d'une partie, du point de vue des blancs. Entre deux positions, le moteur peut
+ * répondre à une autre demande : une analyse en cours ne fait pas attendre celui qui joue un coup.
  * @param {string[]} fens positions, départ compris
  * @param {object|null} end évaluation connue de la position finale (mat, pat), sinon null
  * @param {(done: number, total: number) => void} onStep appelé après chaque position
  * @param {() => boolean} stopped rend true pour interrompre
+ * @param {boolean} [isSketch] premier avis, rapide : quelques secondes pour toute la partie
  * @returns {Promise<import('./analysis.js').Evaluation[]|null>} null si l'analyse est interrompue
  */
-export function analyse(fens, end, onStep, stopped) {
-  return enqueue(async () => {
-    const evaluations = [];
-    for (const [i, fen] of fens.entries()) {
-      if (stopped()) return null;
-      const isFinal = end && i === fens.length - 1;
-      evaluations.push(isFinal ? { ...end, over: true, best: '', pv: [] } : await evaluateNow(fen));
-      onStep(i + 1, fens.length);
-    }
-    return evaluations;
-  });
+export async function analyse(fens, end, onStep, stopped, isSketch = false) {
+  const evaluations = [];
+  for (const [i, fen] of fens.entries()) {
+    if (stopped()) return null;
+    const isFinal = end && i === fens.length - 1;
+    evaluations.push(
+      isFinal
+        ? { ...end, over: true, best: '', pv: [] }
+        : await enqueue(() => evaluateNow(fen, isSketch ? SKETCH : ANALYSIS)),
+    );
+    onStep(i + 1, fens.length);
+  }
+  return evaluations;
 }
 
 /**

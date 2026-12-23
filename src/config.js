@@ -36,6 +36,12 @@ export const DEFENCE = { window: 400, minimum: 4, minimumAgainst: 2 };
 /** Le moteur étudie chaque position jusqu'à cette profondeur ou cette durée (ms), au premier atteint. */
 export const ANALYSIS = { depth: 16, movetime: 450 };
 
+/** Premier avis sur toute une partie, affiché en quelques secondes pendant que l'analyse complète se fait. */
+export const SKETCH = { depth: 10, movetime: 60 };
+
+/** Parties récentes analysées d'avance, pour s'ouvrir tout de suite. */
+export const AHEAD = 8;
+
 /** Lecture de chess.com : voir docs/ARCHITECTURE.md, « Règles de chess.com ». */
 export const SYNC = {
   minInterval: 60_000, // chess.com garde sa réponse 60 s : demander plus tôt ne sert à rien
@@ -57,3 +63,6 @@ export const STATS = { window: 200, minimum: 30 };
 
 /** ms entre deux coups quand ils se déroulent tout seuls : le temps de suivre des yeux. */
 export const PACE = 1400;
+
+/** Le même temps, allongé quand un texte à lire accompagne le coup. */
+export const readingTime = (text) => Math.min(4500, Math.max(PACE, 40 * text.length));

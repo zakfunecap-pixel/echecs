@@ -7,16 +7,19 @@ import { lineChart } from '../chart.js';
 import { fromUci } from '../chess/analysis.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
+import { seenProblems } from '../chess/session.js';
 import { mainRating } from '../chess/pace.js';
 import { createWhy, explainTried, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
-import { loadRecord, recordProblem } from '../data/problemRecord.js';
+import { keepCurrent, loadRecord, recordProblem } from '../data/problemRecord.js';
 import { $, esc, plural } from '../dom.js';
 import { react } from '../fun.js';
 import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { insights } from '../insights.js';
+import { t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
+import { createOverlay, playIn, positionIn, turnIn } from './explorer.js';
 
 const START_DELAY = 600;
 const REPLY_DELAY = 650;
@@ -39,6 +42,7 @@ const pause = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 
 export function closeProblems() {
   token++;
+  free.close();
   run = null;
 }
 
@@ -90,6 +94,13 @@ function drawMenu() {
 
 // ---------- Déroulement ----------
 
+/** Problème laissé sans réponse la dernière fois, s'il est du thème demandé. */
+async function unfinished(theme) {
+  const { current } = record;
+  if (!current || (theme && current.theme !== theme)) return null;
+  return findProblem(current).catch(() => null);
+}
+
 async function startProblem(theme, isReplay = false) {
   const my = ++token;
   let problem;
@@ -97,7 +108,13 @@ async function startProblem(theme, isReplay = false) {
     const { advice } = await insights();
     problem = isReplay
       ? record.missed.length && (await findProblem(record.missed.at(-1)))
-      : await pickProblem({ rating: record.rating, seen: new Set(record.seen), theme, weakness: advice });
+      : (await unfinished(theme)) ||
+        (await pickProblem({
+          rating: record.rating,
+          seen: new Set([...record.seen, ...(await seenProblems())]),
+          theme,
+          weakness: advice,
+        }));
   } catch {
     if (my === token) say('Il me faut Internet pour charger d’autres problèmes de ce type.');
     return;
@@ -108,7 +125,9 @@ async function startProblem(theme, isReplay = false) {
     if (!isReplay) say('Tu as fait tous les problèmes de ce thème !');
     return;
   }
+  free.close();
   input.reset();
+  if (!isReplay) keepCurrent(problem, theme);
   const chess = new Chess(problem.fen);
   run = {
     problem,
@@ -276,11 +295,42 @@ function browse(back) {
 // ---------- Affichage ----------
 
 const input = createMoveInput($('qBoard'), {
-  position: () => run.chess,
-  side: () => (run?.mode === 'play' && !run.back ? run.side : null),
-  onMove: tryMove,
+  position: () => (free.isOpen ? positionIn(free.current) : new Chess(run.shown)),
+  side: () => {
+    if (!run) return null;
+    if (free.isOpen) return turnIn(free.current);
+    if (isAnswering()) return run.side;
+    return canExplore() ? run.shown.split(' ')[1] : null;
+  },
+  onMove: (move) => {
+    if (free.isOpen) playIn(free.current, move);
+    else if (isAnswering()) tryMove(move);
+    else playIn(explore(), move);
+  },
   redraw: () => draw(),
 });
+
+const isAnswering = () => run.mode === 'play' && !run.back;
+
+const canContinue = () => run.mode === 'done' && !run.chess.isGameOver();
+
+/** Tant que la réponse est attendue, l'échiquier ne sert qu'à répondre. Ensuite, on y essaie ce qu'on veut. */
+const canExplore = () => /done|retry/.test(run.mode);
+
+// Échiquier libre par-dessus le problème : « Revenir au problème » le retrouve tel quel.
+const free = createOverlay(
+  { board: $('qBoard'), bar: $('qChances'), steps: $('qSteps'), panel: $('qPanel'), tools: $('qTools') },
+  { quit: t`Revenir au problème`, redraw: () => draw() },
+);
+
+/** Ouvre l'échiquier libre sur la position affichée, avec les coups qui y mènent. */
+function explore() {
+  const { shown, side, chess, problem, why } = run;
+  const moves = chess.history({ verbose: true });
+  const index = why ? 0 : moves.findIndex(({ after }) => after === shown) + 1;
+  if (!index && shown !== problem.fen) return free.open({ fen: shown, side });
+  return free.open({ fen: problem.fen, side, moves, index });
+}
 
 const button = (action, text, className = '') =>
   `<button data-act="${action}" class="${className}">${text}</button>`;
@@ -298,15 +348,25 @@ function buttonsFor(length) {
     isBusy,
     rewind: mode === 'done' ? 0 : Math.min(2, length),
     noBack: isBusy || back === length,
-    noForward: isBusy || !back,
+    noForward: isBusy || (!back && !canContinue()),
+    noLast: isBusy || !back,
+    isPausePoint: !back,
   });
   if (isBusy) return '';
-  if (mode === 'done') return button('why', 'Pourquoi ?') + button('next', 'Problème suivant', 'main');
+  if (mode === 'done')
+    return (
+      button('why', 'Pourquoi ?') +
+      button('free', 'Jouer d’ici') +
+      button('next', 'Problème suivant', 'main wide')
+    );
   if (back) return button('now', 'Revenir à la position', 'wide');
   const solution = button('solution', 'Voir la solution');
   return mode === 'play'
     ? button('hint', 'Indice') + solution
-    : button('whyNot', 'Pourquoi pas ?') + solution + button('retry', 'Réessayer', 'main wide');
+    : button('whyNot', 'Pourquoi pas ?') +
+        solution +
+        button('free', 'Jouer d’ici') +
+        button('retry', 'Réessayer', 'main');
 }
 
 function drawBar() {
@@ -323,20 +383,29 @@ function drawBar() {
 
 function drawWhy() {
   const { fen, last, arrows, title, text } = run.why.step;
+  run.shown = fen;
   drawChances($('qChances'), fen);
   drawBoard({ element: $('qBoard'), fen, last, arrows, flip: run.side === 'b' });
+  input.decorate();
   $('qPanel').innerHTML = `${arrowLegend(arrows)}<h2>${esc(title)}</h2><p>${esc(text)}</p>`;
   $('qButtons').innerHTML = buttonsFor(0);
 }
 
 function draw() {
   if (!run || state.view !== 'problems') return;
+  $('qButtons').hidden = free.isOpen;
+  if (free.isOpen) {
+    free.draw();
+    input.decorate();
+    return;
+  }
   if (run.why) return drawWhy();
   const { chess, side, mode, arrow, marked, isBad, back, problem } = run;
   const history = chess.history({ verbose: true });
   const shown = history.length - back; // coups déjà joués à l'endroit affiché
   const last = history[shown - 1];
   const fen = last ? last.after : problem.fen;
+  run.shown = fen;
   const isPast = back > 0 && mode !== 'done';
   const title = !isPast ? run.title : last ? capital(spoken(last.san)) : 'Juste avant';
   const text = isPast ? 'Rejoue le coup avec la flèche de droite.' : run.text;
@@ -355,7 +424,7 @@ function draw() {
     arrows,
     flip: side === 'b',
   });
-  if (!back) input.decorate();
+  input.decorate();
   drawBar();
   const color = mode === 'retry' ? 'bad' : mode === 'done' && title !== 'La solution' ? 'good' : '';
   const names = problem.themes.map(nameOf).filter(Boolean);
@@ -385,12 +454,26 @@ export function initProblemsView() {
     whyClose: closeWhy,
     whyNot: openWhyNot,
     next: () => startProblem(run.theme, run.isReplay),
+    free: () => {
+      explore();
+      draw();
+    },
   };
-  initSteps($('qSteps'), (step) => {
+  const walk = (step) => {
     const { why } = run;
+    input.reset();
+    if (free.isOpen) return free.step(step);
     if (why) return why.goTo(stepTo(step, why.index, why.count));
     const count = run.chess.history().length;
+    // Une fois la solution vue, ▶ continue : le moteur joue la suite.
+    if (step === 'next' && !run.back && canContinue()) return explore().next();
     browse(count - stepTo(step, count - run.back, count));
+  };
+  initSteps($('qSteps'), walk, () => {
+    if (free.isOpen) return free.togglePlay();
+    if (!run || run.back || run.why || !canContinue()) return false;
+    explore().playLine();
+    return true;
   });
   $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();
 }

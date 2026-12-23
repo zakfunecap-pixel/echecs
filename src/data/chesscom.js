@@ -5,6 +5,7 @@
 import { player } from './player.js';
 import { SYNC } from '../config.js';
 import { formatTime } from '../dom.js';
+import { trimPgn } from './compact.js';
 import { storage } from './storage.js';
 
 const waitMessage = (until) =>
@@ -80,7 +81,7 @@ async function fetchMonth(username, month, key) {
   const response = await request(monthUrl(username, month));
   const isEmpty = response.status === 404; // aucune partie ce mois-là
   const { games = [] } = isEmpty ? {} : await response.json();
-  const pgns = games.filter((game) => game.pgn && game.rules === 'chess').map((game) => game.pgn);
+  const pgns = games.filter((game) => game.pgn && game.rules === 'chess').map((game) => trimPgn(game.pgn));
   await storage.set(key, { pgns, at: Date.now() });
   return pgns;
 }

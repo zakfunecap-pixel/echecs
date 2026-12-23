@@ -1,6 +1,6 @@
 // Les boutons ⏮ ◀ ⏯ ▶ ⏭, les mêmes sous chaque échiquier : un coup à la fois, défilement au doigt
 // ou lecture automatique.
-import { PACE } from './config.js';
+import { PACE, readingTime } from './config.js';
 import { $, icon } from './dom.js';
 
 const STEPS = [
@@ -20,8 +20,6 @@ const stepButtons = () =>
 // ---------- Lecture automatique ----------
 
 const MAX_FOUND = 16; // coups cherchés par le moteur d'affilée ; un nouvel appui continue
-const READING = 40; // ms par lettre, quand un texte accompagne chaque coup
-const LONGEST = 4500;
 const POLL = 80;
 
 let playing = null; // barre dont les coups se déroulent, ou null
@@ -76,7 +74,7 @@ export async function startAutoplay(bar) {
     next().click();
     while (!isStopped() && states.get(bar).isBusy) await wait(POLL);
     if (isStopped() || states.get(bar).isPausePoint) break;
-    await wait(Math.min(LONGEST, Math.max(PACE, READING * states.get(bar).text.length)));
+    await wait(readingTime(states.get(bar).text));
   }
   if (my === token) stopAutoplay();
 }

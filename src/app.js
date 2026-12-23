@@ -17,18 +17,21 @@
 //   #progres                 évolution, puis #temps (gestion de la pendule)
 //   #seance-<source>         entraînement, voir chess/session.js
 //   #jouer                   partie contre l'ordinateur
+//   #libre                   échiquier libre, puis #libre-<position>
 import { restartBackground, runBackground, stopBackground } from './background.js';
 import { OWNER } from './config.js';
 import { loadPieces } from './board.js';
+import { warmUp } from './chess/engine.js';
 import { initCharts } from './chart.js';
 import { GROUP_NAME } from './chess/mistakes.js';
 import { OPENINGS } from './chess/openings.js';
 import { LESSONS } from './chess/themes.js';
 import { loadActivity } from './data/activity.js';
 import { loadStored } from './data/collection.js';
-import { loadRivals } from './data/history.js';
+import { forgetOldRivals, loadRivals } from './data/history.js';
 import { loadProgress } from './data/progress.js';
 import { choosePlayer, player } from './data/player.js';
+import { forgetOldSessions } from './data/savedSession.js';
 import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
@@ -44,6 +47,7 @@ import { initImportDialog } from './views/importDialog.js';
 import { drawLearn, drawLesson, drawOpening, drawOpenings, drawVariation } from './views/learn.js';
 import { drawList, initListView } from './views/list.js';
 import { drawOpponent, drawOpponents } from './views/opponents.js';
+import { drawFree } from './views/free.js';
 import { initPlayView, openPlay } from './views/play.js';
 import { drawClock, drawProgress } from './views/progress.js';
 import { askPlayer, initPlayerDialog } from './views/player.js';
@@ -72,6 +76,7 @@ const PAGES = {
   variante: drawVariation,
   defense: drawDefence,
   lecon: (id) => LESSONS[id] && drawLesson(id),
+  libre: drawFree,
   adversaires: drawOpponents,
   adversaire: (name) => drawOpponent(decodeURIComponent(name)),
 };
@@ -83,6 +88,7 @@ const TITLES = {
   apprendre: 'Apprendre',
   ouvertures: 'Mes ouvertures',
   defense: 'Me défendre',
+  libre: 'Échiquier libre',
 };
 const TABS = ['', 'parties', 'apprendre', 'progres', 'jouer'];
 const SECTIONS = ['list', 'page', 'practice', 'rush', 'problems', 'play', 'game'];
@@ -92,6 +98,8 @@ const scrolls = new Map(); // position de défilement par écran
 let page = null; // écran de lecture affiché : { hash, … }
 let drawing = 0;
 let wantedPly = null; // demi-coup à montrer dans la prochaine partie ouverte
+
+const ENGINE_DELAY = 1500; // ms : l'écran d'abord, le moteur ensuite
 
 const go = (hash) => (location.hash = hash);
 
@@ -222,7 +230,7 @@ async function drawPage(scroll) {
 let refreshTimer = 0;
 function refreshPage() {
   // Une leçon ou une ouverture garde sa place dans l'exemple : rien n'y change en direct.
-  const isFixed = ['lecon', 'ouverture', 'variante', 'gagner'].includes(page?.name);
+  const isFixed = ['lecon', 'ouverture', 'variante', 'gagner', 'libre'].includes(page?.name);
   if (!page || (isFixed && !page.isWaiting)) return;
   const target = page;
   clearTimeout(refreshTimer);
@@ -319,6 +327,11 @@ async function start() {
   route();
   startSync();
   startOffline().catch(() => {});
+  setTimeout(() => {
+    warmUp();
+    forgetOldRivals();
+    forgetOldSessions();
+  }, ENGINE_DELAY);
 }
 
 start();

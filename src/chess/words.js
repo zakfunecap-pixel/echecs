@@ -1,5 +1,7 @@
 // Les coups en toutes lettres. L'utilisateur ne lit pas la notation « Txd4 » : à l'écran, un coup est
 // dit comme à voix haute (« tour prend d4 »), et montré par une flèche ou une petite pièce.
+import { t } from '../i18n.js';
+
 const PIECES = { K: 'roi', Q: 'dame', R: 'tour', B: 'fou', N: 'cavalier' };
 const FRENCH = { R: 'K', D: 'Q', T: 'R', F: 'B', C: 'N' };
 
@@ -44,3 +46,12 @@ export const readable = (text) =>
     )
     .replace(/(?:\d*…|\d+\. )((?:[a-h]x)?[a-h][1-8])\+?/g, (_, move) => spoken(move))
     .replace(/(?<![\p{L}\d])([a-h]x[a-h][1-8])\+?/gu, (_, move) => spoken(move));
+
+/** Texte et couleur de chaque note de coup, et signe d'usage dans la liste des coups. */
+export const KIND = {
+  best: { text: t`Très bon coup`, color: 'good', mark: '' },
+  ok: { text: t`Bon coup`, color: 'good', mark: '' },
+  inacc: { text: t`Imprécision`, color: 'mid', mark: '?!' },
+  mistake: { text: t`Erreur`, color: 'bad', mark: '?' },
+  blunder: { text: t`Gaffe`, color: 'bad', mark: '??' },
+};

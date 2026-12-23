@@ -112,6 +112,7 @@ export function trainingTiles() {
       ${tile('seance-gaffe', 'shield', 'Coup sûr ou gaffe', 'Repérer le danger avant de jouer')}
       ${tile('eclair', 'bolt', 'Série éclair', 'Trois minutes de tactique')}
       ${tile('gagner', 'trophy', 'Gagner mes parties gagnées', missed ? `${missed} parties à rejouer` : 'Finir quand tu es devant')}
+      ${tile('libre', 'pawn', 'Échiquier libre', 'Joue les deux camps, avec l’avis du moteur')}
       ${tile('defense', 'flag', 'Me défendre', 'Contre ce que jouent tes adversaires')}
     </div>`;
 }

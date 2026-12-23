@@ -43,8 +43,8 @@ tests/                unit (logique) et e2e (écrans)
 
 1. `data/sync.js` demande le mois en cours à l'ouverture et à chaque retour dans l'appli.
 2. `data/collection.js` lit chaque PGN (`parseGame`) et l'ajoute à `state.games`.
-3. `background.js` analyse la plus récente, puis ce qui manque au bilan, puis les parties des adversaires suivis.
-4. `chess/engine.js` donne une évaluation par position. **Elles sont toujours du point de vue des blancs.**
+3. `background.js` analyse les plus récentes (`AHEAD`), puis ce qui manque au bilan, puis les parties des adversaires suivis.
+4. `chess/engine.js` donne une évaluation par position. **Elles sont toujours du point de vue des blancs.** À l'ouverture d'une partie jamais vue, un premier avis rapide (`SKETCH`) s'affiche en une ou deux secondes, puis l'analyse complète (`ANALYSIS`) le corrige sans déplacer l'utilisateur. Seule la complète est enregistrée.
 5. `chess/analysis.js` note chaque coup selon la baisse des chances de gain et explique les erreurs.
 6. `chess/mistakes.js` range les grosses erreurs par type, `chess/stats.js` fait le bilan.
 
@@ -63,7 +63,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Mon profil** (`chess/habits.js`) : chaque coup de l'utilisateur reçoit des traits (pièce, recul, phase…). Un trait est montré quand son taux de grosses erreurs dépasse la moyenne d'au moins 20 %, avec 12 erreurs ou plus et deux écarts types. C'est ce qui évite d'annoncer un défaut dû au hasard.
 - **Ordinateur** (`chess/opponent.js`) : 20 niveaux. Le réglage de départ est un cran au-dessus du classement blitz, puis suit les résultats (+1 après une victoire, −1 après deux défaites de suite). Il reprend les débuts joués par les vrais adversaires. `node tools/measure-levels.mjs humains parties.json` compare ses fautes à celles de vrais joueurs, `duels 10 11` mesure l'écart entre deux niveaux. Aucun Elo n'est affiché : l'équivalence est une estimation.
 - **Coups à l'écran** (`chess/words.js`, `board.js`) : pas de notation « Txd4 ». Un coup se dit (« tour prend d4 »), se montre par une flèche (rouge : joué, vert : meilleur, orange : réponse adverse, bleu : envisagé) ou par une petite pièce dans les listes. Les textes d'`openings.js` restent en notation : `readable()` les traduit.
-- **Essai de coups** (`chess/explore.js`, `views/game.js`) : une seule ligne où se mélangent les coups de l'utilisateur (notés), les réponses et la ligne de l'ordinateur, qui se déroule seule (`playLine`). Quitter cette ligne la garde de côté (`backToLine`). Les boutons sont dans `#tools`, sous l'échiquier.
+- **Échiquier libre** (`chess/explore.js` pour la logique, `views/explorer.js` pour le dessin) : le même partout. Une seule ligne où se mélangent les coups de l'utilisateur, pour les deux camps et notés, les réponses de l'ordinateur et sa propre ligne, qui se déroule seule et sans fin (`playLine`). Un coup faible reste à l'écran le temps de voir sa flèche rouge et la verte (`ARROWS_DELAY`). Quitter une variante connue la garde de côté (`backToLine`). Dans une leçon ou une ouverture, c'est l'échiquier de la page (`lineViewer`, `views/learn.js`). Dans un exercice, un problème ou une partie contre l'ordinateur, il s'ouvre par-dessus (`createOverlay`). `#libre` est un échiquier libre à part (`views/free.js`), avec l'avis du moteur ou à deux sans aide. Deux exceptions voulues : tant qu'un exercice attend sa réponse, et la série éclair.
+- **Reprendre où l'on s'est arrêté** (`data/savedSession.js`, `data/problemRecord.js`) : une séance quittée reprend au premier exercice à faire (30 jours, la séance du jour le jour même). Un problème sans réponse revient, un problème déjà vu ne revient que dans « à refaire ». La série éclair évite les positions déjà vues.
 - **Barre des chances** (`bar.js`, `.chances`) : au-dessus de chaque échiquier où l'on suit des coups, sauf la série éclair (contre la montre, sans moteur). Blancs à gauche, Noirs à droite, quel que soit le camp de l'utilisateur. L'écran d'une partie donne ses avis déjà calculés ; ailleurs, la barre interroge le moteur, une position à la fois.
 - **Ambiance** (`fun.js`) : les écrans appellent `react('blunder')`, `react('win')`, etc. Le module affiche une réplique (`LINES`, avec traduction) et joue un son fabriqué sur place (`SOUNDS`). Le bouton en haut à droite coupe ou remet tout ; l'accueil règle piques et sons séparément. Activé d'office pour le propriétaire, coupé pour les autres joueurs. Sans réglage actif, rien ne change dans l'appli.
 - **Exercices faits** (`data/progress.js`, `pickFresh`) : un exercice réussi n'est plus proposé, un exercice raté revient dans une autre séance. Les variantes d'ouverture, elles, se révisent (`sortForPractice`).
@@ -94,6 +95,8 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 ## Données sur l'appareil
 
 IndexedDB, base `echecs`. Les clés sont listées en tête de `src/data/storage.js`. **Ne pas les renommer** : elles contiennent l'historique et les analyses déjà enregistrés. Supprimer l'appli de l'écran d'accueil peut effacer ces données.
+
+On ne garde que l'utile (`data/compact.js`) : analyses sous forme courte, PGN sans les en-têtes inutiles. Peu après l'ouverture, les parties d'adversaires qui ne servent plus et les vieilles séances sont effacées. Les parties de l'utilisateur ne le sont jamais.
 
 `data/decembre-2026.json` évite de refaire l'analyse de décembre sur le téléphone : types d'erreurs et numéros de coups, rangés par empreinte de partie, sans nom ni coup.
 

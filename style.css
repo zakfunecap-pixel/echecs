@@ -163,7 +163,8 @@ button:disabled {
   margin-top: 12px;
 }
 .two > .wide,
-.two > :only-child {
+.two > :only-child,
+.tools > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 .wide {
@@ -983,9 +984,15 @@ button.step .i {
 .focus .pl {
   display: none;
 }
-#tools {
+.tools {
   margin: 0;
   padding: 0 var(--gap) 8px;
+}
+.tools[hidden] {
+  display: none;
+}
+.demo .tools {
+  padding: 8px 10px 0;
 }
 /* Sur un petit écran, il ne resterait pas assez de place pour lire sous l'échiquier. */
 @media (min-height: 700px) {

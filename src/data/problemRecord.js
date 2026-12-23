@@ -10,7 +10,8 @@ const KEPT_MISSED = 60;
  *   history: [{ time, value }]   dernier score de chaque jour
  *   themes: { <thème>: [réussis, tentés] }
  *   missed: [{ id, pack }]       à refaire, les plus récents d'abord
- *   seen: [identifiants] }
+ *   seen: [identifiants]
+ *   current: { id, pack, theme } problème commencé, pas encore répondu }
  */
 let record = null;
 
@@ -33,6 +34,12 @@ export async function loadRecord(startRating) {
 const save = () => storage.set('problemes', record);
 const isSameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
+/** Retient le problème affiché : fermer l'appli ne le fait pas perdre. */
+export function keepCurrent({ id, pack }, theme) {
+  record.current = { id, pack, theme };
+  save();
+}
+
 /**
  * Enregistre un problème.
  * @param {object} problem
@@ -43,6 +50,7 @@ export function recordProblem(problem, { isSolved, isHelped, isReplay }, now = D
   recordActivity(now);
   const { id, pack, rating: difficulty, themes } = problem;
   record.missed = record.missed.filter((item) => item.id !== id);
+  if (record.current?.id === id) record.current = null;
   if (!isSolved || isHelped) record.missed = [{ id, pack }, ...record.missed].slice(0, KEPT_MISSED);
   if (isReplay) {
     save();
