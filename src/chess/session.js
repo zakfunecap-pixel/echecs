@@ -4,6 +4,7 @@
 //   { kind: 'puzzle', id, fen, side, prompt, line?, needsMate?, error?, played?, history? }  trouver le bon coup
 //   { kind: 'line', id, openingId, line }                                 réciter une variante
 //   { kind: 'judge', id, fen, side, move, history }                          coup sûr ou gaffe ?
+// `skill` est la faille travaillée, voir data/skills.js.
 // Un 'puzzle' avec `spot` (menaces de dangers.js) commence par une question : quelle pièce te menace ?
 // `played` est le coup de la partie, `history` les coups qui mènent à la position.
 import { Chess } from '../../vendor/chess.js';
@@ -27,6 +28,7 @@ const DAILY = 12;
 const PROBLEM_RATING = 1000; // avant le premier passage dans « Problèmes »
 const JUDGED = 24; // coups de chaque sorte à trier dans « Coup sûr ou gaffe »
 const THREATS = 16; // menaces cherchées d'avance : assez pour en choisir, sans lire toutes les parties
+const SAME_THREAT = 8; // demi-coups
 const FIRST_THREAT = 5; // numéro du premier coup où l'on en cherche
 const ACTIVE_THREATS = ['mate', 'aim', 'rank', 'fork']; // celles qui demandent une réponse, voir dangers.js
 
@@ -107,6 +109,7 @@ async function errorItems(isWanted) {
       played,
       history: moves.slice(0, error.ply - 1),
       error,
+      skill: error.group,
     };
   });
 }
@@ -158,7 +161,7 @@ async function judgeItems(limit = JUDGED) {
     })
     .filter(Boolean);
   return [...wrong, ...right]
-    .map(({ game, ply }) => {
+    .map(({ game, ply, group = 'pieces' }) => {
       const move = plies(game)[ply - 1];
       return {
         kind: 'judge',
@@ -169,6 +172,7 @@ async function judgeItems(limit = JUDGED) {
         move,
         game,
         ply,
+        skill: group,
       };
     })
     .sort((a, b) => hashOf(a.id) - hashOf(b.id));
@@ -190,6 +194,7 @@ function isUndecided(game, ply, fen) {
 async function threatItems(limit = THREATS) {
   const { errors, training, recent } = await insights();
   const found = new Map(); // une seule fois la même position
+  const shown = new Map(); // demi-coups déjà pris dans chaque partie : la même menace dure plusieurs coups
   let fresh = 0;
   const add = (game, ply) => {
     const moves = plies(game);
@@ -198,6 +203,9 @@ async function threatItems(limit = THREATS) {
     if (n < FIRST_THREAT || found.has(key) || !isUndecided(game, ply, fen)) return;
     const spot = dangersFor(fen, game.side).filter(isHidden);
     if (!spot.some(({ type }) => ACTIVE_THREATS.includes(type))) return;
+    const near = shown.get(game.id) || [];
+    if (near.some((other) => Math.abs(other - ply) <= SAME_THREAT)) return;
+    shown.set(game.id, [...near, ply]);
     const id = `menace/${game.id}-${ply}`;
     if (!isDone(id)) fresh++;
     found.set(key, {
@@ -210,6 +218,7 @@ async function threatItems(limit = THREATS) {
       spot,
       game,
       ply,
+      skill: 'menaces',
     });
   };
   const missed = [...errors, ...training].sort((a, b) => byDate(a.game, b.game));
@@ -268,7 +277,7 @@ async function problemItems(group, count) {
     const problem = await pickProblem({ rating, seen: taken, weakness: group });
     if (!problem) break;
     taken.add(problem.id);
-    items.push(problemItem(problem, t`Trouve le meilleur coup.`));
+    items.push({ ...problemItem(problem, t`Trouve le meilleur coup.`), skill: group });
   }
   return items;
 }
@@ -318,7 +327,9 @@ async function poolOf(type, key) {
     return { title: t`Mes propres fautes`, items: await errorItems((error) => error.group === key) };
   }
   if (type === 'lecon' && LESSONS[key]) {
-    return { title: LESSONS[key].name, items: await lessonItems(key), lessonId: key };
+    const { name, group: skill } = LESSONS[key];
+    const items = (await lessonItems(key)).map((item) => ({ ...item, skill }));
+    return { title: name, items, lessonId: key };
   }
   if (type === 'ouverture' && OPENINGS[key]) {
     return { title: OPENINGS[key].name, items: openingItems(key), isRevision: true };

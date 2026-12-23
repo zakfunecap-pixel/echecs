@@ -16,6 +16,7 @@
   --good: light-dark(#14734f, #5fce9f);
   --mid: light-dark(#a35200, #f3b064);
   --bad: light-dark(#bf2329, #ff8a86);
+  --star: light-dark(#e59a00, #ffc92e);
   --danger: light-dark(#6d28d9, #c9a5ff);
   --danger-soft: light-dark(#efe5ff, #3a2560);
   --square-light: #f2e5dc;
@@ -1129,6 +1130,24 @@ p + .steps {
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--soft);
+}
+/* Étoiles gagnées en travaillant une faille */
+.stars {
+  flex: none;
+  color: var(--line);
+  font-size: 17px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.stars i {
+  font-style: normal;
+}
+.stars .on {
+  color: var(--star);
+}
+.won {
+  margin-bottom: 12px;
+  font-weight: 700;
 }
 /* Menace cachée : une phrase violette, comme ses flèches */
 .danger {

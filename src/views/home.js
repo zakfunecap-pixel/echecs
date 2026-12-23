@@ -3,11 +3,11 @@ import { paceName, paceText } from '../chess/pace.js';
 import { drawBoard } from '../board.js';
 import { plies, review } from '../chess/analysis.js';
 import { conversionSoon } from '../chess/conversion.js';
-import { HABITS, habitsSoon } from '../chess/habits.js';
-import { GROUP_HELP, GROUP_NAME } from '../chess/mistakes.js';
+import { GROUP_HELP } from '../chess/mistakes.js';
 import { ratings } from '../chess/trends.js';
 import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
 import { player } from '../data/player.js';
+import { skillLevel, SKILL_NAME, starsHtml } from '../data/skills.js';
 import { isSyncing } from '../data/sync.js';
 import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
@@ -16,12 +16,13 @@ import { funCard } from '../fun.js';
 import { radarSwitch } from '../radar.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
-import { correctionOf, habitText } from './profile.js';
+import { rankedGroups, TREND_GAMES, trendOf } from './errors.js';
 import { languageCard } from './language.js';
 import { link, weekDots } from './progress.js';
 import { percent, t } from '../i18n.js';
 
 const WEEK = 7 * 24 * 3600_000;
+const SKILL_ICON = { pieces: 'shield', tactique: 'bolt', mat: 'flag', occasion: 'trophy', menaces: 'eye' };
 const RING = 2 * Math.PI * 26;
 
 function ring(done) {
@@ -120,39 +121,59 @@ export function trainingTiles() {
     </div>`;
 }
 
-/** Les deux habitudes les plus coûteuses, tirées des parties. */
-function profileCard(stats) {
-  const profile = habitsSoon(stats);
-  if (!profile?.habits.length) return '';
-  const { total, corrected } = correctionOf(stats.errors);
-  const rows = profile.habits
-    .slice(0, 2)
-    .map((habit) =>
-      link(`seance-motif-${habit.key}`, 'target', HABITS[habit.key].title, habitText(habit, profile.mean)),
-    );
-  return `
-    <h2>${t`Ce que tes parties disent de toi`}</h2>
-    <div class="group">${rows.join('')}</div>
-    <button class="card" style="margin-top:10px" data-go="profil">
-      <strong>${t`${corrected} faute${plural(corrected)} corrigée${plural(corrected)} sur ${total}`}</strong>
-      <span class="meter" style="display:block;margin:8px 0"><i style="width:${(100 * corrected) / total}%"></i></span>
-      <small>${t`Voir mon profil complet`}</small>
-    </button>`;
+/** Ce qui manque pour la prochaine étoile. */
+const nextStar = ({ left }) =>
+  left
+    ? t`Encore ${left} exercice${plural(left)} réussi${plural(left)} avant la prochaine étoile.`
+    : t`Trois étoiles : garde le rythme.`;
+
+/** La faille recule-t-elle dans les vraies parties ? */
+function trendNote(trend) {
+  if (!trend) return '';
+  const { now, before, change } = trend;
+  if (!change) return `<p>${t`Stable sur tes ${2 * TREND_GAMES} dernières parties.`}</p>`;
+  return change < 0
+    ? `<p class="good"><strong>${t`Tu progresses : ${now} dans tes ${TREND_GAMES} dernières parties, contre ${before} dans les ${TREND_GAMES} d'avant.`}</strong></p>`
+    : `<p>${t`Attention, ça remonte : ${now} dans tes ${TREND_GAMES} dernières parties, contre ${before} dans les ${TREND_GAMES} d'avant.`}</p>`;
 }
 
-function goalCard(stats) {
+/** Les failles de l'utilisateur, la plus coûteuse en premier. Chacune s'entraîne d'un appui. */
+function flawsCard(stats) {
   if (!stats?.advice) return '';
   const { advice, counts, analysed } = stats;
+  const others = rankedGroups(counts).filter((group) => SKILL_NAME[group] && group !== advice);
+  const best = skillLevel(advice);
+  const rows = [...others, 'menaces'].map((skill) => {
+    const level = skillLevel(skill);
+    const count = counts[skill];
+    return `
+      <button class="row" data-go="${skill === 'menaces' ? 'seance-menaces' : `seance-erreurs-${skill}`}">
+        <span class="badge">${icon(SKILL_ICON[skill])}</span>
+        <span>
+          <strong>${esc(SKILL_NAME[skill])}</strong>
+          <small>${skill === 'menaces' ? t`Vois le coup venir avant qu’il tombe` : t`${count} fois dans tes parties`}</small>
+        </span>
+        ${starsHtml(level.stars)}
+      </button>`;
+  });
   return `
-    <h2>${t`Ton objectif du moment`}</h2>
+    <h2>${t`Tes failles`}</h2>
     <div class="card">
-      <h3>${esc(GROUP_NAME[advice])}</h3>
-      <p>${esc(GROUP_HELP[advice])}</p>
-      <p class="hint">${t`C'est ton erreur n° 1 : ${counts[advice]} fois dans tes ${analysed} dernières parties ${paceText()}.`}</p>
+      <span class="tag">${t`La n° 1`}</span>
+      <h3>${esc(SKILL_NAME[advice])} ${starsHtml(best.stars)}</h3>
+      <p>${t`${counts[advice]} fois dans tes ${analysed} dernières parties ${paceText()}`}.</p>
+      ${trendNote(trendOf(advice, stats))}
+      <p class="hint">${esc(GROUP_HELP[advice])}</p>
+      <span class="meter" style="display:block;margin:12px 0 6px"><i style="width:${100 * best.share}%"></i></span>
+      <small>${nextStar(best)}</small>
       <div class="two">
         <button data-go="erreurs-${advice}">${t`Voir les erreurs`}</button>
         <button class="main" data-go="seance-erreurs-${advice}">${t`M'entraîner`}</button>
       </div>
+    </div>
+    <div class="group" style="margin-top:10px">
+      ${rows.join('')}
+      ${link('profil', 'person', t`Mon profil`, t`Les fautes qui se répètent, et quand tu joues mal`)}
     </div>`;
 }
 
@@ -238,8 +259,7 @@ export function drawHome() {
       ${heroCard()}
       ${games.size ? '' : emptyCard()}
       ${latest ? `<h2>${t`Ta dernière partie`}</h2>${latest.html}` : ''}
-      ${profileCard(stats)}
-      ${goalCard(stats)}
+      ${flawsCard(stats)}
       <h2>${t`S'entraîner`}</h2>
       ${trainingTiles()}
       ${levelCard()}

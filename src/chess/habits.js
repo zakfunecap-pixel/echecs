@@ -3,7 +3,6 @@
 //
 // Chaque coup joué est décrit par quelques traits (pièce, phase, recul…). Un trait devient une habitude
 // à corriger quand son taux de grosses erreurs dépasse nettement la moyenne, sur assez de coups.
-import { emit } from '../state.js';
 import { isEndgame, materialBalance, plies } from './analysis.js';
 import { expectedOf, pointsOf } from './repertoire.js';
 import { t } from '../i18n.js';
@@ -13,7 +12,6 @@ const MINIMUM_LIFT = 1.2; // 20 % d'erreurs de plus que la moyenne
 const MINIMUM_CERTAINTY = 2; // écarts types : en dessous, l'écart peut venir du hasard
 const SESSION_GAP = 20 * 60_000; // deux parties séparées de moins de 20 min : même séance de jeu
 const BATCH = 3;
-const HEAD_START = 700;
 
 const PIECES = {
   Q: { name: t`ta dame`, title: t`Tes coups de dame` },
@@ -211,7 +209,7 @@ export const takenName = (letter) => TAKEN[letter];
 export const takerName = (letter) =>
   ({ Q: t`la dame`, R: t`une tour`, B: t`un fou`, N: t`un cavalier`, K: t`le roi`, P: t`un pion` })[letter];
 
-// Calcul partagé par l'accueil, le profil et la séance du jour.
+// Calcul partagé par le profil et la séance du jour.
 let latest = null;
 let running = null;
 
@@ -229,12 +227,4 @@ export function habitsFrom(stats) {
   });
   running = { stats, result };
   return result;
-}
-
-/** Dernier profil connu, ou null : le calcul part alors, et 'habits' prévient quand il est prêt. */
-export function habitsSoon(stats) {
-  if (stats && latest?.stats !== stats && running?.stats !== stats) {
-    setTimeout(() => habitsFrom(stats).then(() => emit('habits')), HEAD_START);
-  }
-  return latest?.result || null;
 }

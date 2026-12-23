@@ -6,6 +6,7 @@ import { computeStats, trainingErrors } from './chess/stats.js';
 import { DEFENCE } from './config.js';
 import { followedRivals } from './data/history.js';
 import { isKnown } from './data/progress.js';
+import { seedSkills } from './data/skills.js';
 import { storage } from './data/storage.js';
 import { analyses, byDate, emit, games, on, rivalGames, trainingGames } from './state.js';
 
@@ -25,6 +26,7 @@ async function compute() {
   const previous = await storage.get('conseil');
   const stats = await computeStats(games, analyses, previous);
   if (stats.advice && stats.advice !== previous) storage.set('conseil', stats.advice);
+  seedSkills(stats.errors);
   return {
     ...stats,
     training: await trainingErrors(trainingGames, analyses),

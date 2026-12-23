@@ -12,6 +12,7 @@
 //   conseil        dernier groupe d'erreurs conseillé
 //   rev/<exercice> révision espacée, voir progress.js
 //   activite       exercices par jour, voir activity.js
+//   competences    exercices réussis par faille, voir skills.js
 //   avantages      plus grand avantage de chaque partie, voir chess/conversion.js
 //   eclair         meilleurs scores de la série éclair
 //   problemes      score, séries et problèmes déjà vus, voir problemRecord.js

@@ -14,7 +14,10 @@ test('l’accueil propose la séance, montre la dernière partie et mène partou
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
   await app.waitText('#page', /Ta séance du jour/);
-  await app.waitText('#page', /Ton objectif du moment[\s\S]*Pièces laissées en prise/);
+  await app.waitText(
+    '#page',
+    /Tes failles[\s\S]*Pièces laissées en prise[\s\S]*Encore 5 exercices réussis avant la prochaine étoile/,
+  );
   await app.waitText('#page', /Où tu en es/);
   for (const [tab, title] of [
     ['parties', /Mes parties/],
@@ -50,6 +53,33 @@ test('« Coup sûr ou gaffe » juge la réponse et compte dans la journée', asy
   await page.waitForSelector('#xSteps [data-n=next]:not([disabled])');
   await app.go('');
   await app.waitText('#page', /1 jour d'affilée[\s\S]*Encore 9 exercices/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('les exercices réussis donnent des étoiles, visibles sur l’accueil', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await page.evaluate(async () => {
+    const { storage } = await import('./src/data/storage.js');
+    await storage.set('competences', { pieces: 4 });
+  });
+  await page.reload();
+  await app.waitText('#page', /Encore 1 exercice réussi avant la prochaine étoile/);
+  await app.go('seance-gaffe');
+  // La réponse dépend du coup tiré au sort : on dit « gaffe » jusqu'à la première bonne réponse.
+  for (let tries = 0; tries < 8; tries++) {
+    await page.click('[data-act=blunder]');
+    await app.waitText('#xPanel', /(Oui !|Non\.) (C'était une gaffe|Le coup était)/);
+    if (/Oui !/.test(await app.text('#xPanel'))) break;
+    assert.doesNotMatch(await app.text('#xPanel'), /Nouvelle étoile/, 'rien pour une mauvaise réponse');
+    await page.click('[data-act=next]');
+  }
+  assert.match(await app.text('#xPanel'), /Nouvelle étoile : Pièces laissées en prise/);
+  await app.go('');
+  await app.waitText('#page', /Encore 15 exercices réussis avant la prochaine étoile/);
+  assert.equal(await page.locator('#page h3 .stars .on').count(), 1);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

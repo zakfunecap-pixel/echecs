@@ -12,7 +12,7 @@ import { moveLabel } from '../chess/words.js';
 import { t } from '../i18n.js';
 
 const PAGE = 15;
-const TREND_GAMES = 50;
+export const TREND_GAMES = 50;
 
 /** Identifiant de révision d'une faute, partagé avec les exercices. */
 export const errorId = ({ game, ply }) => `exo/${game.id}-${ply}`;
@@ -21,17 +21,27 @@ export const errorId = ({ game, ply }) => `exo/${game.id}-${ply}`;
 export const rankedGroups = (counts) =>
   Object.keys(counts).sort((a, b) => (a === 'position') - (b === 'position') || counts[b] - counts[a]);
 
-/** Compare les 50 dernières parties aux 50 d'avant. Rien si l'écart est trop petit pour compter. */
-function trendOf(group, { recent, errors }) {
-  if (recent.length < 2 * TREND_GAMES) return '';
+/**
+ * Compare les 50 dernières parties aux 50 d'avant.
+ * @returns {{now: number, before: number, change: -1|0|1}|null} change : 0 si l'écart est trop petit pour compter
+ */
+export function trendOf(group, { recent, errors }) {
+  if (recent.length < 2 * TREND_GAMES) return null;
   const count = (list) => {
     const ids = new Set(list.map((game) => game.id));
     return errors.filter((error) => error.group === group && ids.has(error.game.id)).length;
   };
   const now = count(recent.slice(0, TREND_GAMES));
   const before = count(recent.slice(TREND_GAMES, 2 * TREND_GAMES));
-  if (Math.abs(now - before) < Math.max(4, 0.3 * before)) return t`stable`;
-  return now < before ? t`en baisse : ${now} contre ${before}` : t`en hausse : ${now} contre ${before}`;
+  const isSame = Math.abs(now - before) < Math.max(4, 0.3 * before);
+  return { now, before, change: isSame ? 0 : Math.sign(now - before) };
+}
+
+function trendText(trend) {
+  if (!trend) return '';
+  const { now, before, change } = trend;
+  if (!change) return t`stable`;
+  return change < 0 ? t`en baisse : ${now} contre ${before}` : t`en hausse : ${now} contre ${before}`;
 }
 
 const pendingNote = (count) =>
@@ -50,7 +60,7 @@ export async function drawErrors() {
   }
   const max = Math.max(...Object.values(counts));
   const rows = rankedGroups(counts).map((group) => {
-    const trend = trendOf(group, stats);
+    const trend = trendText(trendOf(group, stats));
     return `
       <button class="row plain" data-go="erreurs-${group}">
         <span>

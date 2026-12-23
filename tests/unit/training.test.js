@@ -8,6 +8,7 @@ import { habitsOf, momentsOf, traitsOf } from '../../src/chess/habits.js';
 import { errorTrend, ratings } from '../../src/chess/trends.js';
 import { OWNER as USERNAME } from '../../src/config.js';
 import { streakOf } from '../../src/data/activity.js';
+import { addPoint, skillLevel, STARS } from '../../src/data/skills.js';
 import { makeGame, makeHistory, QUEEN_BLUNDER } from '../games.js';
 
 const parse = (options) => parseGame(makeGame(options).pgn, USERNAME);
@@ -60,6 +61,17 @@ test('compte les jours d’affilée sans punir la journée en cours', () => {
   assert.equal(streakOf({ '2026-12-21': 3, '2026-12-20': 1 }, now), 2);
   assert.equal(streakOf({ '2026-12-22': 1, '2026-12-21': 3, '2026-12-19': 1 }, now), 2);
   assert.equal(streakOf({ '2026-12-20': 1 }, now), 0);
+});
+
+test('donne une étoile à chaque palier d’exercices réussis', () => {
+  assert.deepEqual(skillLevel('mat'), { stars: 0, left: STARS[0], share: 0 });
+  const won = Array.from({ length: STARS.at(-1) }, () => addPoint('mat'));
+  assert.deepEqual(
+    won.flatMap((star, i) => (star ? [[i + 1, star]] : [])),
+    STARS.map((needed, i) => [needed, i + 1]),
+  );
+  assert.deepEqual(skillLevel('mat'), { stars: 3, left: 0, share: 1 });
+  assert.equal(addPoint('ouverture'), 0, 'seules les failles ont des étoiles');
 });
 
 test('décrit un coup par ses traits', () => {

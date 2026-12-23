@@ -30,6 +30,7 @@ import { loadActivity } from './data/activity.js';
 import { loadStored } from './data/collection.js';
 import { forgetOldRivals, loadRivals } from './data/history.js';
 import { loadProgress } from './data/progress.js';
+import { loadSkills } from './data/skills.js';
 import { choosePlayer, player } from './data/player.js';
 import { forgetOldSessions } from './data/savedSession.js';
 import { hasOwnerData } from './data/storage.js';
@@ -313,15 +314,14 @@ async function start() {
   initCharts($('qPanel'));
   $('back').onclick = () => go(trail.at(-2) ?? '');
 
-  await Promise.all([loadStored(), loadProgress(), loadActivity()]);
+  await Promise.all([loadStored(), loadProgress(), loadActivity(), loadSkills()]);
   await loadRivals();
   addEventListener('hashchange', route);
   on('games', restartBackground);
   on('rivals', restartBackground);
   // Première fois : sans partie, l'accueil dit où en est la recherche.
   on('sync', () => !games.size && page?.name === 'accueil' && refreshPage());
-  for (const event of ['games', 'analysis', 'rivals', 'insights', 'conversion', 'habits'])
-    on(event, refreshPage);
+  for (const event of ['games', 'analysis', 'rivals', 'insights', 'conversion']) on(event, refreshPage);
   on('progress', () => {
     const { id, done } = state.progress;
     if (page?.name === 'accueil' && id === newestGame()?.id && done % 8 === 0) refreshPage();

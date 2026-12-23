@@ -9,7 +9,8 @@ import { describeMove, ideaOf } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { forgetSession, resumeSession, saveSession } from '../data/savedSession.js';
-import { recordReview, reviewOf } from '../data/progress.js';
+import { isDone, recordReview, reviewOf } from '../data/progress.js';
+import { addPoint, SKILL_NAME, starsHtml } from '../data/skills.js';
 import { $, esc, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
@@ -108,6 +109,7 @@ function startItem() {
     why: null,
     seen: null, // menace trouvée
     misses: 0,
+    star: 0, // étoile gagnée avec cet exercice
     mode: 'play',
     arrow: null,
     last: history?.at(-1) || null, // dernier coup adverse, surligné
@@ -278,11 +280,15 @@ function finishItem(title, text) {
   });
   const { index, saved } = session;
   if (session.clean && !saved[index]?.isDone) session.right++;
+  session.star = session.clean && !isDone(item().id) ? addPoint(item().skill) : 0;
   recordReview(item().id, session.clean);
   saved[index] = { ...saved[index], isDone: true, clean: session.clean, isNew: true };
   saveSession(session);
   draw();
 }
+
+/** Une étoile gagnée se fête plus fort qu'un bon coup. */
+const cheer = () => react(session.star ? 'perfect' : 'good');
 
 /** Un exercice a-t-il été fini depuis la reprise ? */
 const doneNow = () => session.saved.some((entry) => entry?.isDone && entry.isNew);
@@ -409,7 +415,7 @@ async function tryPuzzleMove(move) {
     if (isMateTheme() && !chess.isGameOver()) replyToMate(my);
     else {
       finishItem(t`Bien vu !`, solutionText(played.before, played.san));
-      react('good');
+      cheer();
     }
     return;
   }
@@ -639,7 +645,8 @@ async function judge(saysBlunder) {
     ? t`Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
     : graded.text || t`Tes chances baissent de ${Math.round(drop)} points.`;
   finishItem(`${session.clean ? t`Oui !` : t`Non.`} ${verdict}`, detail);
-  react(session.clean ? 'good' : 'mistake');
+  if (session.clean) cheer();
+  else react('mistake');
   if (isSafe) return;
   session.arrow = await punishment(session.chess.fen());
   if (my === token && session.mode === 'done') draw();
@@ -933,7 +940,11 @@ function draw() {
             ? 'bad'
             : ''
         : '';
-  $('xHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>`;
+  const won =
+    mode === 'done' && session.star
+      ? `<p class="note won">${starsHtml(session.star)} ${t`Nouvelle étoile : ${SKILL_NAME[item().skill]}`}</p>`
+      : '';
+  $('xHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>${won}`;
   $('xText').innerHTML = `
     ${radarHtml(radar, draw)}
     <p>${esc(text)}</p>

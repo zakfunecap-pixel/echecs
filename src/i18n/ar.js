@@ -1081,13 +1081,22 @@ export default {
   'Finir quand tu es devant': 'كيف تنهي المباراة وأنت متفوق',
   'Joue les deux camps, avec l’avis du moteur': 'العب بالفريقين، مع رأي المحرّك',
   'Contre ce que jouent tes adversaires': 'ضد ما يلعبه خصومك',
-  'Ce que tes parties disent de toi': 'ما تقوله مبارياتك عنك',
   '{0} faute{1} corrigée{2} sur {3}': 'أخطاء صحّحتها: {0} من {3}',
-  'Voir mon profil complet': 'شاهد ملفي الكامل',
-  'Ton objectif du moment': 'هدفك حاليا',
-  "C'est ton erreur n° 1 : {0} fois dans tes {1} dernières parties {2}.":
-    'هذا خطؤك رقم 1: {0 مرات} في آخر {1 مباريات} {2}.',
   'Voir les erreurs': 'شاهد الأخطاء',
+  '{0} étoiles sur {1}': 'النجوم: {0} من {1}',
+  'Encore {0} exercice{1} réussi{2} avant la prochaine étoile.':
+    'بقي لك {0 تمارين} ناجحة قبل النجمة القادمة.',
+  'Trois étoiles : garde le rythme.': 'ثلاث نجوم: حافظ على هذا الإيقاع.',
+  '{0} fois dans tes parties': '{0 مرات} في مبارياتك',
+  'Tes failles': 'نقاط ضعفك',
+  "Tu progresses : {0} dans tes {1} dernières parties, contre {2} dans les {3} d'avant.":
+    'أنت تتقدّم: {0} في آخر {1 مباريات}، مقابل {2} في {3 مباريات} التي قبلها.',
+  "Attention, ça remonte : {0} dans tes {1} dernières parties, contre {2} dans les {3} d'avant.":
+    'انتبه، العدد يرتفع: {0} في آخر {1 مباريات}، مقابل {2} في {3 مباريات} التي قبلها.',
+  'Stable sur tes {0} dernières parties.': 'مستقر في آخر {0 مباريات}.',
+  'La n° 1': 'رقم 1',
+  '{0} fois dans tes {1} dernières parties {2}': '{0 مرات} في آخر {1 مباريات} {2}',
+  'Nouvelle étoile : {0}': 'نجمة جديدة: {0}',
   "M'entraîner": 'أتدرّب',
   'avantages gagnés': 'تفوّق تحوّل إلى فوز',
   'Où tu en es': 'أين وصلت',
