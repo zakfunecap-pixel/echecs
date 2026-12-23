@@ -305,6 +305,9 @@ function draw() {
   drawMode();
 }
 
+/** Une partie finie avant le mat peut se continuer avec le moteur. */
+const canContinue = () => Boolean(view.report) && !new Chess(shownFen()).isGameOver();
+
 /** Choix « Coup par coup » ou « Mes erreurs », et bouton du bas qui va avec. */
 function drawMode() {
   const { mode, report, exploration } = view;
@@ -319,7 +322,9 @@ function drawMode() {
   const isAtEnd = at.index === at.count;
   drawSteps(
     $('steps'),
-    exploration ? stepsIn(exploration) : { noBack: !at.index, noForward: isAtEnd, noLast: isAtEnd },
+    exploration
+      ? stepsIn(exploration)
+      : { noBack: !at.index, noForward: isAtEnd, noLast: isAtEnd, canPlay: !isAtEnd || canContinue() },
   );
   const [before, after] = $('jumps').children;
   before.disabled = !errorAt(-1);
@@ -616,8 +621,12 @@ export function initGameView() {
   };
   pauseOnTouch($('board'), () => view?.exploration);
   initSteps($('steps'), navigate, () => {
-    if (!view.exploration) return false;
     input.reset();
+    if (!view.exploration) {
+      const { index, count } = place();
+      if (index < count || !canContinue()) return false;
+      explore(shownFen()); // au bout de la partie, l'ordinateur montre la suite
+    }
     return togglePlayIn(view.exploration);
   });
   $('jumps').onclick = (event) => {

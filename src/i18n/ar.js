@@ -198,6 +198,7 @@ export default {
 
   // steps.js
   'Aller au début': 'إلى البداية',
+  'Au début': 'إلى البداية',
   'Coup précédent': 'النقلة السابقة',
   Lecture: 'تشغيل',
   'Coup suivant': 'النقلة التالية',

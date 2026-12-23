@@ -128,6 +128,10 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   await step('last');
   assert.ok(await page.locator('#steps [data-n=next]').isDisabled());
+  await step('play'); // au bout de la partie, l'ordinateur continue au lieu de remonter au début
+  await page.waitForSelector('#tools [data-act=quit]');
+  await page.click('#tools [data-act=quit]');
+  assert.ok(await page.locator('#steps [data-n=next]').isDisabled(), 'on retrouve la fin de la partie');
   await page.click('[data-mode=errors]');
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   await page.click('[data-mode=moves]');

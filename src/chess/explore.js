@@ -289,11 +289,12 @@ export function createExploration(
     onChange();
   }
 
-  /** La ligne affichée n'est plus celle donnée au départ. */
-  const isAway = () => sharedLength(steps, known) < Math.max(steps.length, known.length);
+  /** La ligne affichée n'est plus la variante donnée au départ. Sur l'échiquier libre, il n'y en a pas. */
+  const isAway = () => !isNeutral && sharedLength(steps, known) < Math.max(steps.length, known.length);
 
-  /** Revient sur la ligne donnée au départ, là où l'utilisateur l'a quittée. Son essai est gardé. */
+  /** Revient sur la variante, là où l'utilisateur l'a quittée, en gardant son essai. S'il y est déjà : au début. */
   function goHome() {
+    if (!isAway()) return goTo(0);
     begin('');
     const shared = sharedLength(steps, known);
     tries = tries.filter((line) => line !== known);

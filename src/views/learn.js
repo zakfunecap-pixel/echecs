@@ -285,7 +285,7 @@ export async function drawOpening(id) {
  * @param {object[]} [options.moves] variante connue
  * @param {string} [options.fen] position de départ
  * @param {'w'|'b'} options.side camp de l'utilisateur
- * @param {string} [options.home] nom de cette variante, sur le bouton qui y ramène
+ * @param {string} [options.home] nom de cette variante, sur le bouton qui y ramène quand on l'a quittée
  * @param {() => boolean} [options.isFlipped] vu du côté des noirs
  * @param {(line: object) => void} [options.onDraw] appelé après chaque dessin
  * @param {object} [options.setup] autres réglages de createExploration
@@ -360,7 +360,7 @@ export function lineViewer({
     drawExploration(line, { board, bar, flip: isFlipped() });
     input.decorate();
     drawSteps(steps, stepsIn(line));
-    drawTools(tools, line, home && { act: 'home', text: home });
+    drawTools(tools, line, { act: 'home', text: home });
     page.querySelector('.mv').innerHTML = textOf(last, isTheirs);
     page.querySelector('.others').innerHTML = triesHtml(line);
     const { better } = describeExploration(line);

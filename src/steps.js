@@ -1,6 +1,6 @@
 // Les boutons ⏮ ◀ ⏯ ▶ ⏭, les mêmes sous chaque échiquier : un coup à la fois, défilement au doigt
 // ou lecture automatique.
-import { PACE, readingTime } from './config.js';
+import { readingTime } from './config.js';
 import { $, icon } from './dom.js';
 import { t } from './i18n.js';
 
@@ -52,7 +52,10 @@ export function stopAutoplay() {
   if (bar) drawPlay(bar, false);
 }
 
-/** Déroule les coups comme si l'on touchait ▶ à intervalle régulier, jusqu'au bout ou jusqu'à un appui. */
+/**
+ * Déroule les coups comme si l'on touchait ▶ à intervalle régulier, jusqu'au bout ou jusqu'à un appui.
+ * Part toujours de l'endroit affiché : la lecture ne revient jamais en arrière d'elle-même.
+ */
 export async function startAutoplay(bar) {
   stopAutoplay();
   const my = token;
@@ -62,13 +65,6 @@ export async function startAutoplay(bar) {
   const isStopped = () => my !== token || !bar.isConnected || !bar.offsetParent;
   const next = () => buttonOf(bar, 'next');
 
-  if (next().disabled) {
-    // Tout est déjà vu : on remonte, puis on rejoue.
-    const { rewind } = states.get(bar);
-    if (rewind) for (let i = 0; i < rewind; i++) buttonOf(bar, 'prev').click();
-    else buttonOf(bar, 'first').click();
-    await wait(PACE / 2);
-  }
   let found = 0;
   while (!isStopped() && !next().disabled) {
     if (buttonOf(bar, 'last').disabled && ++found > MAX_FOUND) break;
@@ -87,10 +83,9 @@ export async function startAutoplay(bar) {
  * @param {HTMLElement} bar
  * @param {object} options
  * @param {boolean} [options.isBusy] un coup est en train d'être cherché ou joué
- * @param {boolean} [options.canPlay] la lecture a un sens ici ; par défaut, dès qu'il y a un coup à voir
+ * @param {boolean} [options.canPlay] la lecture a un sens ici ; par défaut, s'il reste un coup à voir
  * @param {boolean} [options.hasPlay] false : pas de bouton de lecture
  * @param {boolean} [options.isPlaying] pour un écran qui a sa propre lecture automatique
- * @param {number} [options.rewind] coups à revoir quand on est au bout ; tous par défaut
  * @param {boolean} [options.isPausePoint] la lecture s'arrête d'elle-même ici
  * @param {string} [options.text] texte à lire avec le coup : la lecture en laisse le temps
  */
@@ -101,16 +96,15 @@ export function drawSteps(
     noForward = false,
     noLast = noForward,
     isBusy = false,
-    canPlay = !isBusy && !(noBack && noForward),
+    canPlay = !isBusy && !noForward,
     hasPlay = true,
     isPlaying = playing === bar,
-    rewind = 0,
     isPausePoint = false,
     text = '',
   },
 ) {
   if (!bar.childElementCount) bar.innerHTML = stepButtons();
-  states.set(bar, { isBusy, rewind, isPausePoint, text });
+  states.set(bar, { isBusy, isPausePoint, text });
   const [first, previous, play, next, last] = bar.children;
   first.disabled = previous.disabled = noBack;
   play.hidden = !hasPlay;

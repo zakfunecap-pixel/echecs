@@ -718,7 +718,6 @@ function stepsState() {
   // Une fois la réponse connue, ▶ et ⏯ continuent avec le moteur.
   return {
     isBusy,
-    rewind: Math.min(LEAD, pastMoves().length), // ⏯ remontre ce qui vient d'arriver
     noBack: isBusy || back === pastMoves().length,
     noForward: isBusy || (!back && !canFollow()),
     noLast: isBusy || !back,

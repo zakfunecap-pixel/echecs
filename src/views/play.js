@@ -425,6 +425,9 @@ function explore() {
   return free.open({ fen: start, side, moves, past: moves.length, index: moves.length - back });
 }
 
+/** Le moteur peut-il montrer la suite de la position en cours ? */
+const canContinue = () => !table.chess.isGameOver() && Boolean(table.result || isMyTurn());
+
 function show() {
   $('setup').hidden = Boolean(table);
   $('table').hidden = !table;
@@ -506,7 +509,11 @@ function draw() {
     flip: side === 'b',
   });
   input.decorate();
-  drawSteps($('pSteps'), { noBack: back === history.length, noForward: !back, rewind: result ? 0 : 2 });
+  drawSteps($('pSteps'), {
+    noBack: back === history.length,
+    noForward: !back,
+    canPlay: Boolean(back) || canContinue(),
+  });
   $('pNow').hidden = !back;
 
   $('pState').textContent = statusText();
@@ -580,7 +587,12 @@ export async function initPlayView() {
     back = count - stepTo(step, count - back, count);
     draw();
   };
-  initSteps($('pSteps'), browse, free.togglePlay);
+  initSteps($('pSteps'), browse, () => {
+    if (free.isOpen) return free.togglePlay();
+    if (back || !canContinue()) return false;
+    explore().playLine(); // l'ordinateur continue pour les deux camps, sans toucher à la partie
+    return true;
+  });
   $('pTry').onclick = () => {
     explore();
     draw();

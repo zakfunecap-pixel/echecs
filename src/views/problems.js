@@ -349,7 +349,6 @@ function buttonsFor(length) {
   const isBusy = mode === 'wait';
   drawSteps($('qSteps'), {
     isBusy,
-    rewind: mode === 'done' ? 0 : Math.min(2, length),
     noBack: isBusy || back === length,
     noForward: isBusy || (!back && !canContinue()),
     noLast: isBusy || !back,

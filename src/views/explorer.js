@@ -277,10 +277,11 @@ const tool = (act, name, text) => `<button data-act="${act}">${icon(name)}<span>
 
 /**
  * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue l'adversaire.
- * @param {{act: string, text: string}} [back] retour à ce qu'on regardait : « Ma partie », « La variante »…
+ * @param {{act: 'quit'|'home', text: string}} back retour à ce qu'on regardait : « quit » ferme l'essai (« Ma partie »),
+ *   « home » revient sur la variante si on l'a quittée, sinon au début
  */
 const toolsHtml = (back) => `
-  ${back ? tool(back.act, 'back', back.text) : ''}
+  ${tool(back.act, 'back', back.text)}
   ${tool('undo', 'undo', t`Annuler`)}
   ${tool('bestMove', 'bulb', t`Meilleur coup`)}
   <div class="who" role="group" aria-label="${t`Qui joue l'adversaire`}">
@@ -297,7 +298,10 @@ export function drawTools(element, exploration, back) {
   find('undo').disabled = !index;
   find('bestMove').disabled = isOver;
   find('bestMove').hidden = element.querySelector('.who').hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
-  if (back?.act === 'home') find('home').disabled = !isAway;
+  if (back.act === 'home') {
+    find('home').disabled = !index && !isAway;
+    find('home').lastElementChild.textContent = isAway ? back.text : t`Au début`;
+  }
   find('me').setAttribute('aria-pressed', !autoReply);
   find('computer').setAttribute('aria-pressed', autoReply);
   find('computer').classList.toggle('busy', ['reply', 'step', 'line'].includes(status));

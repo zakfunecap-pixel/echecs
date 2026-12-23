@@ -109,7 +109,8 @@ test('pause, « Moi », un coup, lecture : la suite repart de la position affich
   // « La variante » ramène là où elle a été quittée, et ▶ la continue.
   await page.click('.demo [data-act=home]');
   assert.equal(await number(), paused);
-  assert.ok(await page.locator('.demo [data-act=home]').isDisabled());
+  // Une fois sur la variante, le même bouton ramène au début.
+  await app.waitText('.demo [data-act=home]', /Au début/);
   await page.click('.demo [data-n=next]');
   await app.waitText('.demo .mv', new RegExp(`${paused + 1}\\. (?!Pion a3)`));
   assert.deepEqual(app.errors, []);
@@ -158,6 +159,23 @@ test('pendant que l’ordinateur joue, toucher une de ses pièces rend la main, 
   await page.click('.demo [data-act=home]');
   await page.click('.demo [data-n=first]');
   await tapPiece(/1\. Pion d4/); // c'était à l'adversaire : il joue d'abord
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('partie contre l’ordinateur : ⏯ continue depuis la position, sans remonter ni changer la partie', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await page.click('[data-tab=jouer]');
+  await page.click('#sGo');
+  await app.tap('#pBoard', 'e2', 'e4');
+  await page.clock.runFor(600);
+  await app.waitText('#pState', /À toi/);
+  const moves = await app.text('#pMoves');
+  await page.click('#pSteps [data-n=play]');
+  await app.waitText('#pFree', /^\s*2\. /);
+  await page.click('#pTools [data-act=quit]');
+  assert.equal(await app.text('#pMoves'), moves);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
