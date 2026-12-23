@@ -277,15 +277,6 @@ export function whiteChances(evaluation) {
 export const chancesFor = (evaluation, side) =>
   side === 'w' ? whiteChances(evaluation) : 100 - whiteChances(evaluation);
 
-/** « +1,3 », « −M4 » ou « mat ». */
-export function formatScore(evaluation) {
-  if (evaluation.over) return evaluation.mate != null ? 'mat' : '0,0';
-  if (evaluation.mate != null) return `${evaluation.mate > 0 ? '' : '−'}M${Math.abs(evaluation.mate)}`;
-  const pawns = evaluation.cp / 100;
-  const sign = pawns > 0 ? '+' : pawns < 0 ? '−' : '';
-  return sign + Math.abs(pawns).toFixed(1).replace('.', ',');
-}
-
 export const matesFor = (evaluation, side) =>
   evaluation.mate != null && evaluation.mate > 0 === (side === 'w');
 export const matesAgainst = (evaluation, side) =>

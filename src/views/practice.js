@@ -1,6 +1,7 @@
 // Écran d'entraînement : trouver le bon coup, ou réciter une variante d'ouverture.
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
+import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { fromUci, gradeMove, matesFor } from '../chess/analysis.js';
 import { createContinuation } from '../chess/continuation.js';
@@ -49,7 +50,7 @@ export async function openPractice(source, redo = false) {
   $('xButtons').innerHTML = $('xBoard').innerHTML = '';
   const created = await createSession(source, redo).catch(() => null);
   if (my !== token) return '';
-  $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
+  $('xBar').hidden = $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
   if (created?.isAllDone) {
     $('xPanel').innerHTML = `
       <h2 class="good">Tout est fait, bravo !</h2>
@@ -802,6 +803,7 @@ function draw() {
       ? items.length
       : index + (/done|follow/.test(mode === 'why' ? session.modeBefore : mode) ? 1 : 0);
   $('xProgress').firstElementChild.style.width = `${(100 * done) / items.length}%`;
+  drawChances($('xBar'), fen);
   drawBoard({
     element: $('xBoard'),
     fen,
@@ -828,7 +830,7 @@ function draw() {
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>
     ${session.back ? '' : reasonText()}`;
-  $('xSteps').hidden = mode === 'end';
+  $('xBar').hidden = $('xSteps').hidden = mode === 'end';
   drawJumps();
   drawSteps($('xSteps'), stepsState());
   $('xButtons').innerHTML = buttonsFor().join('');

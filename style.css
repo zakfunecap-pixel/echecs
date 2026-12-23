@@ -19,6 +19,7 @@
   --square-light: #f2e5dc;
   --square-dark: #a8637a;
   --mark: #ffd34d;
+  --track-line: light-dark(#1d1517, #8b7f83);
   --gap: 16px;
   --radius: 14px;
   --top: env(safe-area-inset-top, 0px);
@@ -780,30 +781,64 @@ button.step .i {
 .pl time {
   font-variant-numeric: tabular-nums;
 }
-#bar {
-  position: relative;
-  height: 18px;
-  background: #2b2124;
-  overflow: hidden;
+/* Barre des chances de gagner : Blancs à gauche, Noirs à droite */
+.chances {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 8px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
 }
-#bar i {
-  position: absolute;
-  inset: 0 auto 0 0;
+.chances b {
+  text-align: center;
+  white-space: nowrap;
+}
+.chances .track {
+  position: relative;
+  display: flex;
+  height: 28px;
+  overflow: hidden;
+  border: 2px solid var(--track-line);
+  border-radius: 8px;
+  background: #1d1517;
+}
+.chances i {
+  overflow: hidden;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.chances i:first-child {
+  flex: none;
   width: 50%;
   background: #fff;
-  transition: width 0.25s;
-}
-#bar b {
-  position: absolute;
-  right: 8px;
-  font-size: 12px;
-  line-height: 18px;
-  color: #fff;
-}
-#bar.w b {
-  right: auto;
-  left: 8px;
   color: #1d1517;
+  text-indent: 8px;
+  transition: width 0.4s;
+}
+.chances i:last-child {
+  flex: 1;
+  padding-right: 8px;
+  color: #fff;
+  text-align: right;
+}
+.chances .mute {
+  color: transparent;
+}
+/* Repère du milieu : égalité */
+.chances .track::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1.5px);
+  width: 3px;
+  background: var(--mark);
+}
+.chances.wait b {
+  color: var(--mut);
 }
 #verdict {
   min-height: 84px;

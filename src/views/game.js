@@ -1,17 +1,9 @@
 // Écran d'une partie : échiquier, avis sur chaque coup, raison de la défaite, essai de coups.
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
+import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
-import {
-  chancesFor,
-  formatScore,
-  fromUci,
-  plies,
-  positionsOf,
-  review,
-  START_FEN,
-  whiteChances,
-} from '../chess/analysis.js';
+import { chancesFor, fromUci, plies, positionsOf, review, START_FEN } from '../chess/analysis.js';
 import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
 import { createExploration } from '../chess/explore.js';
@@ -333,16 +325,9 @@ function drawPlayers() {
   $('pBot').innerHTML = player(game.side);
 }
 
-function drawEvaluationBar() {
-  const evaluation = shownEvaluation();
-  const bar = $('bar');
-  bar.hidden = !view.report;
-  if (!evaluation) return; // le moteur réfléchit : on garde la valeur précédente
-  const white = whiteChances(evaluation);
-  bar.firstElementChild.style.width = `${white}%`;
-  bar.lastElementChild.textContent = formatScore(evaluation);
-  bar.className = white > 50 ? 'w' : '';
-}
+/** Les avis viennent de l'analyse de la partie, ou de l'essai de coups en cours. */
+const drawEvaluationBar = () =>
+  drawChances($('bar'), shownFen(), { evaluation: shownEvaluation(), canAsk: false });
 
 /** Sur une faute : le coup joué en rouge, et celui qu'il fallait jouer en vert. */
 function arrowsFor(move) {

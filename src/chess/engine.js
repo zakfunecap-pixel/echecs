@@ -51,10 +51,11 @@ function onAnswer(text) {
   }
 }
 
-async function ask(fen, { depth, movetime, lines = 1 }) {
+async function ask(fen, { depth, movetime, lines = 1, isFresh }) {
   await boot();
   return new Promise((resolve, reject) => {
     pending = { resolve, reject, last: '', lines: [] };
+    if (isFresh) worker.postMessage('setoption name Clear Hash');
     worker.postMessage(`setoption name MultiPV value ${lines}`);
     worker.postMessage(`position fen ${fen}`);
     worker.postMessage(`go depth ${depth} movetime ${movetime}`);
@@ -104,11 +105,12 @@ export function analyse(fens, end, onStep, stopped) {
 
 /**
  * Meilleurs coups d'une position, du point de vue du camp au trait.
+ * `isFresh` oublie les calculs précédents : l'ordinateur ne profite pas de ceux de la barre des chances.
  * @returns {Promise<{move: string, cp?: number, mate?: number}[]>}
  */
-export function search(fen, { depth, movetime, lines }) {
+export function search(fen, { depth, movetime, lines, isFresh }) {
   return enqueue(async () => {
-    const answer = await ask(fen, { depth, movetime, lines });
+    const answer = await ask(fen, { depth, movetime, lines, isFresh });
     const moves = answer.lines.map((info) => {
       const [, unit, value] = scoreOf(info);
       return { move: variationOf(info)[0], [unit]: +value };

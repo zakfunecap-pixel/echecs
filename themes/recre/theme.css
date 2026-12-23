@@ -22,6 +22,7 @@
   --square-light: #e9f6ff;
   --square-dark: #68b2ea;
   --mark: #ffd33d;
+  --track-line: light-dark(#14304a, #7fa3c4);
   --sun: #ffc92e;
   --radius: 20px;
 }
@@ -325,14 +326,12 @@ textarea {
   width: calc(100% - 16px);
   margin: 0 8px;
 }
-#bar {
-  height: 20px;
-  margin: 0 8px 8px;
-  border-radius: 10px;
+.chances .track {
+  border-radius: 14px;
   background: #14304a;
 }
-#bar b {
-  line-height: 20px;
+.chances i:first-child:not(.mute) {
+  color: #14304a;
 }
 .bd em {
   color: #2673ad;

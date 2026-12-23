@@ -3,6 +3,7 @@ import { player } from '../data/player.js';
 import { sentence } from '../chess/why.js';
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
+import { drawChances } from '../bar.js';
 import { drawBoard } from '../board.js';
 import { fromUci, START_FEN } from '../chess/analysis.js';
 import { search } from '../chess/engine.js';
@@ -401,9 +402,11 @@ function draw() {
   const { chess, side, name, result, saved } = table;
   const history = chess.history({ verbose: true });
   const last = history[history.length - back - 1];
+  const fen = back ? history[history.length - back].before : chess.fen();
+  drawChances($('pBar'), fen);
   drawBoard({
     element: $('pBoard'),
-    fen: back ? history[history.length - back].before : chess.fen(),
+    fen,
     last,
     arrow: back ? null : arrow,
     flip: side === 'b',

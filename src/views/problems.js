@@ -1,6 +1,7 @@
 // « Problèmes » : trouver toute la suite gagnante, avec un score qui monte et qui descend.
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
+import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { lineChart } from '../chart.js';
 import { fromUci } from '../chess/analysis.js';
@@ -67,7 +68,7 @@ function tilesOf(list) {
 }
 
 function drawMenu() {
-  $('qBoard').hidden = $('qBar').hidden = true;
+  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = true;
   $('qButtons').innerHTML = '';
   const { rating, best, bestStreak, count, solved, history, missed } = record;
   $('qPanel').innerHTML = `
@@ -126,7 +127,7 @@ async function startProblem(theme, isReplay = false) {
     change: 0,
     back: 0,
   };
-  $('qBoard').hidden = $('qBar').hidden = false;
+  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = false;
   scrollTo(0, 0);
   draw();
   await pause(START_DELAY);
@@ -317,6 +318,7 @@ function drawBar() {
 
 function drawWhy() {
   const { fen, last, arrows, title, text } = run.why.step;
+  drawChances($('qChances'), fen);
   drawBoard({ element: $('qBoard'), fen, last, arrows, flip: run.side === 'b' });
   $('qPanel').innerHTML = `${arrowLegend(arrows)}<h2>${esc(title)}</h2><p>${esc(text)}</p>`;
   $('qButtons').innerHTML = buttonsFor(0);
@@ -339,6 +341,7 @@ function draw() {
     : arrow && !back
       ? [arrow]
       : [];
+  drawChances($('qChances'), fen);
   drawBoard({
     element: $('qBoard'),
     fen,

@@ -1,5 +1,6 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
 import { paceText } from '../chess/pace.js';
+import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.js';
@@ -271,11 +272,13 @@ function lineViewer({ moves, fen, side }) {
     const page = $('page');
     const board = page.querySelector('[data-board]');
     if (!board) return; // l'écran a changé pendant la recherche
+    const bar = page.querySelector('.chances');
     const steps = page.querySelector('.movebar');
     const [help] = page.querySelectorAll('[data-act=rival]');
     initSteps(steps, (step) => actions[step]());
     if (why) {
       const { arrows, last, fen: shown, title, text } = why.step;
+      drawChances(bar, shown);
       drawBoard({ element: board, fen: shown, last, arrows, flip: side === 'b' });
       page.querySelector('.mv').innerHTML =
         `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
@@ -288,6 +291,7 @@ function lineViewer({ moves, fen, side }) {
     help.hidden = busy || !last || last.color === side;
     help.textContent = 'Et son coup ?';
     const weakness = last && last.color !== side ? weaknessOf(last) : '';
+    drawChances(bar, line.fen);
     drawBoard({ element: board, fen: line.fen, last, arrow: upcoming, flip: side === 'b' });
     const tag = isBeyond ? '<span class="tag">La suite, avec les meilleurs coups</span><br>' : '';
     const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
@@ -340,6 +344,7 @@ function lineViewer({ moves, fen, side }) {
   const html = `
     <div class="card demo">
       <div>
+        <div class="chances" role="img" aria-label="Chances de gagner"></div>
         <div class="bd" data-board></div>
         <div class="movebar" role="group" aria-label="Parcourir les coups"></div>
       </div>

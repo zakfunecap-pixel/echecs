@@ -24,6 +24,7 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   await page.clock.runFor(600);
   await app.waitText('#pMoves', /^1\.\s*e4\s+\S+$/);
   await app.waitText('#pState', /À toi/);
+  await app.waitText('#pBar', /^\d+ %\s+Blancs\s*Noirs\s+\d+ %$/); // la barre des chances suit la partie
   await page.click('#pHint');
   await page.waitForSelector('#pBoard > svg');
   const moves = await app.text('#pMoves');

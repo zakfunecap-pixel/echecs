@@ -75,8 +75,10 @@ export function pickMove(moves, hesitation, random = Math.random()) {
   return moves[0].move;
 }
 
+const freshSearch = (fen, options) => engineSearch(fen, { ...options, isFresh: true });
+
 /** @returns {Promise<string>} coup choisi, comme « e2e4 » */
-export async function opponentMove(fen, level, { search = engineSearch, random = Math.random } = {}) {
+export async function opponentMove(fen, level, { search = freshSearch, random = Math.random } = {}) {
   const { depth, blind, hesitation, haste } = settingsOf(level);
   if (random() < blind) return pickMove(await search(fen, GLANCE), haste, random());
   return pickMove(await search(fen, { depth, movetime: 1200, lines: LINES }), hesitation, random());

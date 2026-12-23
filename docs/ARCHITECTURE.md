@@ -20,6 +20,7 @@ src/
   insights.js         bilan de l'utilisateur, gardé en mémoire
   background.js       analyse automatique en arrière-plan
   board.js            dessin de l'échiquier
+  bar.js              barre des chances de gagner
   moveInput.js        jouer un coup en touchant l'échiquier
   period.js, dom.js   filtre par date, petits outils d'affichage
   data/               chess.com, stockage, révisions
@@ -62,6 +63,7 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Ordinateur** (`chess/opponent.js`) : 20 niveaux. Le réglage de départ est un cran au-dessus du classement blitz, puis suit les résultats (+1 après une victoire, −1 après deux défaites de suite). Il reprend les débuts joués par les vrais adversaires. `node tools/measure-levels.mjs humains parties.json` compare ses fautes à celles de vrais joueurs, `duels 10 11` mesure l'écart entre deux niveaux. Aucun Elo n'est affiché : l'équivalence est une estimation.
 - **Coups à l'écran** (`chess/words.js`, `board.js`) : pas de notation « Txd4 ». Un coup se dit (« tour prend d4 »), se montre par une flèche (rouge : joué, vert : meilleur, orange : réponse adverse, bleu : envisagé) ou par une petite pièce dans les listes. Les textes d'`openings.js` restent en notation : `readable()` les traduit.
 - **Essai de coups** (`chess/explore.js`, `views/game.js`) : une seule ligne où se mélangent les coups de l'utilisateur (notés), les réponses et la ligne de l'ordinateur, qui se déroule seule (`playLine`). Quitter cette ligne la garde de côté (`backToLine`). Les boutons sont dans `#tools`, sous l'échiquier.
+- **Barre des chances** (`bar.js`, `.chances`) : au-dessus de chaque échiquier où l'on suit des coups, sauf la série éclair (contre la montre, sans moteur). Blancs à gauche, Noirs à droite, quel que soit le camp de l'utilisateur. L'écran d'une partie donne ses avis déjà calculés ; ailleurs, la barre interroge le moteur, une position à la fois.
 - **Exercices faits** (`data/progress.js`, `pickFresh`) : un exercice réussi n'est plus proposé, un exercice raté revient dans une autre séance. Les variantes d'ouverture, elles, se révisent (`sortForPractice`).
 - **« Et son coup ? »** (`chess/rival.js`) : valeur du coup adverse, comment en profiter, autres coups possibles. Les coups des variantes sont notés d'avance dans `data/repliques.json` : relancer `node tools/rate-replies.mjs` quand une variante change.
 - **Le coup d'avant** : chaque exercice de tactique commence par le coup adverse. Les problèmes de Lichess en ont un ; pour `data/exercices.json`, `node tools/add-last-moves.mjs` l'invente.
