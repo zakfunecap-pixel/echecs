@@ -11,7 +11,8 @@
 
 ```
 index.html            écrans et icônes
-style.css             toute l'apparence, sommaire en tête de fichier
+style.css             mise en page et premier style, sommaire en tête de fichier
+themes/recre/         style affiché : couleurs, police, image d'accueil
 src/
   app.js              point d'entrée : adresses, navigation, retour
   config.js           réglages
@@ -31,6 +32,10 @@ tests/                unit (logique) et e2e (écrans)
 ```
 
 `chess/` ne touche jamais à la page. `views/` ne parle jamais directement à chess.com ni au moteur sans passer par les modules prévus.
+
+## Changer de style
+
+`style.css` porte la mise en page et le premier style (bordeaux). `themes/recre/` le recouvre : couleurs, boutons en relief, police et image d'accueil. Les pièces restent celles de `vendor/pieces.svg` (préférence de l'utilisateur). Pour revenir au premier style : retirer le lien vers `theme.css` et remettre les deux `theme-color` (`#f6f4f3`, `#141011`) dans `index.html`, puis `npm run release`. Tout nouvel élément se règle d'abord dans `style.css` avec les variables de couleur, pour marcher dans les deux.
 
 ## Le trajet d'une partie
 

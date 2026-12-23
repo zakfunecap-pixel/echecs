@@ -13,6 +13,7 @@ const TYPES = {
   '.png': 'image/png',
   '.json': 'application/json',
   '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
 };
 
 export function serve(port = 0) {
