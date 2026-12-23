@@ -32,7 +32,7 @@ import { choosePlayer, player } from './data/player.js';
 import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
-import { $, openRow, OUTCOME } from './dom.js';
+import { $, initHold, openRow, OUTCOME } from './dom.js';
 import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
 import { drawErrorGroup, drawErrors } from './views/errors.js';
@@ -126,7 +126,6 @@ function showSection(view, { title, tab = null }) {
     if (button.dataset.go === tab) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
-  $('nav').hidden = view !== 'game';
   $('back').hidden = tab !== null;
   $('check').hidden = $('add').hidden = $('sync').hidden = tab !== '' && view !== 'list';
   $('toast').hidden = true;
@@ -288,6 +287,7 @@ async function start() {
   initPage();
   initListView();
   initImportDialog();
+  initHold();
   initGameView();
   initPlayView();
   initPracticeView(openAt);

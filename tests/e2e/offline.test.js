@@ -29,17 +29,17 @@ test('sans réseau : parties, analyse, problèmes, série éclair et ordinateur'
   await app.go('#eclair');
   await page.click('[data-act=start]');
   await page.waitForSelector('#rBoard:not([hidden]) [data-s=e4]');
-  await page.click('#rPanel [data-act=past]');
-  await page.click('#rPanel [data-act=present]');
+  await page.click('#rSteps [data-n=prev]');
+  await page.click('#rSteps [data-n=next]');
 
   await app.go('#jouer');
   await page.click('#sGo');
   await app.waitText('#pState', /À toi/); // le moteur est lu dans la réserve
   await app.tap('#pBoard', 'e2', 'e4');
   await page.waitForFunction(() => document.querySelectorAll('#pMoves .chip').length >= 2);
-  await page.click('#pSteps [data-act=past]');
-  await app.waitText('#pSteps', /Revenir à la position/);
-  await page.click('#pSteps [data-act=now]');
+  await page.click('#pSteps [data-n=prev]');
+  await app.waitText('#table', /Revenir à la position/);
+  await page.click('#pNow');
 
   assert.deepEqual(app.errors, []);
   await app.close();

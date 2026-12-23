@@ -8,7 +8,7 @@ import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { LESSONS } from '../chess/themes.js';
 import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
-import { $, moveChips, stepButtons, esc, plural } from '../dom.js';
+import { $, moveChips, drawSteps, initSteps, esc, plural } from '../dom.js';
 import { insights, openingsToLearn } from '../insights.js';
 import { drawDefence } from './defence.js';
 import { trainingTiles } from './home.js';
@@ -274,20 +274,31 @@ function lineViewer({ moves, fen, side }) {
     page.querySelector('.mv').innerHTML = last
       ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : line.note()))}${busy ? '' : more}`
       : 'Touche ▶ pour dérouler les coups.';
-    page.querySelector('[data-act=previous]').disabled = busy || !line.index;
-    const next = page.querySelector('[data-act=next]');
-    next.disabled = busy || isOver;
+    const steps = page.querySelector('.movebar');
+    initSteps(steps, (step) => actions[step]());
+    const noForward = busy || isOver;
+    drawSteps(steps, {
+      noBack: busy || !line.index,
+      noForward,
+      noLast: noForward || line.index === line.count,
+    });
   };
   const line = createContinuation({ fen, moves, side, onChange: draw });
+  const actions = {
+    first: () => line.goTo(0),
+    prev: () => line.goTo(line.index - 1),
+    next: line.next,
+    last: () => line.goTo(line.count),
+  };
   const html = `
     <div class="card demo">
-      <div class="bd" data-board></div>
       <div>
-        <p class="mv"></p>
-        <div class="two">${stepButtons({ back: 'previous', forward: 'next' })}</div>
+        <div class="bd" data-board></div>
+        <div class="movebar" role="group" aria-label="Parcourir les coups"></div>
       </div>
+      <div><p class="mv"></p></div>
     </div>`;
-  return { html, draw, actions: { next: line.next, previous: line.previous } };
+  return { html, draw };
 }
 
 /** @param {string} key « <ouverture>/<numéro de variante> » */
@@ -307,7 +318,6 @@ export function drawVariation(key) {
     draw: viewer.draw,
     title: line.name,
     actions: {
-      ...viewer.actions,
       play: () => startTraining({ side, name, book: line.moves.map((move) => move.san) }),
     },
   };
@@ -334,7 +344,6 @@ export async function drawLesson(id) {
     draw: viewer?.draw,
     title: name,
     actions: {
-      ...viewer?.actions,
       play: () =>
         startTraining({
           fen: play.fen,

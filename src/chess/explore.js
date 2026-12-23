@@ -29,9 +29,10 @@ export function createExploration(fen, side, onChange) {
     busy: false,
     error: '',
     hint: null,
-    evaluation: () => evaluations.get(chess.fen()),
+    evaluation: (position = chess.fen()) => evaluations.get(position),
     play,
     undo,
+    rewind,
     toggleAutoReply,
     showHint,
     reply,
@@ -93,6 +94,13 @@ export function createExploration(fen, side, onChange) {
     } catch (error) {
       if (my === token) fail(error);
     }
+  }
+
+  /** Repart d'une position déjà passée : les coups joués ensuite sont oubliés. */
+  function rewind(count) {
+    token++;
+    exploration.busy = false;
+    while (steps.length > count && chess.undo()) steps.pop();
   }
 
   /** Reprend le dernier coup de l'utilisateur, et la réponse qui l'a suivi. */

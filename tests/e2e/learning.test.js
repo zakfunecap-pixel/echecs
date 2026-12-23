@@ -130,13 +130,13 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
   await app.go('ouverture-gambit-dame');
   await page.click('[data-go="variante-gambit-dame/0"]');
   const { length } = linesOf('gambit-dame')[0].moves;
-  const forward = () => page.click('[data-act=next]:not([disabled])');
+  const forward = () => page.click('.movebar [data-n=next]:not([disabled])');
   for (let i = 0; i < length; i++) await forward();
   await app.waitText('#page', /Continue pour voir la suite/);
   for (let i = 0; i < 13; i++) await forward(); // 12 coups enregistrés, puis le moteur
   await app.waitText('#page .mv', /La suite, avec les meilleurs coups[\s\S]*(Ton coup|Sa réponse)/);
-  await page.waitForSelector('[data-act=next]:not([disabled])');
-  await page.click('[data-act=previous]');
+  await page.waitForSelector('.movebar [data-n=next]:not([disabled])');
+  await page.click('.movebar [data-n=prev]');
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -157,7 +157,7 @@ test('« Me défendre » part des parties jouées, et montre la suite de la rép
   await app.waitText('#xPanel', /Tu as eu cette position 10 fois/);
   await page.click('[data-act=solution]');
   await page.click('[data-act=follow]');
-  await page.click('[data-act=forward]:not([disabled])');
+  await page.click('#xSteps [data-n=next]:not([disabled])');
   await app.waitText('#xPanel', /Sa réponse/);
   await page.click('#xButtons [data-act=next]');
   await app.waitText('#xPanel', /Séance terminée/);

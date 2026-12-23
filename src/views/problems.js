@@ -10,7 +10,7 @@ import { mainRating } from '../chess/pace.js';
 import { createWhy, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
-import { $, esc, plural, stepButtons } from '../dom.js';
+import { $, esc, plural, drawSteps, initSteps, stepTo } from '../dom.js';
 import { insights } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
@@ -273,28 +273,18 @@ const button = (action, text, className = '') =>
 function buttonsFor(length) {
   const { mode, back, why } = run;
   if (why) {
-    const { isFirst, isLast } = why;
-    return (
-      stepButtons({ back: 'whyBack', forward: 'whyNext', noBack: isFirst, noForward: isLast }) +
-      button('whyClose', 'Fermer') +
-      button('next', 'Problème suivant', 'main')
-    );
+    drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast });
+    return button('whyClose', 'Fermer') + button('next', 'Problème suivant', 'main');
   }
   const isBusy = mode === 'wait';
-  const steps = stepButtons({
-    back: 'past',
-    forward: 'present',
-    noBack: isBusy || back === length,
-    noForward: isBusy || !back,
-  });
-  if (isBusy) return steps;
-  if (mode === 'done')
-    return steps + button('why', 'Pourquoi ?') + button('next', 'Problème suivant', 'main');
-  if (back) return steps + button('now', 'Revenir à la position', 'wide');
+  drawSteps($('qSteps'), { noBack: isBusy || back === length, noForward: isBusy || !back });
+  if (isBusy) return '';
+  if (mode === 'done') return button('why', 'Pourquoi ?') + button('next', 'Problème suivant', 'main');
+  if (back) return button('now', 'Revenir à la position', 'wide');
   const solution = button('solution', 'Voir la solution');
   return mode === 'play'
-    ? steps + button('hint', 'Indice') + solution
-    : steps + solution + button('retry', 'Réessayer', 'main');
+    ? button('hint', 'Indice') + solution
+    : solution + button('retry', 'Réessayer', 'main');
 }
 
 function drawBar() {
@@ -362,14 +352,16 @@ export function initProblemsView() {
     hint,
     retry,
     solution: showSolution,
-    past: () => browse(run.back + 1),
-    present: () => browse(run.back - 1),
     now: () => browse(0),
     why: openWhy,
     whyClose: closeWhy,
-    whyBack: () => run.why.move(-1),
-    whyNext: () => run.why.move(1),
     next: () => startProblem(run.theme, run.isReplay),
   };
+  initSteps($('qSteps'), (step) => {
+    const { why } = run;
+    if (why) return why.goTo(stepTo(step, why.index, why.count));
+    const count = run.chess.history().length;
+    browse(count - stepTo(step, count - run.back, count));
+  });
   $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();
 }

@@ -10,7 +10,7 @@ import { rushPuzzles } from '../chess/session.js';
 import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
 import { storage } from '../data/storage.js';
-import { $, esc, plural, stepButtons } from '../dom.js';
+import { $, esc, plural, drawSteps, initSteps } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { capital, spoken } from '../chess/words.js';
@@ -43,7 +43,7 @@ export function closeRush() {
 async function drawStart() {
   const best = await bestScore();
   if (run || state.view !== 'rush') return;
-  $('rBoard').hidden = $('rBar').hidden = true;
+  $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = true;
   $('rPanel').innerHTML = `
     <div class="hero">
       <span class="tag">Record : ${best}</span>
@@ -63,7 +63,7 @@ async function start() {
   }
   run = { puzzles, index: -1, score: 0, missed: [], end: Date.now() + DURATION };
   timer = setInterval(tick, 200);
-  $('rBoard').hidden = $('rBar').hidden = false;
+  $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = false;
   nextPuzzle();
 }
 
@@ -196,14 +196,15 @@ function draw() {
   drawBar();
   $('rPanel').innerHTML = `
     <h2 class="${isBad ? 'bad' : hasPlayed ? 'good' : ''}">${isBad ? 'La solution' : hasPlayed ? 'Oui !' : `Les ${side === 'w' ? 'blancs' : 'noirs'} jouent`}</h2>
-    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>
-    ${puzzle.last && !hasPlayed ? `<div class="two">${stepButtons({ back: 'past', forward: 'present', noBack: isBack, noForward: !isBack })}</div>` : ''}`;
+    <p>${esc(PROMPTS[puzzle.theme] || 'Trouve le meilleur coup.')}</p>`;
+  const isFrozen = !puzzle.last || run.locked || hasPlayed;
+  drawSteps($('rSteps'), { noBack: isFrozen || isBack, noForward: isFrozen || !isBack });
 }
 
 export function initRushView() {
   $('rPanel').onclick = (event) => {
     const act = event.target.closest('button')?.dataset.act;
     if (act === 'start') start();
-    if (act === 'past' || act === 'present') browse(act === 'past');
   };
+  initSteps($('rSteps'), (step) => browse(step === 'first' || step === 'prev'));
 }

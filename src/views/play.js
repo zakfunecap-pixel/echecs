@@ -13,7 +13,7 @@ import { mainRating } from '../chess/pace.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
-import { $, moveChip, gameRows, openRow, pressOnly, stepButtons } from '../dom.js';
+import { $, moveChip, gameRows, openRow, pressOnly, drawSteps, initSteps, stepTo } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { recentGames } from '../insights.js';
 import { byDate, on, state, trainingGames } from '../state.js';
@@ -411,9 +411,8 @@ function draw() {
     flip: side === 'b',
   });
   input.decorate();
-  $('pSteps').innerHTML =
-    stepButtons({ back: 'past', forward: 'present', noBack: back === history.length, noForward: !back }) +
-    (back ? '<button data-act="now" class="wide">Revenir à la position</button>' : '');
+  drawSteps($('pSteps'), { noBack: back === history.length, noForward: !back });
+  $('pNow').hidden = !back;
 
   $('pState').textContent = statusText();
   $('pNote').textContent = note;
@@ -479,13 +478,14 @@ export async function initPlayView() {
     startTraining({ side });
   };
   $('oRows').onclick = openRow;
-  $('pSteps').onclick = (event) => {
-    const act = event.target.closest('button')?.dataset.act;
-    if (!act) return;
+  const browse = (step) => {
+    const count = table.chess.history().length;
     input.reset();
-    back = { past: back + 1, present: back - 1, now: 0 }[act];
+    back = count - stepTo(step, count - back, count);
     draw();
   };
+  initSteps($('pSteps'), browse);
+  $('pNow').onclick = () => browse('last');
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;
   $('pResign').onclick = resign;

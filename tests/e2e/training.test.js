@@ -47,7 +47,7 @@ test('« Coup sûr ou gaffe » juge la réponse et compte dans la journée', asy
   await page.click('[data-act=blunder]');
   await app.waitText('#xPanel', /(Oui !|Non\.) (C'était une gaffe|Le coup était)/);
   await page.click('[data-act=follow]');
-  await page.waitForSelector('[data-act=forward]:not([disabled])');
+  await page.waitForSelector('#xSteps [data-n=next]:not([disabled])');
   await app.go('');
   await app.waitText('#page', /1 jour d'affilée[\s\S]*Encore 9 exercices/);
   assert.deepEqual(app.errors, []);

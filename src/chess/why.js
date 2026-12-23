@@ -201,8 +201,14 @@ export function createWhy({ onChange, ...options }) {
     get isLast() {
       return index >= steps.length - 1;
     },
-    move(change) {
-      index = Math.max(0, Math.min(steps.length - 1, index + change));
+    get index() {
+      return index;
+    },
+    get count() {
+      return Math.max(0, steps.length - 1);
+    },
+    goTo(target) {
+      index = target;
       onChange();
     },
     /** Résolue quand l'explication est prête. */

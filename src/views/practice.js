@@ -8,7 +8,7 @@ import { explainLine } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { recordReview, reviewOf } from '../data/progress.js';
-import { $, esc, stepButtons } from '../dom.js';
+import { $, esc, drawSteps, initSteps, stepTo } from '../dom.js';
 import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
 import { createWhy } from '../chess/why.js';
 import { createMoveInput } from '../moveInput.js';
@@ -149,13 +149,23 @@ function skipLead() {
   else draw();
 }
 
+/** Dans « Me défendre » : le coup que l'utilisateur joue d'habitude dans cette position. */
+function habitText() {
+  const { habit, fen } = item();
+  if (!habit) return '';
+  const best = knownAnalysis(fen)?.best;
+  const isBest = best && new Chess(fen).move(fromUci(best)).san === habit;
+  return isBest
+    ? "C'est déjà ce que tu joues d'habitude : continue."
+    : `D'habitude, tu joues ${spoken(habit)} ici.`;
+}
+
 function finishItem(title, text) {
-  const { epilogue } = item();
   Object.assign(session, {
     mode: 'done',
     back: 0,
     title,
-    text: epilogue ? `${text} ${epilogue}` : text,
+    text: [text, habitText()].filter(Boolean).join(' '),
     arrow: null,
   });
   if (session.clean) session.right++;
@@ -516,20 +526,44 @@ const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openin
 const button = (action, text, className = '', isDisabled = false) =>
   `<button data-act="${action}" class="${className}"${isDisabled ? ' disabled' : ''}>${text}</button>`;
 
-/** ◀ ▶, au même endroit à chaque étape. Dit clairement quand il n'y a rien avant. */
-function pastButtons() {
-  const { back, mode } = session;
+/** État de ⏮ ◀ ▶ ⏭ à chaque étape de l'exercice. */
+function stepsState() {
+  const { mode, back, why } = session;
+  if (mode === 'why') return { noBack: why.isFirst, noForward: why.isLast };
+  if (mode === 'lead') return { noBack: true };
+  const { busy, isOver, index, count } = session.follow || {};
+  const isFollowing = mode === 'follow';
+  const isBusy = mode === 'wait' || (isFollowing && busy);
+  // Une fois la réponse connue, ▶ déroule la suite.
+  const hasMore = isFollowing ? !isOver : canFollow();
+  return {
+    noBack: isBusy || (back === pastMoves().length && !(isFollowing && index)),
+    noForward: isBusy || (!back && !hasMore),
+    noLast: isBusy || (!back && !(isFollowing && index < count)),
+  };
+}
+
+const canFollow = () => session.mode === 'done' && !session.chess.isGameOver();
+
+function step(direction) {
+  const { mode, why, follow: line, back } = session;
+  if (mode === 'why') return why.goTo(stepTo(direction, why.index, why.count));
+  if (mode === 'lead') return skipLead();
   const count = pastMoves().length;
-  if (!count)
+  if (direction === 'next' && !back && canFollow()) return follow();
+  if (mode !== 'follow') return browse(count - stepTo(direction, count - back, count));
+  // Les coups d'avant, l'exercice et sa suite forment une seule ligne.
+  if (direction === 'next' && !back) return line.next();
+  const target = stepTo(direction, count - back + line.index, count + line.count);
+  session.back = Math.max(0, count - target);
+  line.goTo(target - count);
+}
+
+/** Dit clairement quand il n'y a rien avant, et comment revenir quand on est remonté. */
+function pastButtons() {
+  if (!pastMoves().length)
     return ['<p class="hint wide">L’exercice commence sur cette position : il n’y a pas de coup avant.</p>'];
-  const isBusy = mode === 'wait';
-  const steps = stepButtons({
-    back: 'past',
-    forward: 'present',
-    noBack: isBusy || back === count,
-    noForward: isBusy || !back,
-  });
-  return back ? [steps, button('now', 'Revenir à la position', 'wide')] : [steps];
+  return session.back ? [button('now', 'Revenir à la position', 'wide')] : [];
 }
 
 function buttonsFor() {
@@ -543,25 +577,14 @@ function buttonsFor() {
     return [button('again', 'Encore une série', 'main'), button('leave', 'Terminer')];
   }
   if (mode === 'lead') return [button('skip', 'Passer', 'wide')];
-  if (mode === 'why') {
-    const { isFirst, isLast: isEnd } = session.why;
-    const steps = stepButtons({ back: 'whyBack', forward: 'whyNext', noBack: isFirst, noForward: isEnd });
-    return [steps, button('whyClose', 'Fermer l’explication', 'wide')];
-  }
-  if (mode === 'follow') {
-    const { busy, isOver, index: read } = session.follow;
-    const noBack = busy || (!read && !pastMoves().length);
-    return [
-      stepButtons({ back: 'previous', forward: 'forward', noBack, noForward: busy || isOver }),
-      nextButton('wide'),
-    ];
-  }
+  if (mode === 'why') return [button('whyClose', 'Fermer l’explication', 'wide')];
+  if (mode === 'follow') return [nextButton('wide')];
   const past = pastButtons();
   if (back || mode === 'wait') return past;
   if (mode === 'done') {
     const extra = [];
     if (!isLine) extra.push(button('why', 'Pourquoi ?'));
-    if (!session.chess.isGameOver()) extra.push(button('follow', 'Voir la suite'));
+    if (canFollow()) extra.push(button('follow', 'Voir la suite'));
     if (current.error || current.game) extra.push(button('game', 'Voir la partie'));
     if (isLine) extra.push(button('play', "Jouer contre l'ordinateur"));
     return [...past, ...extra, nextButton(extra.length % 2 ? 'main' : 'main wide')];
@@ -582,7 +605,7 @@ function draw() {
   const { chess, isBad, items, index, mode } = session;
   const { fen, last, arrow, title, text } =
     mode === 'follow'
-      ? followView()
+      ? { ...followView(), ...pastView() }
       : mode === 'why'
         ? session.why.step
         : {
@@ -633,6 +656,8 @@ function draw() {
     <small>${mode === 'end' ? 'Séance terminée' : `Exercice ${index + 1} sur ${items.length}${left === 1 ? ', le dernier' : ''}. Tu as les ${sideOf(item()) === 'w' ? 'blancs' : 'noirs'}.`}</small>
     <h2 class="${color}">${esc(title)}</h2>
     <p>${esc(text)}</p>`;
+  $('xSteps').hidden = mode === 'end';
+  drawSteps($('xSteps'), stepsState());
   $('xButtons').innerHTML = buttonsFor().join('');
 }
 
@@ -642,24 +667,11 @@ export function initPracticeView(openAt) {
     next,
     retry,
     hint,
-    past: () => browse(session.back + 1),
-    present: () => browse(session.back - 1),
     now: () => browse(0),
     skip: skipLead,
     follow,
     why: openWhy,
     whyClose: closeWhy,
-    whyBack: () => session.why.move(-1),
-    whyNext: () => session.why.move(1),
-    forward: () => session.follow.next(),
-    // Avant la suite, on continue de remonter dans l'exercice et la partie.
-    previous: () => {
-      if (session.follow.index) session.follow.previous();
-      else {
-        session.mode = 'done';
-        browse(1);
-      }
-    },
     solution: showSolution,
     again: () => openPractice(session.source),
     leave: () => $('back').click(),
@@ -675,5 +687,6 @@ export function initPracticeView(openAt) {
       startTraining({ side, name, book: line.moves.map((move) => move.san) });
     },
   };
+  initSteps($('xSteps'), step);
   $('xButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();
 }

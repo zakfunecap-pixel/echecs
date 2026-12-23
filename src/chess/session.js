@@ -138,7 +138,7 @@ const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }
       ? `Tu as eu cette position ${count} fois${opponent && `, surtout contre ${opponent}`}. `
       : `Tes adversaires jouent souvent comme ça (${count + elsewhere} fois). `) +
     'Trouve une bonne réponse.',
-  epilogue: habit && `D'habitude, tu joues ${spoken(habit)} ici.`,
+  habit,
 });
 
 /** Problèmes de Lichess sur l'erreur la plus fréquente, au score de l'utilisateur, avec le coup juste avant. */

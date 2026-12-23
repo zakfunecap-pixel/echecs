@@ -52,6 +52,10 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
     get index() {
       return index;
     },
+    /** Nombre de coups déjà connus : ⏭ s'arrête là, ▶ peut demander la suite au moteur. */
+    get count() {
+      return index < known.length ? known.length : moves.length;
+    },
     get busy() {
       return busy;
     },
@@ -71,7 +75,7 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
     },
     note,
     next,
-    previous,
+    goTo,
   };
 
   /** Explication du coup affiché. */
@@ -107,9 +111,9 @@ export function createContinuation({ fen = START_FEN, moves: known = [], pv = nu
     onChange();
   }
 
-  function previous() {
-    if (busy || !index) return;
-    index--;
+  function goTo(target) {
+    if (busy) return;
+    index = Math.max(0, Math.min(moves.length, target));
     onChange();
   }
 

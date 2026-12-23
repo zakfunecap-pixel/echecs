@@ -24,9 +24,9 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   await app.waitText('#xPanel', /Ton adversaire joue/); // les derniers coups sont rejoués
   await app.waitText('#xPanel', /tu as joué la flèche rouge\. Trouve mieux/);
   assert.equal(await page.locator('#xBoard [data-arrow=bad]').count(), 1);
-  await page.click('[data-act=past]');
+  await page.click('#xSteps [data-n=prev]');
   await app.waitText('#xPanel', /Le coup de ton adversaire|Ton coup/);
-  await page.click('[data-act=present]');
+  await page.click('#xSteps [data-n=next]');
   await app.waitText('#xPanel', /À toi de jouer/);
   await page.click('[data-act=solution]');
   await page.waitForSelector('#xBoard [data-arrow=best]');
@@ -117,18 +117,32 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   assert.match(await app.text('#verdict'), /Erreur 1 sur \d.*Il fallait jouer/);
   assert.equal(await page.locator('#board [data-arrow]').count(), 2, 'coup joué et meilleur coup');
+  // Autour de la faute : ▶ la montre jouée, ◀ ◀ remonte avant, puis « ‹ Erreur » ou « Erreur › » y revient.
+  const step = (name) => page.click(`#steps [data-n=${name}]`);
+  await step('next');
+  await page.waitForSelector('[data-mode=moves][aria-pressed=true]');
+  await page.click('[data-jump="-1"]');
+  await page.waitForSelector('[data-mode=errors][aria-pressed=true]');
+  await step('prev');
+  await page.click('[data-jump="1"]');
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
+  await step('last');
+  assert.ok(await page.locator('#steps [data-n=next]').isDisabled());
+  await page.click('[data-mode=errors]');
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   await page.click('[data-mode=moves]');
+  await step('first');
   await app.waitText('#verdict', /Position de départ/);
-  await page.click('[data-n=err]'); // lecture automatique
+  await page.click('[data-jump=play]'); // lecture automatique
   await app.waitText('#verdict', /Partie du pion roi/);
   await app.waitText('#verdict', /2\. /);
-  await page.click('[data-n=err]');
+  await page.click('[data-jump=play]');
   await page.click('[data-mode=errors]');
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
 
   await page.click('[data-act=best]');
   await app.waitText('#verdict', /Toute la suite/);
-  await page.click('[data-act=step]');
+  await page.click('#steps [data-n=next]');
   assert.match(await app.text('#verdict'), /Ton coup/);
   await page.click('[data-act=quit]');
 
@@ -136,6 +150,13 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.tap('#board', 'h5', 'f7'); // la même faute
   await app.waitText('#verdict', /Dame prend f7 Gaffe/);
   await app.waitText('#verdict', /L'ordinateur répond roi prend f7/);
+  await step('first'); // revoir son essai sans l'effacer
+  assert.ok(await page.locator('#steps [data-n=prev]').isDisabled());
+  await step('last');
+  await step('first');
+  await app.tap('#board', 'h5', 'f3'); // un autre coup depuis là remplace le premier essai
+  await app.waitText('#verdict', /Dame f3/);
+  await app.waitText('#verdict', /L'ordinateur répond (?!roi prend f7)/);
   await page.click('[data-act=undo]');
   await app.tap('#board', 'f1', 'c4');
   await app.waitText('#verdict', /Fou c4 (Très bon|Bon) coup/);
