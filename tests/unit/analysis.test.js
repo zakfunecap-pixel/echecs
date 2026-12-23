@@ -12,7 +12,7 @@ import {
   START_FEN,
 } from '../../src/chess/analysis.js';
 import { classify } from '../../src/chess/mistakes.js';
-import { USERNAME } from '../../src/config.js';
+import { OWNER as USERNAME } from '../../src/config.js';
 import { makeGame, QUEEN_BLUNDER } from '../games.js';
 
 const AFTER_NC6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';

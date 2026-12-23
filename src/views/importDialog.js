@@ -1,5 +1,5 @@
 // Fenêtre « Ajouter » : charger un mois plus ancien, ou coller le PGN d'une partie.
-import { FIRST_MONTH, USERNAME } from '../config.js';
+import { firstMonth, player } from '../data/player.js';
 import { loadMonth } from '../data/chesscom.js';
 import { addGame, addPastedGames } from '../data/collection.js';
 import { $, plural } from '../dom.js';
@@ -9,12 +9,9 @@ const added = (count) => `${count} partie${plural(count)} ajoutée${plural(count
 
 export function openImportDialog(message = '') {
   const now = new Date();
+  const first = firstMonth();
   const options = [];
-  for (
-    let d = new Date(now.getFullYear(), now.getMonth(), 1);
-    d >= FIRST_MONTH;
-    d.setMonth(d.getMonth() - 1)
-  ) {
+  for (let d = new Date(now.getFullYear(), now.getMonth(), 1); d >= first; d.setMonth(d.getMonth() - 1)) {
     const value = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
     const text = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
     options.push(`<option value="${value}">${text}</option>`);
@@ -35,7 +32,7 @@ async function loadSelectedMonth() {
   $('msg').textContent = 'Chargement…';
   try {
     const before = games.size;
-    (await loadMonth(USERNAME, $('month').value)).forEach(addGame);
+    (await loadMonth(player(), $('month').value)).forEach(addGame);
     $('msg').textContent = added(games.size - before);
     emit('games');
   } catch (error) {

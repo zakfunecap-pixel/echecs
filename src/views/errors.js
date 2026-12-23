@@ -1,4 +1,5 @@
 // « Erreurs » : bilan par type, puis la liste détaillée de chaque type.
+import { paceText } from '../chess/pace.js';
 import { drawBoard } from '../board.js';
 import { plies } from '../chess/analysis.js';
 import { GROUP_HELP, GROUP_NAME, TYPE_NAME } from '../chess/mistakes.js';
@@ -34,7 +35,7 @@ function trendOf(group, { recent, errors }) {
 
 const pendingNote = (count) =>
   count
-    ? `<p class="note">${count} partie${plural(count)} de blitz à analyser. Garde l'appli ouverte, le bilan se complète tout seul.</p>`
+    ? `<p class="note">${count} partie${plural(count)} ${paceText()} à analyser. Garde l'appli ouverte, le bilan se complète tout seul.</p>`
     : '';
 
 export async function drawErrors() {
@@ -44,7 +45,7 @@ export async function drawErrors() {
     return `
       ${pendingNote(pending.length)}
       <h2>Bilan en préparation</h2>
-      <p>Il faut au moins ${STATS.minimum} parties de blitz analysées. Il y en a ${analysed} pour l'instant.</p>`;
+      <p>Il faut au moins ${STATS.minimum} parties ${paceText()} analysées. Il y en a ${analysed} pour l'instant.</p>`;
   }
   const max = Math.max(...Object.values(counts));
   const rows = rankedGroups(counts).map((group) => {
@@ -68,7 +69,7 @@ export async function drawErrors() {
     </div>
     ${pendingNote(pending.length)}
     <h2>Toutes tes grosses erreurs</h2>
-    <p class="hint">${errors.length} erreurs dans tes ${analysed} dernières parties de blitz analysées.
+    <p class="hint">${errors.length} erreurs dans tes ${analysed} dernières parties ${paceText()} analysées.
       Touche une ligne pour voir le détail. La tendance compare tes ${TREND_GAMES} dernières parties aux
       ${TREND_GAMES} précédentes.</p>
     <div class="group" style="margin-top:12px">${rows.join('')}</div>`;

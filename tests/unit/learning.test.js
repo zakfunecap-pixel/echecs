@@ -7,7 +7,7 @@ import { adviceFor } from '../../src/chess/mistakes.js';
 import { adjust, levelFor, pickMove } from '../../src/chess/opponent.js';
 import { chooseOpenings, openingOf, openingResults } from '../../src/chess/repertoire.js';
 import { planAgainst, scout } from '../../src/chess/scouting.js';
-import { USERNAME } from '../../src/config.js';
+import { OWNER as USERNAME } from '../../src/config.js';
 import { monthKey } from '../../src/data/chesscom.js';
 import { pastMonths } from '../../src/data/history.js';
 import { nextReview } from '../../src/data/progress.js';

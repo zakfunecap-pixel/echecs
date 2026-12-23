@@ -9,7 +9,8 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   const app = await openApp({ months: { '2026/12': [first] } });
   const { page } = app;
   await app.waitText('#lastGame', /Bruno/);
-  assert.deepEqual(app.requests, ['smarter_93 2026/12']);
+  assert.equal(app.requests[0], 'smarter_93 2026/12', 'le mois en cours d’abord');
+  assert.ok(app.requests.length <= 4, 'puis trois mois au plus, au premier lancement');
 
   const lost = makeGame({ id: 'nouvelle', moves: QUEEN_BLUNDER, date: '2026.12.22' });
   app.months['2026/12'] = [first, lost];

@@ -1,5 +1,5 @@
 // Ajout de parties et d'analyses : met à jour l'état partagé et le stockage de l'appareil.
-import { USERNAME } from '../config.js';
+import { player } from './player.js';
 import { parseGame, readPaste } from '../chess/analysis.js';
 import { analyses, emit, games, trainingGames } from '../state.js';
 import { storage } from './storage.js';
@@ -14,7 +14,7 @@ function signature(game) {
 
 /** Ajoute une partie à partir de son PGN. Les doublons et les variantes sont ignorés. */
 export function addGame(pgn) {
-  const game = parseGame(pgn, USERNAME);
+  const game = parseGame(pgn, player());
   if (!game || games.has(game.id)) return;
 
   const key = signature(game);
@@ -34,7 +34,7 @@ export function addGame(pgn) {
  * @returns {Promise<number>} nombre de parties ajoutées, ou -1 si rien n'est reconnu
  */
 export async function addPastedGames(text) {
-  const pasted = readPaste(text, USERNAME);
+  const pasted = readPaste(text, player());
   if (!pasted.length) return -1;
 
   const before = games.size;

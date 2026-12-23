@@ -1,4 +1,5 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
+import { paceText } from '../chess/pace.js';
 import { drawBoard } from '../board.js';
 import { createContinuation } from '../chess/continuation.js';
 import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
@@ -136,10 +137,10 @@ function drawMenu() {
 function openingsSection(info) {
   const choices = openingsToLearn(info);
   return `
-    <p class="hint">Choisies d'après tes parties de blitz. Elles changent avec tes résultats et laissent la
+    <p class="hint">Choisies d'après tes parties ${paceText()}. Elles changent avec tes résultats et laissent la
       place aux suivantes quand tu les sais.</p>
     <div style="margin-top:12px">
-      ${choices.map((choice) => openingCard(choice, info)).join('') || '<p class="empty">Il me faut quelques parties de blitz pour choisir.</p>'}
+      ${choices.map((choice) => openingCard(choice, info)).join('') || `<p class="empty">Il me faut quelques parties ${paceText()} pour choisir.</p>`}
     </div>
     <button class="wide" style="margin-top:10px" data-go="ouvertures">Tout mon répertoire et mes résultats</button>`;
 }
@@ -197,7 +198,7 @@ export async function drawOpenings() {
     return `<h2>${title}</h2><div class="group">${rows.join('')}</div>`;
   };
   return `
-    <p class="hint">Résultats de tes dernières parties de blitz. En rouge : tu fais moins bien que ce que le
+    <p class="hint">Résultats de tes dernières parties ${paceText()}. En rouge : tu fais moins bien que ce que le
       niveau de tes adversaires laissait attendre.</p>
     ${section('Avec les blancs', 'w')}
     ${section('Avec les noirs', 'b')}`;
@@ -209,7 +210,7 @@ export async function drawOpening(id) {
   const result = openings.get(id);
   const lines = linesOf(id);
   const personal = result && [
-    `Tu as marqué ${percent(result.score)} des points en ${result.count} partie${plural(result.count)} de blitz, pour ${percent(result.expected)} attendus.`,
+    `Tu as marqué ${percent(result.score)} des points en ${result.count} partie${plural(result.count)} ${paceText()}, pour ${percent(result.expected)} attendus.`,
     result.count < ENOUGH_GAMES ? "C'est trop peu de parties pour conclure." : '',
     result.recentScore == null ? '' : `Sur les 10 dernières : ${percent(result.recentScore)}.`,
     result.earlyErrors

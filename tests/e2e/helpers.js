@@ -1,7 +1,7 @@
 // Ouvre l'appli dans un vrai navigateur, à la taille d'un iPhone, avec un faux chess.com.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { USERNAME } from '../../src/config.js';
+import { OWNER as USERNAME } from '../../src/config.js';
 import { serve } from '../../tools/serve.mjs';
 
 // require() trouve aussi un Playwright installé globalement.
@@ -15,6 +15,7 @@ export const fingerprint = (id) => createHash('sha256').update(id).digest('hex')
  * @param {Record<string, object[]>} options.rivals parties d'autres joueurs, par pseudo en minuscules
  * @param {object} options.stats bilan précalculé : { [identifiant]: [[demi-coup, type], …] }
  * @param {object[]} options.problems seuls problèmes proposés, voir src/chess/problems.js ; null : les vrais
+ * @param {string} options.player joueur déjà choisi, '' pour le premier lancement
  * @param {'allow'|'block'} options.serviceWorkers 'allow' pour essayer le mode hors ligne
  * @param {string} options.now date simulée au chargement
  */
@@ -25,6 +26,7 @@ export async function openApp({
   problems = [],
   now = '2026-12-22T12:00:00Z',
   serviceWorkers = 'block',
+  player = USERNAME,
 } = {}) {
   const { server, port } = await serve();
   const browser = await chromium.launch();
@@ -34,6 +36,9 @@ export async function openApp({
     timezoneId: 'Europe/Paris',
     permissions: ['clipboard-read', 'clipboard-write'],
   });
+  if (player) {
+    await context.addInitScript((name) => (localStorage.joueur ??= JSON.stringify(name)), player);
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   await page.clock.install({ time: new Date(now) });
@@ -42,6 +47,24 @@ export async function openApp({
   page.on('pageerror', (error) => app.errors.push(error.message));
 
   await context.route('https://api.chess.com/**', (route) => {
+    const [, wanted] =
+      route
+        .request()
+        .url()
+        .match(/player\/([^/]+)$/) || [];
+    if (wanted) {
+      const isKnown = rivals[wanted];
+      return route.fulfill({
+        status: isKnown ? 200 : 404,
+        headers: { 'access-control-allow-origin': '*' },
+        json: isKnown
+          ? {
+              url: `https://www.chess.com/member/${wanted.toUpperCase()}`,
+              joined: Date.UTC(2026, 9, 5) / 1000,
+            }
+          : {},
+      });
+    }
     const [, player, month] = route
       .request()
       .url()

@@ -1,4 +1,5 @@
 // « Progrès » : classement, erreurs et entraînement au fil du temps, puis « Mon temps ».
+import { paceText } from '../chess/pace.js';
 import { lineChart } from '../chart.js';
 import { clockAdvice, clockReport } from '../chess/clock.js';
 import { conversionSoon } from '../chess/conversion.js';
@@ -64,7 +65,7 @@ export async function drawProgress() {
             <span><small>Grosses erreurs par partie</small><b>${decimal(now.value)}</b></span>
             <span class="end"><strong class="${now.value < before.value ? 'good' : now.value > before.value ? 'bad' : ''}">${signed(+(now.value - before.value).toFixed(1)).replace('.', ',')}</strong><small>depuis le ${formatDate(before.time)}</small></span>
           </div>
-          ${lineChart(trend, { label: 'Par tranches de 25 parties de blitz', format: decimal, span: 1, id: 'erreurs' })}
+          ${lineChart(trend, { label: `Par tranches de 25 parties ${paceText()}`, format: decimal, span: 1, id: 'erreurs' })}
           <small>Plus la courbe descend, mieux c'est.</small>
         </div>`
       : '';
@@ -111,7 +112,7 @@ export async function drawClock() {
     errors,
   );
   if (!report.games) {
-    return '<p class="empty">Il me faut des parties de blitz analysées, avec leur pendule.</p>';
+    return `<p class="empty">Il me faut des parties ${paceText()} analysées, avec leur pendule.</p>`;
   }
   const advice = clockAdvice(report);
   const max = Math.max(...report.buckets.map(({ rate }) => rate)) || 1;
@@ -125,7 +126,7 @@ export async function drawClock() {
         : '<p class="note">Ta gestion du temps ne montre pas de gros défaut.</p>'
     }
     <h2>En chiffres</h2>
-    <p class="hint">Sur tes ${report.games} dernières parties de blitz analysées. « Trop vite » : une grosse erreur jouée en moins de 4 secondes, alors qu'il te restait plus d'un quart de ton temps.</p>
+    <p class="hint">Sur tes ${report.games} dernières parties ${paceText()} analysées. « Trop vite » : une grosse erreur jouée en moins de 4 secondes, alors qu'il te restait plus d'un quart de ton temps.</p>
     <div class="nums">
       ${tile(percent(report.lost ? report.lostOnTime / report.lost : 0), 'de tes défaites au temps')}
       ${tile(percent(report.errors ? report.quick / report.errors : 0), 'd’erreurs jouées trop vite')}

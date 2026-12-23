@@ -3,7 +3,8 @@
 //
 // Une seule requête toutes les 30 s, seulement quand l'appli est à l'écran. Un mois terminé n'est lu
 // qu'une fois. Au moindre refus de chess.com, tout s'arrête (voir chesscom.js).
-import { FIRST_MONTH, RIVALS, SYNC, USERNAME } from '../config.js';
+import { firstMonth, player } from './player.js';
+import { RIVALS, SYNC } from '../config.js';
 import { parseGame } from '../chess/analysis.js';
 import { byDate, emit, games, rivalGames } from '../state.js';
 import { loadMonth, monthKey } from './chesscom.js';
@@ -16,7 +17,8 @@ let timer = 0;
 export function pastMonths(now = new Date()) {
   const months = [];
   const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const first = Date.UTC(FIRST_MONTH.getFullYear(), FIRST_MONTH.getMonth(), 1);
+  const start = firstMonth(now);
+  const first = Date.UTC(start.getFullYear(), start.getMonth(), 1);
   for (; month >= first; month.setUTCMonth(month.getUTCMonth() - 1)) months.push(monthKey(month));
   return months;
 }
@@ -70,7 +72,7 @@ async function runNext() {
       await loadRival(task.name);
       emit('rivals', task.name);
     } else {
-      (await loadMonth(USERNAME, task.month)).forEach(addGame);
+      (await loadMonth(player(), task.month)).forEach(addGame);
       emit('games');
     }
   } catch {
@@ -96,7 +98,7 @@ async function loadRival(name) {
   const list = months
     .flatMap(([, { pgns }]) => pgns)
     .map((pgn) => parseGame(pgn, name))
-    .filter((game) => game && game.opp.toLowerCase() !== USERNAME.toLowerCase())
+    .filter((game) => game && game.opp.toLowerCase() !== player().toLowerCase())
     .sort(byDate)
     .slice(0, RIVALS.keptGames);
   rivalGames.set(name, list);

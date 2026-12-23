@@ -2,12 +2,14 @@
 //
 // chess.com publie une partie terminée avec un délai variable. On demande donc à chaque retour dans
 // l'appli, puis encore quelques fois, de plus en plus espacées, tant que l'écran reste allumé.
-import { SYNC, USERNAME } from '../config.js';
+import { player } from './player.js';
+import { STATS, SYNC } from '../config.js';
 import { formatDate, formatTime, plural } from '../dom.js';
 import { byDate, emit, games, state } from '../state.js';
-import { fillHistory, stopFilling } from './history.js';
+import { fillHistory, pastMonths, stopFilling } from './history.js';
 import { loadMonth, monthsToRefresh } from './chesscom.js';
 import { addGame } from './collection.js';
+import { storage } from './storage.js';
 
 let lastRequest = 0;
 let retries = 0;
@@ -48,7 +50,14 @@ export async function refresh({ isRetry = false } = {}) {
   const known = new Set(games.keys());
   let error = null;
   try {
-    for (const month of await monthsToRefresh()) (await loadMonth(USERNAME, month)).forEach(addGame);
+    for (const month of await monthsToRefresh()) (await loadMonth(player(), month)).forEach(addGame);
+    if (!known.size) emit('games');
+    // Premier lancement : quelques mois tout de suite, le reste viendra tranquillement (history.js).
+    for (const month of pastMonths().slice(0, SYNC.firstMonths)) {
+      if (games.size >= STATS.minimum || (await storage.get(`mois/${month}`))) break;
+      (await loadMonth(player(), month)).forEach(addGame);
+      emit('games');
+    }
   } catch (e) {
     error = e;
   }

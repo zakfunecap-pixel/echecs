@@ -1,4 +1,5 @@
 // Écran « Jouer » : partie contre l'ordinateur, libre, depuis une ouverture ou depuis une position.
+import { player } from '../data/player.js';
 import { sentence } from '../chess/why.js';
 import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
@@ -8,15 +9,14 @@ import { search } from '../chess/engine.js';
 import { positionKey } from '../chess/openings.js';
 import { adjust, EXERCISE_LEVEL, hintMove, levelFor, MAX_LEVEL, opponentMove } from '../chess/opponent.js';
 import { repliesFaced } from '../chess/repertoire.js';
-import { ratings } from '../chess/trends.js';
-import { USERNAME } from '../config.js';
+import { mainRating } from '../chess/pace.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { $, moveChip, gameRows, openRow, pressOnly, stepButtons } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { recentGames } from '../insights.js';
-import { byDate, games, on, state, trainingGames } from '../state.js';
+import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
@@ -42,10 +42,10 @@ let note = '';
 let arrow = null;
 let back = 0; // coups remontés avec ◀
 
-/** Niveau équivalent au classement blitz de l'utilisateur, ou null s'il est inconnu. */
+/** Niveau équivalent au classement de l'utilisateur, ou null s'il est inconnu. */
 function ownLevel() {
-  const blitz = ratings([...games.values()]).find(({ pace }) => /blitz/i.test(pace));
-  return blitz ? levelFor(blitz.current) : null;
+  const rating = mainRating();
+  return rating ? levelFor(rating) : null;
 }
 
 /** Réglage actuel. Au départ : un cran au-dessus de l'utilisateur, pour que ce soit un peu dur. */
@@ -306,7 +306,7 @@ function adjustLevel(outcome, reason) {
 function toGame(outcome, reason) {
   const { chess, side, name } = table;
   const computer = `Ordinateur (niveau ${table.level})`;
-  const [white, black] = side === 'w' ? [USERNAME, computer] : [computer, USERNAME];
+  const [white, black] = side === 'w' ? [player(), computer] : [computer, player()];
   const whiteWins = (outcome === 'win') === (side === 'w');
   chess.setHeader('White', white);
   chess.setHeader('Black', black);
@@ -328,7 +328,7 @@ function toGame(outcome, reason) {
     br: '',
     opp: computer,
     oppElo: '',
-    me: USERNAME,
+    me: player(),
   };
 }
 
@@ -351,14 +351,14 @@ function show() {
   draw();
 }
 
-/** Niveau par rapport à celui de l'utilisateur, estimé d'après son classement blitz. */
+/** Niveau par rapport à celui de l'utilisateur, estimé d'après son classement. */
 function describeLevel(level) {
   const own = ownLevel();
   if (own == null) return '';
   const gap = level - own;
   if (gap <= -3) return 'Bien plus facile que tes adversaires';
   if (gap < 0) return 'Un peu plus facile que tes adversaires';
-  if (!gap) return 'Comme tes adversaires en blitz';
+  if (!gap) return 'Comme tes adversaires';
   if (gap <= 2) return 'Un peu plus dur que tes adversaires';
   return gap < 7 ? 'Plus dur que tes adversaires' : 'Très dur';
 }

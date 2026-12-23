@@ -1,9 +1,12 @@
 // Réglages de l'appli. C'est le premier fichier à modifier pour l'adapter à quelqu'un d'autre.
 
-/** Pseudo chess.com dont on lit les parties. */
-export const USERNAME = 'Smarter_93';
+/**
+ * Propriétaire de l'appli : le bilan précalculé est le sien, et ses données sont dans la première base créée.
+ * Les autres joueurs entrent leur pseudo au premier lancement, voir data/player.js.
+ */
+export const OWNER = 'Smarter_93';
 
-/** Premier mois proposé dans la fenêtre « Ajouter » (année, mois à partir de 0). */
+/** Premier mois d'historique du propriétaire (année, mois à partir de 0). */
 export const FIRST_MONTH = new Date(2025, 4, 1);
 
 /** Bilan déjà calculé, pour ne pas tout refaire sur le téléphone. */
@@ -38,6 +41,8 @@ export const SYNC = {
   timeout: 45_000, // une requête sans réponse est abandonnée
   retryMinutes: [1, 2, 4, 8, 15, 30], // nouveaux essais tant que l'écran reste allumé
   fillDelay: 30_000, // entre deux mois d'historique ou deux adversaires
+  maxMonths: 24, // historique lu au plus pour les autres joueurs
+  firstMonths: 3, // mois lus d'affilée au premier lancement, tant qu'il y a peu de parties
   rivalMaxAge: 12 * 3600_000, // les parties des adversaires suivis sont relues deux fois par jour au plus
   pauseAfterRefusal: 6 * 3600_000, // après un 403 ou un 429
 };

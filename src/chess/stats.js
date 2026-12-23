@@ -1,7 +1,8 @@
-// Bilan des grosses erreurs sur les dernières parties de blitz.
-// Les parties rapides sont laissées de côté : l'utilisateur y affronte surtout un joueur plus faible.
+// Bilan des grosses erreurs sur les dernières parties de la cadence étudiée, voir pace.js.
 import { PRECOMPUTED_STATS_URL, STATS } from '../config.js';
+import { isOwner } from '../data/player.js';
 import { byDate } from '../state.js';
+import { isMainPace, mainPace } from './pace.js';
 import { plies, review } from './analysis.js';
 import { adviceFor, classify, GROUP_OF } from './mistakes.js';
 
@@ -18,6 +19,7 @@ async function fingerprint(id) {
 }
 
 async function loadPrecomputed() {
+  if (!isOwner()) return {}; // ce bilan est celui du propriétaire
   try {
     const response = await fetch(PRECOMPUTED_STATS_URL);
     return response.ok ? await response.json() : {};
@@ -49,8 +51,9 @@ async function errorsOf(game, analyses) {
  */
 export async function computeStats(games, analyses, previousAdvice) {
   precomputed ||= await loadPrecomputed();
+  const pace = mainPace([...games.values()]);
   const recent = [...games.values()]
-    .filter((game) => game.tc.startsWith('Blitz'))
+    .filter((game) => isMainPace(game, pace))
     .sort(byDate)
     .slice(0, STATS.window);
 

@@ -1,4 +1,5 @@
 // « Mon profil » : les fautes qui se répètent dans les parties de l'utilisateur, et quand il joue moins bien.
+import { paceText } from '../chess/pace.js';
 import { HABITS, habitsFrom, takenName, takerName } from '../chess/habits.js';
 import { isDue, reviewOf } from '../data/progress.js';
 import { esc, plural } from '../dom.js';
@@ -71,7 +72,7 @@ export async function drawProfile() {
   const stats = await insights();
   const profile = await habitsFrom(stats);
   if (!profile.missed) {
-    return '<p class="empty">Il me faut des parties de blitz analysées pour dresser ton profil. Garde l’appli ouverte, elles arrivent.</p>';
+    return `<p class="empty">Il me faut des parties ${paceText()} analysées pour dresser ton profil. Garde l’appli ouverte, elles arrivent.</p>`;
   }
   const { habits, mean, taken, taker, punished, moments } = profile;
   const { total, corrected, due } = correctionOf(stats.errors);
@@ -87,7 +88,7 @@ export async function drawProfile() {
       </div>`;
   });
   return `
-    <p>Tout vient de tes ${stats.analysed} dernières parties de blitz analysées : ${profile.played} coups, dont ${profile.missed} grosses erreurs.</p>
+    <p>Tout vient de tes ${stats.analysed} dernières parties ${paceText()} analysées : ${profile.played} coups, dont ${profile.missed} grosses erreurs.</p>
     <div class="card" style="margin-top:14px">
       <h2>${corrected} faute${plural(corrected)} corrigée${plural(corrected)} sur ${total}</h2>
       <div class="meter"><i style="width:${(100 * corrected) / total}%"></i></div>

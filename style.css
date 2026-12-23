@@ -1239,7 +1239,7 @@ button.step .i {
 }
 
 /* ---------- 9. Fenêtre d'ajout ---------- */
-#dlg {
+.dialog {
   position: fixed;
   inset: 0;
   z-index: 9;
@@ -1247,7 +1247,7 @@ button.step .i {
   align-items: end;
   background: #0008;
 }
-#dlg > div {
+.dialog > * {
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
@@ -1292,10 +1292,10 @@ button.step .i {
   .bottom button {
     max-width: 160px;
   }
-  #dlg {
+  .dialog {
     align-items: center;
   }
-  #dlg > div {
+  .dialog > * {
     border-radius: 20px;
   }
 }
@@ -1303,4 +1303,13 @@ button.step .i {
   * {
     transition: none !important;
   }
+}
+
+/* Choix du joueur */
+#who input {
+  margin: 14px 0 10px;
+}
+#who .two,
+#whoClose {
+  margin-top: 10px;
 }

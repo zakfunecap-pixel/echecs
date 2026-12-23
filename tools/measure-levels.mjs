@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { Chess } from '../vendor/chess.js';
 import { chancesFor, fromUci, parseGame, plies } from '../src/chess/analysis.js';
 import { MAX_LEVEL, opponentMove } from '../src/chess/opponent.js';
-import { USERNAME } from '../src/config.js';
+import { OWNER } from '../src/config.js';
 import { startEngine } from './uci.mjs';
 
 const engine = startEngine();
@@ -27,7 +27,7 @@ async function chances(fen, side) {
 }
 
 async function compareWithHumans(file, wanted = 200, levels) {
-  const games = JSON.parse(readFileSync(file)).games.map((game) => parseGame(game.pgn, USERNAME));
+  const games = JSON.parse(readFileSync(file)).games.map((game) => parseGame(game.pgn, OWNER));
   const positions = games
     .filter((game) => game && /blitz/i.test(game.tc))
     .flatMap((game) => plies(game).filter((move) => move.color !== game.side && move.n > 5))

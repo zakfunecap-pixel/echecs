@@ -18,6 +18,7 @@
 //   #seance-<source>         entraînement, voir chess/session.js
 //   #jouer                   partie contre l'ordinateur
 import { restartBackground, runBackground, stopBackground } from './background.js';
+import { OWNER } from './config.js';
 import { loadPieces } from './board.js';
 import { initCharts } from './chart.js';
 import { GROUP_NAME } from './chess/mistakes.js';
@@ -27,10 +28,12 @@ import { loadActivity } from './data/activity.js';
 import { loadStored } from './data/collection.js';
 import { loadRivals } from './data/history.js';
 import { loadProgress } from './data/progress.js';
+import { choosePlayer, player } from './data/player.js';
+import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
-import { findGame, newestGame, on, state } from './state.js';
+import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
 import { drawErrorGroup, drawErrors } from './views/errors.js';
 import { closeGame, gameTitle, initGameView, openGame } from './views/game.js';
@@ -41,6 +44,7 @@ import { drawList, initListView } from './views/list.js';
 import { drawOpponent, drawOpponents } from './views/opponents.js';
 import { initPlayView, openPlay } from './views/play.js';
 import { drawClock, drawProgress } from './views/progress.js';
+import { askPlayer, initPlayerDialog } from './views/player.js';
 import { drawProfile } from './views/profile.js';
 import { closeProblems, initProblemsView, openProblems } from './views/problems.js';
 import { closeRush, initRushView, openRush } from './views/rush.js';
@@ -271,6 +275,15 @@ function announce(game) {
 }
 
 async function start() {
+  initPlayerDialog();
+  if (!player()) {
+    // Avant le choix du pseudo, l'appli ne servait qu'à son propriétaire : on garde ses données.
+    if (await hasOwnerData()) choosePlayer({ name: OWNER });
+    else {
+      askPlayer();
+      return;
+    }
+  }
   loadPieces();
   initPage();
   initListView();
@@ -289,6 +302,8 @@ async function start() {
   addEventListener('hashchange', route);
   on('games', restartBackground);
   on('rivals', restartBackground);
+  // Première fois : sans partie, l'accueil dit où en est la recherche.
+  on('sync', () => !games.size && page?.name === 'accueil' && refreshPage());
   for (const event of ['games', 'analysis', 'rivals', 'insights', 'conversion', 'habits'])
     on(event, refreshPage);
   on('progress', () => {

@@ -1,4 +1,5 @@
 // Accueil : quoi travailler aujourd'hui, la dernière partie, et où en est l'utilisateur.
+import { paceText } from '../chess/pace.js';
 import { drawBoard } from '../board.js';
 import { plies, review } from '../chess/analysis.js';
 import { conversionSoon } from '../chess/conversion.js';
@@ -6,6 +7,9 @@ import { HABITS, habitsSoon } from '../chess/habits.js';
 import { GROUP_HELP, GROUP_NAME } from '../chess/mistakes.js';
 import { ratings } from '../chess/trends.js';
 import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
+import { player } from '../data/player.js';
+import { isSyncing } from '../data/sync.js';
+import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
 import { insightsSoon, recentGames } from '../insights.js';
@@ -139,7 +143,7 @@ function goalCard(stats) {
     <div class="card">
       <h3>${esc(GROUP_NAME[advice])}</h3>
       <p>${esc(GROUP_HELP[advice])}</p>
-      <p class="hint">C'est ton erreur n° 1 : ${counts[advice]} fois dans tes ${analysed} dernières parties de blitz.</p>
+      <p class="hint">C'est ton erreur n° 1 : ${counts[advice]} fois dans tes ${analysed} dernières parties ${paceText()}.</p>
       <div class="two">
         <button data-go="erreurs-${advice}">Voir les erreurs</button>
         <button class="main" data-go="seance-erreurs-${advice}">M'entraîner</button>
@@ -194,6 +198,28 @@ function offlineCard() {
     </div>`;
 }
 
+/** Nouveau joueur, ou compte sans partie récente. */
+const emptyCard = () => `
+  <div class="card">
+    <h3>Bienvenue ${esc(player())}</h3>
+    <p>${esc(state.syncMessage)}</p>
+    <p class="hint">${
+      isSyncing()
+        ? 'Tes parties arrivent, garde l’appli ouverte.'
+        : 'Aucune partie trouvée pour l’instant. Joue une partie sur chess.com, ou commence par les exercices : tout le reste fonctionne déjà.'
+    }</p>
+  </div>`;
+
+const playerCard = () => `
+  <h2>Joueur</h2>
+  <div class="card">
+    <p style="margin:0"><strong>${esc(player())}</strong>. Chaque joueur a ses propres parties, analyses et progrès.</p>
+    <div class="two">
+      <button data-act="change">Changer de joueur</button>
+      <button data-act="share">Partager l’appli</button>
+    </div>
+  </div>`;
+
 export function drawHome() {
   const game = newestGame();
   const latest = game && latestCard(game);
@@ -203,14 +229,24 @@ export function drawHome() {
     html: `
       ${updateCard()}
       ${heroCard()}
+      ${games.size ? '' : emptyCard()}
       ${latest ? `<h2>Ta dernière partie</h2>${latest.html}` : ''}
       ${profileCard(stats)}
       ${goalCard(stats)}
       <h2>S'entraîner</h2>
       ${trainingTiles()}
       ${levelCard()}
+      ${playerCard()}
       ${offlineCard()}`,
-    actions: { update: () => location.reload() },
+    actions: {
+      update: () => location.reload(),
+      change: askPlayer,
+      share: async () => {
+        const isCopied = await shareApp();
+        const button = $('page').querySelector('[data-act=share]');
+        if (isCopied && button) button.textContent = 'Adresse copiée';
+      },
+    },
     draw: latest?.draw,
   };
 }

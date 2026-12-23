@@ -76,7 +76,7 @@ export const THEMES = {
   endgame: { name: 'Finale', groups: ['finale'] },
 };
 
-/** Problèmes nés d'une ouverture de Zak. `tag` : nom chez Lichess ; `side` : son camp dans cette ouverture. */
+/** Problèmes nés d'une ouverture. `tag` : nom chez Lichess ; `side` : camp de celui qui l'apprend. */
 export const OPENING_THEMES = {
   sicilienne: { name: 'Sicilienne', tag: 'Sicilian_Defense', side: 'b' },
   'gambit-dame': { name: 'Gambit dame', tag: 'Queens_Gambit', side: 'w' },

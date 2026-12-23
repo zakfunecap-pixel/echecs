@@ -6,7 +6,7 @@ import { clockAdvice, clockReport } from '../../src/chess/clock.js';
 import { biggestLead } from '../../src/chess/conversion.js';
 import { habitsOf, momentsOf, traitsOf } from '../../src/chess/habits.js';
 import { errorTrend, ratings } from '../../src/chess/trends.js';
-import { USERNAME } from '../../src/config.js';
+import { OWNER as USERNAME } from '../../src/config.js';
 import { streakOf } from '../../src/data/activity.js';
 import { makeGame, makeHistory, QUEEN_BLUNDER } from '../games.js';
 

@@ -1,6 +1,6 @@
 // Parties inventées pour les tests. Aucune partie réelle ne doit entrer dans ce dépôt public.
 import { Chess } from '../vendor/chess.js';
-import { USERNAME } from '../src/config.js';
+import { OWNER as USERNAME } from '../src/config.js';
 
 /** Ouvre au hasard, mais toujours de la même façon pour un même `seed`. */
 function randomMoves(start, count, seed) {

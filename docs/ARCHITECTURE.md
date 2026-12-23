@@ -93,6 +93,14 @@ L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà prov
 - Au premier 403 ou 429, tout s'arrête pendant 6 heures. **Ne pas contourner cette pause.**
 - chess.com publie une partie terminée avec un délai variable : sa documentation annonce « at most once every 12 hours ». D'où « Partie tout juste finie ? Colle-la ici » sous l'heure de la dernière vérification. iOS n'a pas de `share_target`, et Safari ne partage pas ses données avec l'appli installée : un bouton Partager direct ou un lien depuis un raccourci ne peuvent donc pas remplacer le presse-papiers.
 
+## Plusieurs joueurs
+
+- `data/player.js` garde le pseudo dans `localStorage`. Au premier lancement, l'appli le demande et le vérifie sur chess.com (`findPlayer`). Changer de joueur recharge la page.
+- Une base IndexedDB par joueur (`echecs-<pseudo>`). Celle du propriétaire (`OWNER` dans `config.js`) s'appelle `echecs` : elle date d'avant ce choix. Un appareil qui la contient déjà, sans pseudo enregistré, est celui du propriétaire.
+- `data/decembre-2026.json` ne sert qu'au propriétaire. Chez les autres, l'analyse se fait entièrement sur l'appareil.
+- `chess/pace.js` : le bilan porte sur le blitz, ou sur la cadence la plus jouée s'il y a moins de 30 parties de blitz.
+- Dans Safari et dans l'appli installée, les données sont séparées : le pseudo est à entrer dans l'appli installée.
+
 ## Mise en cache
 
 Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` à tous les modules, dans l'`importmap` de `index.html`. Sans cela, un téléphone peut mélanger anciens et nouveaux fichiers. **À refaire à chaque ajout de module.** La même commande écrit la version et la liste des fichiers dans `sw.js`.

@@ -6,20 +6,20 @@ import { lineChart } from '../chart.js';
 import { fromUci } from '../chess/analysis.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
-import { ratings } from '../chess/trends.js';
+import { mainRating } from '../chess/pace.js';
 import { createWhy, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
 import { $, esc, plural, stepButtons } from '../dom.js';
 import { insights } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
-import { games, state } from '../state.js';
+import { state } from '../state.js';
 
 const START_DELAY = 600;
 const REPLY_DELAY = 500;
 const SOLUTION_DELAY = 1000;
 const DEFAULT_RATING = 900;
-const START_BONUS = 150; // un problème se cherche sans pendule : on part un peu au-dessus du blitz
+const START_BONUS = 150; // un problème se cherche sans pendule : on part un peu au-dessus du classement
 
 /**
  * Problème en cours, ou null :
@@ -44,8 +44,8 @@ export async function openProblems() {
   stopBackground();
   closeProblems();
   const my = token;
-  const blitz = ratings([...games.values()]).find(({ pace }) => /blitz/i.test(pace));
-  record = await loadRecord(blitz ? blitz.current + START_BONUS : DEFAULT_RATING);
+  const rating = mainRating();
+  record = await loadRecord(rating ? rating + START_BONUS : DEFAULT_RATING);
   if (my === token) drawMenu();
 }
 
@@ -80,7 +80,7 @@ function drawMenu() {
     ${missed.length ? `<button class="wide" style="margin-top:10px" data-replay>Refaire mes problèmes ratés (${missed.length})</button>` : ''}
     <h2>Choisir un thème</h2>
     <div class="tiles">${tilesOf(THEMES)}</div>
-    <h2>Dans tes ouvertures</h2>
+    <h2>Par ouverture</h2>
     <div class="tiles">${tilesOf(OPENING_THEMES)}</div>
     ${history.length > 1 ? `<h2>Ton évolution</h2>${lineChart(history, { label: 'Score aux problèmes', id: 'problemes' })}` : ''}
     <p class="fine">Problèmes : base publique de Lichess (CC0), tirés de vraies parties.</p>`;
