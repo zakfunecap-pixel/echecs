@@ -58,7 +58,8 @@ const isOpenFile = (chess, file) =>
     .flat()
     .every((piece) => !piece || piece.type !== 'p' || piece.square[0] !== file);
 
-const joined = (names) =>
+/** « a, b et c » */
+export const joined = (names) =>
   names.length > 1 ? t`${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0];
 
 /** Pièces visées par celle qui vient de jouer. Aucune si elle va être reprise : la menace n'existe pas vraiment. */

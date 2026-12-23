@@ -29,6 +29,7 @@ const ARROWS = {
   bad: { color: '#e5383b', label: t`Ton coup` },
   reply: { color: '#f59f00', label: t`Sa réponse` },
   plan: { color: '#3a86ff', label: t`Le coup envisagé` },
+  danger: { color: '#8a3ffc', label: t`Ce qu'il prépare` },
 };
 
 function arrowSvg({ from, to, role = 'best' }, flip) {

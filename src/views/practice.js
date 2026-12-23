@@ -4,6 +4,7 @@ import { stopBackground } from '../background.js';
 import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
 import { fromUci, gradeMove, matesFor, playLine } from '../chess/analysis.js';
+import { attackersIn, dangerArrows, describeDanger } from '../chess/dangers.js';
 import { describeMove, ideaOf } from '../chess/lines.js';
 import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
@@ -17,6 +18,7 @@ import { createWhy, explainTried } from '../chess/why.js';
 import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.js';
 import { repliesSeen } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
+import { radarHtml, radarOf } from '../radar.js';
 import { state } from '../state.js';
 import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 import { startTraining } from './play.js';
@@ -31,7 +33,7 @@ const PASS_RATE = 0.7; // part de réussites pour valider une leçon
 /**
  * Séance en cours, ou null : { name, source, items, index, right, lessonId }
  * et, pour l'exercice affiché : { chess, step, clean, mode, title, text, arrow, last, isBad, guided }.
- *   mode : 'lead' (derniers coups rejoués), 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'end'
+ *   mode : 'lead' (derniers coups rejoués), 'spot' (trouver la pièce qui menace), 'play' (à l'utilisateur), 'wait' (moteur ou réponse adverse), 'done', 'end'
  */
 let session = null;
 let pending = ''; // source dont tous les exercices sont faits, pour « Tout refaire »
@@ -104,6 +106,8 @@ function startItem() {
     weakness: '',
     isRecall: false,
     why: null,
+    seen: null, // menace trouvée
+    misses: 0,
     mode: 'play',
     arrow: null,
     last: history?.at(-1) || null, // dernier coup adverse, surligné
@@ -153,7 +157,19 @@ function reasonText() {
 }
 
 /** Ce qui appartient à l'exercice affiché, à retrouver tel quel quand on y revient. */
-const KEPT = ['chess', 'clean', 'arrow', 'last', 'isBad', 'guided', 'title', 'text', 'tried', 'reason'];
+const KEPT = [
+  'chess',
+  'clean',
+  'arrow',
+  'last',
+  'isBad',
+  'guided',
+  'title',
+  'text',
+  'tried',
+  'reason',
+  'seen',
+];
 
 /** Va à un exercice de la séance. Un exercice terminé se retrouve comme on l'a laissé. */
 function goToItem(index) {
@@ -183,7 +199,7 @@ async function playLead() {
   const lead = history.slice(-LEAD);
   session.back = 0;
   input.reset();
-  if (kind !== 'judge') session.text = item().prompt; // efface un indice déjà donné
+  if (kind !== 'judge') session.text = promptOf(); // efface un indice déjà donné
   if (lead.length) {
     session.mode = 'lead';
     session.lead = { fen: lead[0].before, title: t`Les derniers coups`, text: t`Regarde bien…` };
@@ -198,7 +214,15 @@ async function playLead() {
     }
     if (my !== token || session.mode !== 'lead') return;
   }
-  Object.assign(session, { mode: 'play', lead: null, last: lead.at(-1) || null });
+  begin();
+}
+
+/** Après les derniers coups rejoués : à l'utilisateur. */
+function begin() {
+  const { kind, history, spot } = item();
+  Object.assign(session, { lead: null, last: history?.at(-1) || null });
+  session.mode = spot && !session.seen ? 'spot' : 'play';
+  if (session.mode === 'spot') session.title = t`Quelle pièce te menace ?`;
   if (kind === 'judge') askJudgement();
   else draw();
 }
@@ -230,9 +254,7 @@ function pastView() {
 
 function skipLead() {
   token++; // arrête la lecture en cours
-  Object.assign(session, { mode: 'play', lead: null, last: item().history.at(-1) });
-  if (item().kind === 'judge') askJudgement();
-  else draw();
+  begin();
 }
 
 /** Dans « Me défendre » : le coup que l'utilisateur joue d'habitude dans cette position. */
@@ -291,6 +313,60 @@ function next() {
     : right === items.length
       ? t`Ces exercices sont faits : ils ne reviendront plus.`
       : t`Ce que tu as réussi ne reviendra plus. Ce que tu as raté reviendra un autre jour.`;
+  draw();
+}
+
+// ---------- Voir la menace ----------
+
+const MISSES = 2; // essais ratés avant que l'exercice compte comme raté
+
+const promptOf = () =>
+  session.seen
+    ? `${describeDanger(session.seen).text} ${describeDanger(session.seen).advice}`
+    : item().prompt || '';
+
+/** L'utilisateur a touché une case en cherchant la pièce qui le menace. */
+function trySpot(square) {
+  const { spot, side, fen } = item();
+  const piece = new Chess(fen).get(square);
+  const seen = spot.find((danger) => attackersIn(danger).includes(square));
+  if (seen) {
+    react('tick');
+    showThreat(seen, t`Bien vu ! Et maintenant, que joues-tu ?`);
+    return;
+  }
+  if (piece?.color && piece.color !== side) {
+    session.misses++;
+    if (session.misses >= MISSES) session.clean = false;
+    session.title = t`Non, pas celle-là`;
+    session.text = t`Regarde les cases autour de ton roi, puis tes pièces sans défense.`;
+  } else {
+    session.title = t`Touche une pièce adverse`;
+    session.text = promptOf();
+  }
+  draw();
+}
+
+/** La menace est connue, trouvée ou montrée : il reste à la parer. */
+function showThreat(seen, title) {
+  Object.assign(session, { mode: 'play', back: 0, seen, title, last: item().history?.at(-1) || null });
+  session.text = promptOf();
+  draw();
+}
+
+function giveThreat() {
+  session.clean = false;
+  react('help');
+  showThreat(item().spot[0], t`Voilà la menace. Que joues-tu ?`);
+}
+
+/** Indice : la case ou la pièce visée. */
+function hintThreat() {
+  const [{ last, first, target }] = item().spot;
+  const aimed = last || target?.square || first;
+  session.clean = false;
+  session.last = { from: aimed, to: aimed };
+  session.text = t`Il vise la case surlignée. Avec quelle pièce ?`;
   draw();
 }
 
@@ -394,7 +470,7 @@ function retry() {
     arrow: null,
     isBad: false,
     title: t`Essaie encore`,
-    text: item().prompt,
+    text: promptOf(),
   });
   draw();
 }
@@ -427,6 +503,7 @@ async function showSolution() {
 /** Indice : la pièce à jouer, sans la case d'arrivée. */
 async function hint() {
   const my = token;
+  if (session.mode === 'spot') return hintThreat();
   if (item().kind === 'line') {
     session.clean = false;
     session.arrow = item().line.moves[session.step];
@@ -769,6 +846,7 @@ function buttonsFor() {
   if (mode === 'why') return [button('whyClose', t`Fermer l’explication`, 'wide')];
   const past = pastButtons();
   if (back || mode === 'wait') return past;
+  if (mode === 'spot') return [...past, button('hint', t`Indice`), button('threat', t`Montrer la menace`)];
   if (mode === 'done') {
     const extra = [];
     if (!isLine) extra.push(button('why', t`Pourquoi ?`));
@@ -827,7 +905,10 @@ function draw() {
             mode !== 'lead' &&
             fen === item().fen && { ...played, role: 'bad', label: t`Ton coup dans la partie` },
           arrow,
+          ...(session.seen && mode === 'play' && fen === item().fen ? dangerArrows(session.seen) : []),
         ].filter(Boolean);
+  // Une fois la réponse connue, les menaces se montrent aussi ; avant, ce serait la donner.
+  const radar = mode === 'done' ? radarOf(fen, sideOf(item()), arrows) : { dangers: [], arrows };
   const done =
     mode === 'end' ? items.length : index + ((mode === 'why' ? session.modeBefore : mode) === 'done' ? 1 : 0);
   $('xProgress').firstElementChild.style.width = `${(100 * done) / items.length}%`;
@@ -837,7 +918,7 @@ function draw() {
     fen,
     last,
     bad: isBad && mode !== 'why' && !session.back,
-    arrows,
+    arrows: radar.arrows,
     flip: sideOf(item()) === 'b',
   });
   if (mode !== 'lead') input.decorate(); // les derniers coups se rejouent : rien à toucher
@@ -854,12 +935,13 @@ function draw() {
         : '';
   $('xHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>`;
   $('xText').innerHTML = `
+    ${radarHtml(radar, draw)}
     <p>${esc(text)}</p>
-    ${arrowLegend(arrows)}
+    ${arrowLegend(radar.arrows)}
     <small>${mode === 'end' ? t`Séance terminée` : t`Tu as les ${sideOf(item()) === 'w' ? t`blancs` : t`noirs`}.`}</small>
     ${session.isResumed && !doneNow() && mode !== 'end' ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
     ${session.back ? '' : reasonText()}
-    ${/play|retry|done/.test(mode) && !pastMoves().length ? `<p class="hint">${t`L’exercice commence sur cette position : il n’y a pas de coup avant.`}</p>` : ''}`;
+    ${/spot|play|retry|done/.test(mode) && !pastMoves().length ? `<p class="hint">${t`L’exercice commence sur cette position : il n’y a pas de coup avant.`}</p>` : ''}`;
   $('xBar').hidden = $('xSteps').hidden = mode === 'end';
   drawSteps($('xSteps'), stepsState());
   $('xButtons').innerHTML = buttonsFor().join('');
@@ -881,6 +963,7 @@ export function initPracticeView(openAt) {
     next,
     retry,
     hint,
+    threat: giveThreat,
     now: () => browse(0),
     skip: skipLead,
     follow: () => explore().playLine(),
@@ -910,6 +993,10 @@ export function initPracticeView(openAt) {
       startTraining({ side, name, book: line.moves.map((move) => move.san) });
     },
   };
+  $('xBoard').addEventListener('click', ({ target }) => {
+    const square = target.closest('[data-s]')?.dataset.s;
+    if (square && session?.mode === 'spot' && !session.back && !free.isOpen) trySpot(square);
+  });
   initSteps(
     $('xSteps'),
     (direction) => {

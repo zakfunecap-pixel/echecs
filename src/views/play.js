@@ -20,6 +20,7 @@ import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { t } from '../i18n.js';
 import { repliesSeen } from '../insights.js';
+import { nudgeHtml, radarHtml, radarOf } from '../radar.js';
 import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
 import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
@@ -45,6 +46,7 @@ let token = 0; // change à chaque action : une réponse du moteur devenue inuti
 let note = '';
 let arrow = null;
 let back = 0; // coups remontés avec ◀
+let revealed = ''; // position dont la menace a été demandée
 let aside = null; // partie laissée en plan pour en commencer une autre, voir setAside
 
 /** Niveau équivalent au classement de l'utilisateur, ou null s'il est inconnu. */
@@ -501,11 +503,17 @@ function draw() {
     return;
   }
   drawChances($('pBar'), fen);
+  const hints = arrow && !back ? [arrow] : [];
+  const radar = radarOf(fen, side, hints);
+  // Pendant la partie, l'alerte prévient sans rien montrer : à l'utilisateur de chercher.
+  const isSecret = !result && !back && revealed !== fen;
+  $('pDanger').hidden = !radar.dangers.length;
+  $('pDanger').innerHTML = isSecret ? nudgeHtml() : radarHtml(radar, draw);
   drawBoard({
     element: $('pBoard'),
     fen,
     last,
-    arrow: back ? null : arrow,
+    arrows: isSecret ? hints : radar.arrows,
     flip: side === 'b',
   });
   input.decorate();
@@ -600,6 +608,13 @@ export async function initPlayView() {
   $('pNow').onclick = () => browse('last');
   $('pUndo').onclick = undo;
   $('pHint').onclick = showHint;
+  $('pDanger').onclick = () => {
+    if (revealed === table.shown || table.result || back) return;
+    revealed = table.shown;
+    table.isHelped = true;
+    save();
+    draw();
+  };
   $('pResign').onclick = resign;
   $('pAgain').onclick = () => {
     const { start, side, level, name, exercise } = table;

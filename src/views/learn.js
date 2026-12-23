@@ -15,11 +15,11 @@ import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
 import { $, moveChips, esc, plural } from '../dom.js';
 import { percent, t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
+import { radarHtml } from '../radar.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { insights, openingsToLearn, repliesSeen } from '../insights.js';
 import { drawDefence } from './defence.js';
 import {
-  arrowsIn,
   describeExploration,
   drawExploration,
   drawTools,
@@ -31,6 +31,7 @@ import {
   pauseOnTouch,
   playIn,
   positionIn,
+  radarIn,
   runTool,
   stepsIn,
   togglePlayIn,
@@ -345,7 +346,7 @@ export function lineViewer({
       drawBoard({ element: board, fen: shown, last, arrows, flip: isFlipped() });
       page.querySelector('.mv').innerHTML =
         `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
-      page.querySelector('.others').innerHTML = page.querySelector('.more').innerHTML = '';
+      for (const name of ['.alert', '.others', '.more']) page.querySelector(name).innerHTML = '';
       drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast, text });
       help.hidden = false;
       help.textContent = t`Fermer l’explication`;
@@ -361,7 +362,9 @@ export function lineViewer({
     input.decorate();
     drawSteps(steps, stepsIn(line));
     drawTools(tools, line, { act: 'home', text: home });
-    page.querySelector('.mv').innerHTML = textOf(last, isTheirs);
+    const radar = radarIn(line);
+    page.querySelector('.alert').innerHTML = radarHtml(radar, draw);
+    page.querySelector('.mv').innerHTML = textOf(last, isTheirs, radar.arrows);
     page.querySelector('.others').innerHTML = triesHtml(line);
     const { better } = describeExploration(line);
     page.querySelector('.more').innerHTML = better && `<p>${esc(better)}</p>`;
@@ -371,7 +374,7 @@ export function lineViewer({
   /** Coups de la variante. Sur l'échiquier libre, ceux gardés de la dernière fois n'en sont pas une. */
   const knownIn = ({ known, isNeutral }) => (isNeutral ? 0 : known);
 
-  function textOf(last, isTheirs) {
+  function textOf(last, isTheirs, arrows) {
     const { index, isOver, autoReply } = line;
     const known = knownIn(line);
     if (known && !last)
@@ -390,7 +393,7 @@ export function lineViewer({
         !isOver &&
         (autoReply ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
       last && (last.by !== 'line' || isOver || !autoReply) && note && `<strong>${esc(note)}</strong>`,
-      arrowLegend(arrowsIn(line)),
+      arrowLegend(arrows),
     ];
     return parts.filter(Boolean).join(' ');
   }
@@ -431,6 +434,7 @@ export function lineViewer({
         <div class="tools"></div>
       </div>
       <div>
+        <div class="alert"></div>
         <p class="mv"></p>
         <div class="others"></div>
         <div class="more"></div>

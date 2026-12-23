@@ -12,6 +12,7 @@ import { KIND, moveLabel, spoken } from '../chess/words.js';
 import { esc, icon } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { t } from '../i18n.js';
+import { radarHtml, radarOf } from '../radar.js';
 import { drawSteps, stepTo } from '../steps.js';
 
 const SHOWN_TRIES = 4;
@@ -242,8 +243,18 @@ export function openFromPanel(exploration, target) {
   else if (other) exploration.openTry(exploration.tries[other].line);
 }
 
-/** Avis, résumé de la suite et liste des coups, à placer sous l'échiquier. */
-export function explorationPanel(exploration) {
+/** Menaces dans la position affichée. À deux sans aide, on ne dit rien. */
+export function radarIn(exploration) {
+  const { fen, turn, side, isNeutral, isGraded } = exploration;
+  const arrows = arrowsIn(exploration);
+  return isGraded ? radarOf(fen, isNeutral ? turn : side, arrows) : { dangers: [], arrows };
+}
+
+/**
+ * Menace, avis, résumé de la suite et liste des coups, à placer sous l'échiquier.
+ * @param {() => void} redraw redessine l'écran
+ */
+export function explorationPanel(exploration, redraw) {
   const { steps, index, title: name, side, fen, isNeutral } = exploration;
   const { title, mark, color, text, note, better } = describeExploration(exploration);
   const start = steps[0]?.before || fen;
@@ -261,12 +272,14 @@ export function explorationPanel(exploration) {
   const isInTitle = index > 0 && title === moveLabel(steps[index - 1]); // inutile de le répéter dans la liste
   const list = (name, moves) =>
     moves.length ? `<h3>${name}</h3><div class="steps">${moves.join('')}</div>` : '';
+  const radar = radarIn(exploration);
   return `
+    ${radarHtml(radar, redraw)}
     <h2>${esc(title)} ${mark ? `<span class="${color}">${mark}</span>` : ''}</h2>
     ${note ? `<p><strong>${esc(note)}</strong></p>` : ''}
     <p>${esc(text)}</p>
     ${better ? `<p>${esc(better)}</p>` : ''}
-    ${arrowLegend(arrowsIn(exploration))}
+    ${arrowLegend(radar.arrows)}
     ${triesHtml(exploration)}
     ${list(t`Les coups, le dernier en premier`, rows.slice(0, isInTitle ? index - 1 : index).reverse())}
     ${list(t`Et ensuite`, rows.slice(index))}
@@ -367,7 +380,7 @@ export function drawExploration(exploration, { board, bar, flip }) {
   const bad = last?.kind === 'mistake' || last?.kind === 'blunder';
   bar.hidden = !isGraded;
   if (isGraded) drawChances(bar, fen, { evaluation: exploration.evaluation() });
-  drawBoard({ element: board, fen, last, bad, arrows: arrowsIn(exploration), flip });
+  drawBoard({ element: board, fen, last, bad, arrows: radarIn(exploration).arrows, flip });
 }
 
 // ---------- Essai par-dessus un autre écran ----------
@@ -418,7 +431,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
     draw() {
       drawExploration(exploration, { board, bar, flip: isFlipped });
       drawSteps(steps, stepsIn(exploration));
-      panel.innerHTML = explorationPanel(exploration);
+      panel.innerHTML = explorationPanel(exploration, redraw);
       tools.hidden = false;
       drawTools(tools, exploration, { act: 'quit', text: quit });
     },

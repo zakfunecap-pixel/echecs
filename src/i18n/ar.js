@@ -163,6 +163,61 @@ export default {
   'Ton coup': 'نقلتك',
   'Sa réponse': 'ردّه',
   'Le coup envisagé': 'النقلة المقترحة',
+  "Pour t'aider": 'لمساعدتك',
+  'Quelle pièce te menace ?': 'أي قطعة تهدّدك؟',
+  'Contre {0}. Il prépare quelque chose : touche la pièce qui te menace.':
+    'ضد {0}. خصمك يحضّر شيئاً: المس القطعة التي تهدّدك.',
+  'Vois le coup venir avant qu’il tombe': 'انتبه للضربة قبل أن تقع',
+  'Bien vu ! Et maintenant, que joues-tu ?': 'أحسنت! والآن، ماذا تلعب؟',
+  'Non, pas celle-là': 'لا، ليست هذه',
+  'Regarde les cases autour de ton roi, puis tes pièces sans défense.':
+    'انظر إلى الخانات حول ملكك، ثم إلى قطعك بدون حماية.',
+  'Touche une pièce adverse': 'المس قطعة للخصم',
+  'Voilà la menace. Que joues-tu ?': 'هذا هو التهديد. ماذا تلعب؟',
+  'Il vise la case surlignée. Avec quelle pièce ?': 'خصمك يستهدف الخانة المضاءة. بأي قطعة؟',
+  'Montrer la menace': 'أظهر التهديد',
+  "Ce qu'il prépare": 'ما يحضّره خصمك',
+  Montrer: 'أظهر',
+  'Regarde bien': 'انتبه جيداً',
+  'Il prépare quelque chose. Tu vois quoi ?': 'خصمك يحضّر شيئاً. هل تراه؟',
+  'Menaces cachées': 'التهديدات الخفية',
+  "Des flèches violettes quand l'adversaire prépare un coup dangereux.":
+    'أسهم بنفسجية عندما يحضّر الخصم نقلة خطيرة.',
+  'son pion': 'بيدقه',
+  'son cavalier': 'حصانه',
+  'son fou': 'فيله',
+  'sa tour': 'قلعته',
+  'sa dame': 'ملكته',
+  'son roi': 'ملكه',
+  'ton cavalier': 'حصانك',
+  'ton fou': 'فيلك',
+  'ta tour': 'قلعتك',
+  'Danger : mat': 'خطر: كش مات',
+  Danger: 'خطر',
+  'Menace cachée': 'تهديد خفي',
+  "{0} peut mater tout de suite en {1}, avec l'aide de {2}.":
+    'بإمكان {0} إعطاء كش مات الآن في {1}، بمساعدة {2}.',
+  '{0} peut mater tout de suite en {1}.': 'بإمكان {0} إعطاء كش مات الآن في {1}.',
+  'Pare ce mat avant tout le reste.': 'امنع كش مات قبل أي شيء آخر.',
+  "{0} peut venir en {1}, puis mater en {2} avec l'aide de {3}.":
+    'بإمكان {0} الوصول إلى {1} ثم إعطاء كش مات في {2} بمساعدة {3}.',
+  'Chasse une des deux pièces, ferme la ligne, ou défends la case {0}.':
+    'اطرد إحدى القطعتين، أغلق الخط، أو دافع عن الخانة {0}.',
+  'Ton roi est enfermé : {0} peut venir en {1}, puis mater en {2}.':
+    'ملكك محبوس: بإمكان {0} الوصول إلى {1} ثم إعطاء كش مات في {2}.',
+  'Donne une case de fuite à ton roi, en avançant un pion devant lui.':
+    'أعطِ ملكك خانة للهروب بتقديم بيدق أمامه.',
+  "{0} peut venir en {1} et attaquer d'un coup {2}.": 'بإمكان {0} الوصول إلى {1} والهجوم دفعة واحدة على {2}.',
+  'Défends la case {0}, ou écarte une des deux pièces.': 'دافع عن الخانة {0}، أو أبعد إحدى القطعتين.',
+  "Rien ne défend {0}, et {1} l'attaque.": 'هجوم من {1} على {0}، بدون أي حماية.',
+  '{0} attaque {1}, qui vaut plus cher.': 'هجوم من {0} على {1}: القطعة المهاجَمة أغلى.',
+  "Bouge, défends, ou prends l'attaquant.": 'ابتعد، دافع، أو خذ القطعة المهاجِمة.',
+  'Derrière {0}, {1} vise {2}. Si la pièce de devant bouge, tu es attaqué.':
+    'خلف {0}، هناك {1} على خط {2}. إذا تحرّكت القطعة الأمامية، يبدأ الهجوم.',
+  "Quitte cette ligne avant qu'elle ne s'ouvre.": 'اترك هذا الخط قبل أن يُفتح.',
+  "Sans {0}, c'est mat en {1}.": 'بدون {0}، كش مات في {1}.',
+  'Garde cette pièce en place, ou défends la case {0} une deuxième fois.':
+    'أبقِ هذه القطعة في مكانها، أو دافع عن الخانة {0} مرة ثانية.',
 
   // chart.js
   '{0} : de {1} à {2}': '{0}: من {1} إلى {2}',

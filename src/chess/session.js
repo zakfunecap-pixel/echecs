@@ -4,6 +4,7 @@
 //   { kind: 'puzzle', id, fen, side, prompt, line?, needsMate?, error?, played?, history? }  trouver le bon coup
 //   { kind: 'line', id, openingId, line }                                 réciter une variante
 //   { kind: 'judge', id, fen, side, move, history }                          coup sûr ou gaffe ?
+// Un 'puzzle' avec `spot` (menaces de dangers.js) commence par une question : quelle pièce te menace ?
 // `played` est le coup de la partie, `history` les coups qui mènent à la position.
 import { Chess } from '../../vendor/chess.js';
 import { PUZZLES_URL } from '../config.js';
@@ -11,10 +12,11 @@ import { isDone, isDue, isKnown, pickFresh, reviewOf, sortForPractice, triedIds 
 import { storage } from '../data/storage.js';
 import { insights, openingsToLearn, positionsToDefend } from '../insights.js';
 import { analyses, byDate, findGame, trainingGames } from '../state.js';
-import { fromUci, plies, review } from './analysis.js';
+import { chancesFor, fromUci, materialBalance, plies, review } from './analysis.js';
+import { dangersFor, isHidden } from './dangers.js';
 import { HABITS, habitsFrom } from './habits.js';
 import { GROUP_NAME } from './mistakes.js';
-import { linesOf, OPENINGS } from './openings.js';
+import { linesOf, OPENINGS, positionKey } from './openings.js';
 import { pickProblem, risingProblems, toExercise } from './problems.js';
 import { LESSONS, LICHESS_THEMES, PROMPTS } from './themes.js';
 import { spoken } from './words.js';
@@ -24,6 +26,9 @@ const SIZE = 8;
 const DAILY = 12;
 const PROBLEM_RATING = 1000; // avant le premier passage dans « Problèmes »
 const JUDGED = 24; // coups de chaque sorte à trier dans « Coup sûr ou gaffe »
+const THREATS = 16; // menaces cherchées d'avance : assez pour en choisir, sans lire toutes les parties
+const FIRST_THREAT = 5; // numéro du premier coup où l'on en cherche
+const ACTIVE_THREATS = ['mate', 'aim', 'rank', 'fork']; // celles qui demandent une réponse, voir dangers.js
 
 let puzzles = null;
 async function loadPuzzles() {
@@ -169,6 +174,54 @@ async function judgeItems(limit = JUDGED) {
     .sort((a, b) => hashOf(a.id) - hashOf(b.id));
 }
 
+/** La partie se joue-t-elle encore ? Sans analyse, on compte les pièces. */
+function isUndecided(game, ply, fen) {
+  const evaluation = analyses.get(game.id)?.evs[ply - 1];
+  if (!evaluation) return Math.abs(materialBalance(fen, game.side)) <= 4;
+  const chances = chancesFor(evaluation, game.side);
+  return chances >= 15 && chances <= 95;
+}
+
+/**
+ * Moments des parties de l'utilisateur où une menace se préparait. D'abord ceux où il s'est trompé, puis les
+ * autres, des plus récents aux plus anciens.
+ * @param {number} limit exercices pas encore réussis à trouver avant de s'arrêter
+ */
+async function threatItems(limit = THREATS) {
+  const { errors, training, recent } = await insights();
+  const found = new Map(); // une seule fois la même position
+  let fresh = 0;
+  const add = (game, ply) => {
+    const moves = plies(game);
+    const { before: fen, n } = moves[ply - 1];
+    const key = positionKey(fen);
+    if (n < FIRST_THREAT || found.has(key) || !isUndecided(game, ply, fen)) return;
+    const spot = dangersFor(fen, game.side).filter(isHidden);
+    if (!spot.some(({ type }) => ACTIVE_THREATS.includes(type))) return;
+    const id = `menace/${game.id}-${ply}`;
+    if (!isDone(id)) fresh++;
+    found.set(key, {
+      kind: 'puzzle',
+      id,
+      fen,
+      side: game.side,
+      history: moves.slice(0, ply - 1),
+      prompt: t`Contre ${game.opp}. Il prépare quelque chose : touche la pièce qui te menace.`,
+      spot,
+      game,
+      ply,
+    });
+  };
+  const missed = [...errors, ...training].sort((a, b) => byDate(a.game, b.game));
+  for (const { game, ply } of missed) if (fresh < limit) add(game, ply);
+  for (const [i, game] of recent.entries()) {
+    if (fresh >= limit) break;
+    if (i % 4 === 3) await new Promise((resolve) => setTimeout(resolve)); // l'écran reste fluide
+    plies(game).forEach((move, at) => move.color === game.side && add(game, at + 1));
+  }
+  return [...found.values()];
+}
+
 /** Positions d'ouverture rencontrées souvent : il faut trouver une bonne réponse. */
 const defenceItem = ({ key, fen, side, path, count, elsewhere, opponent, habit }) => ({
   kind: 'puzzle',
@@ -250,7 +303,8 @@ async function dailyItems() {
     .sort((a, b) => (LESSONS[b].group === group) - (LESSONS[a].group === group));
   const lesson = lessons.find((id) => !isKnown(`lecon/${id}`)) || lessons[0];
   const costly = (await positionsToDefend()).filter(({ cost }) => cost > 0).map(defenceItem);
-  const mine = [...errors, ...judged, ...pickFresh(costly, 2), ...lines];
+  const threats = pickFresh(await threatItems(4), 2);
+  const mine = [...errors, ...threats, ...judged, ...pickFresh(costly, 2), ...lines];
   // Quand il reste peu de fautes à revoir, des problèmes nouveaux complètent la séance.
   const count = Math.max(2, DAILY - mine.length);
   const tactics = await problemItems(group, count).catch(() => []);
@@ -274,6 +328,7 @@ async function poolOf(type, key) {
     const items = (await positionsToDefend(name)).map(defenceItem);
     return { title: name ? t`Me défendre contre ${name}` : t`Me défendre`, items };
   }
+  if (type === 'menaces') return { title: t`Menaces cachées`, items: await threatItems() };
   if (type === 'gaffe') return { title: t`Coup sûr ou gaffe`, items: await judgeItems(), count: 10 };
   if (type === 'motif' && HABITS[key]) return { title: HABITS[key].title, items: await habitItems(key) };
   if (type === 'partie') {
@@ -290,14 +345,14 @@ async function poolOf(type, key) {
 
 /**
  * @param {string} source « jour », « erreurs-<groupe> », « lecon-<leçon> », « ouverture-<ouverture> »,
- *   « motif-<habitude> », « partie-<partie> », « gaffe », « defense », « defense-<pseudo> » ou « position-<position> »
+ *   « motif-<habitude> », « partie-<partie> », « gaffe », « menaces », « defense », « defense-<pseudo> » ou « position-<position> »
  * @param {boolean} [redo] reprendre aussi les exercices déjà faits
  * @returns {Promise<{title: string, items: object[], lessonId?: string, isAllDone?: boolean}|null>}
  *   null si la source n'existe pas ; isAllDone : il y a des exercices, mais ils sont tous faits
  */
 export async function createSession(source, redo = false) {
   const [, type, key] =
-    source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe|partie|motif)-?(.*)$/) || [];
+    source.match(/^(jour|erreurs|lecon|ouverture|defense|position|gaffe|menaces|partie|motif)-?(.*)$/) || [];
   if (type === 'jour') return { title: t`Séance du jour`, items: await dailyItems() };
   const pool = await poolOf(type, key);
   if (!pool) return null;

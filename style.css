@@ -16,6 +16,8 @@
   --good: light-dark(#14734f, #5fce9f);
   --mid: light-dark(#a35200, #f3b064);
   --bad: light-dark(#bf2329, #ff8a86);
+  --danger: light-dark(#6d28d9, #c9a5ff);
+  --danger-soft: light-dark(#efe5ff, #3a2560);
   --square-light: #f2e5dc;
   --square-dark: #a8637a;
   --mark: #ffd34d;
@@ -1127,6 +1129,54 @@ p + .steps {
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--soft);
+}
+/* Menace cachée : une phrase violette, comme ses flèches */
+.danger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--danger-soft);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: start;
+}
+#pDanger {
+  margin-top: 8px;
+}
+.danger svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--danger);
+}
+.danger > span {
+  flex: 1;
+}
+.danger strong,
+.danger em {
+  color: var(--danger);
+}
+.danger strong::after {
+  content: '.';
+}
+.danger small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mut);
+}
+.danger em {
+  flex: none;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
 }
 .cta {
   border-color: transparent;

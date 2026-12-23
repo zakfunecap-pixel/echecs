@@ -13,6 +13,7 @@ import { react, reactToGrade } from '../fun.js';
 import { percent, t } from '../i18n.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
+import { radarHtml, radarOf } from '../radar.js';
 import { analyses } from '../state.js';
 import {
   betterText,
@@ -282,19 +283,19 @@ function draw() {
   const flip = view.game.side === 'b';
   if (view.exploration) {
     drawExploration(view.exploration, { board: $('board'), bar: $('bar'), flip });
-    $('verdict').innerHTML = explorationPanel(view.exploration);
+    $('verdict').innerHTML = explorationPanel(view.exploration, draw);
     drawTools($('tools'), view.exploration, { act: 'quit', text: t`Ma partie` });
   } else if (view.mode === 'errors') {
     const move = currentMove();
-    const arrows = arrowsFor(move);
-    drawBoard({ fen: move.before, last: view.moves[move.i - 1], arrows, flip });
-    drawErrorPanel(move, arrows);
+    const radar = radarOf(move.before, view.game.side, arrowsFor(move));
+    drawBoard({ fen: move.before, last: view.moves[move.i - 1], arrows: radar.arrows, flip });
+    drawErrorPanel(move, radar);
   } else {
     const move = currentMove();
     const bad = move?.kind === 'mistake' || move?.kind === 'blunder';
-    const arrows = arrowsFor(move);
-    drawBoard({ fen: shownFen(), last: move, bad, arrows, flip });
-    drawMovePanel(move, arrows);
+    const radar = radarOf(shownFen(), view.game.side, arrowsFor(move));
+    drawBoard({ fen: shownFen(), last: move, bad, arrows: radar.arrows, flip });
+    drawMovePanel(move, radar);
   }
   input.decorate();
   if (!view.exploration) drawEvaluationBar();
@@ -340,7 +341,7 @@ function drawActions(names) {
 }
 
 /** Une faute : ce qui a été joué, pourquoi c'est mauvais, et le bon coup en vert. */
-function drawErrorPanel(move, arrows) {
+function drawErrorPanel(move, radar) {
   drawActions({
     best: t`Voir la solution`,
     punish: t`Voir la punition`,
@@ -349,12 +350,13 @@ function drawErrorPanel(move, arrows) {
   });
   const { errors } = view.report;
   const { text, color } = KIND[move.kind];
-  const best = arrows.find(({ role }) => role === 'best');
+  const best = arrowsFor(move).find(({ role }) => role === 'best');
   $('verdict').innerHTML = `
+    ${radarHtml(radar, draw)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(move.blame)}</p>
     ${best ? `<p><strong>${t`Il fallait jouer ${esc(spoken(sanOf(move.before, best)))}.`}</strong></p>` : ''}
-    ${arrowLegend(arrows)}
+    ${arrowLegend(radar.arrows)}
     <small>${t`Erreur ${errors.indexOf(move) + 1} sur ${errors.length}`}</small>
     ${changeHtml(move)}
     ${storiesHtml(move)}`;
@@ -436,7 +438,7 @@ function arrowsFor(move) {
 const replay = (move) => move && playLine(move.before, [move.uci])[0];
 
 /** Avis sur le coup de la partie. */
-function drawMovePanel(move, arrows) {
+function drawMovePanel(move, radar) {
   const before = view.report && move && view.evs[move.i];
   const isBest = before?.best === move?.uci;
   drawActions({
@@ -448,7 +450,7 @@ function drawMovePanel(move, arrows) {
   });
   if (!view.report) {
     $('verdict').innerHTML =
-      `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
+      `${radarHtml(radar, draw)}${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
     return;
   }
   if (!move) {
@@ -466,10 +468,11 @@ function drawMovePanel(move, arrows) {
       ${isBest ? '' : `<p>${esc(betterText({ ...move, best: before.best }))}</p>`}
       ${pv.length ? `<h3>${t`La suite prévue par le moteur`}</h3>${storyHtml('punish', playLine(move.after, pv, STORY), view.game.side, replay(move))}` : ''}`;
   $('verdict').innerHTML = `
+    ${radarHtml(radar, draw)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(comment)} ${esc(deed)}</p>
     ${openingNote(move)}
-    ${arrowLegend(arrows)}
+    ${arrowLegend(radar.arrows)}
     ${changeHtml(move)}
     ${details}`;
 }

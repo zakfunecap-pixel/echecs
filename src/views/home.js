@@ -13,6 +13,7 @@ import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
 import { funCard } from '../fun.js';
+import { radarSwitch } from '../radar.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
 import { correctionOf, habitText } from './profile.js';
@@ -110,6 +111,7 @@ export function trainingTiles() {
   return `
     <div class="tiles lead">
       ${tile('problemes', 'puzzle', t`Problèmes`, t`Trouve le coup gagnant et fais monter ton score`)}
+      ${tile('seance-menaces', 'eye', t`Menaces cachées`, t`Vois le coup venir avant qu’il tombe`)}
       ${tile('seance-gaffe', 'shield', t`Coup sûr ou gaffe`, t`Repérer le danger avant de jouer`)}
       ${tile('eclair', 'bolt', t`Série éclair`, t`Trois minutes de tactique`)}
       ${tile('gagner', 'trophy', t`Gagner mes parties gagnées`, missed ? t`${missed} parties à rejouer` : t`Finir quand tu es devant`)}
@@ -243,6 +245,7 @@ export function drawHome() {
       ${levelCard()}
       ${languageCard()}
       ${funCard()}
+      ${radarSwitch()}
       ${playerCard()}
       ${offlineCard()}`,
     actions: {

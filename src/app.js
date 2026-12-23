@@ -37,6 +37,7 @@ import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
 import { initFun } from './fun.js';
+import { initRadar } from './radar.js';
 import { translatePage } from './staticText.js';
 import { initStepGestures } from './steps.js';
 import { findGame, games, newestGame, on, state } from './state.js';
@@ -293,6 +294,7 @@ async function start() {
   // Avant le choix du pseudo, l'appli ne servait qu'à son propriétaire : on garde ses données.
   if (!player() && (await hasOwnerData())) choosePlayer({ name: OWNER });
   initFun();
+  initRadar();
   if (!player()) {
     askPlayer();
     return;
