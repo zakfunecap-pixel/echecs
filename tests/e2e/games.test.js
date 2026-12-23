@@ -39,9 +39,11 @@ test('une requête figée n’empêche pas la vérification suivante', async () 
   const first = makeGame({ id: 'une' });
   const app = await openApp({ months: { '2026/12': [first] } });
   await app.waitText('#info', /vérifié à/);
+  const count = app.requests.length;
   app.isFrozen = true;
   await app.leaveAndReturn(5);
   await app.waitText('#info', /Recherche/);
+  while (app.requests.length === count) await app.page.waitForTimeout(20); // la requête doit être partie, et figée
   app.isFrozen = false;
   app.months['2026/12'] = [first, makeGame({ id: 'deux', opponent: 'Bruno', date: '2026.12.22' })];
   // Le délai d'abandon suit l'horloge réelle du navigateur : l'appli doit s'en remettre seule.

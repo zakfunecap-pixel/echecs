@@ -41,7 +41,7 @@ writeFileSync(
   worker,
   readFileSync(worker, 'utf8').replace(
     /\/\* versions:start \*\/[\s\S]*\/\* versions:end \*\//,
-    `/* versions:start */\nconst VERSION = ${version};\nconst FILES = ${JSON.stringify(kept, null, 2)};\n/* versions:end */`,
+    `/* versions:start */\nconst VERSION = ${version};\nconst FILES = [\n${kept.map((file) => `  '${file}',\n`).join('')}];\n/* versions:end */`,
   ),
 );
 console.log(`Version ${version} : ${files.length} modules.`);
