@@ -128,7 +128,7 @@ function showSection(view, { title, tab = null }) {
     else button.removeAttribute('aria-current');
   }
   $('back').hidden = tab !== null;
-  $('check').hidden = $('add').hidden = $('sync').hidden = tab !== '' && view !== 'list';
+  $('user').hidden = $('check').hidden = $('add').hidden = $('sync').hidden = tab !== '' && view !== 'list';
   $('toast').hidden = true;
 }
 

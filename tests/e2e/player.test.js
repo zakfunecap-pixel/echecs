@@ -36,7 +36,7 @@ test('premier lancement : pseudo inconnu refusé, puis chacun ses parties et sa 
     });
   }, OWNER);
   await page.click('#whoClose');
-  await page.click('[data-act=change]');
+  await page.click('#user'); // le même choix, en haut de l'écran
   await page.click(`#whoKnown [data-name=${OWNER}]`);
   await app.waitText('#page', /Bruno/);
   assert.doesNotMatch(await app.text('#page'), /Carole/);

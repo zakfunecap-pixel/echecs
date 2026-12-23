@@ -60,6 +60,7 @@ export async function shareApp() {
 }
 
 export function initPlayerDialog() {
+  $('user').onclick = askPlayer;
   $('whoForm').onsubmit = submit;
   $('whoClose').onclick = () => ($('who').hidden = true);
   $('whoKnown').onclick = (event) => {
