@@ -8,8 +8,8 @@ import { startTraining } from './play.js';
 /** Adresse de l'échiquier libre à partir d'une position. */
 export const freeHash = (fen) => `libre-${fen.replaceAll(' ', '_')}`;
 
-/** Ce qui est gardé d'une fois à l'autre : { start, ucis, index, isAlone, isFlipped } */
-const FRESH = { start: START_FEN, ucis: [], index: 0, isAlone: true, isFlipped: false };
+/** Ce qui est gardé d'une fois à l'autre. `computer` : camp joué par l'ordinateur, '' si l'on joue les deux. */
+const FRESH = { start: START_FEN, ucis: [], index: 0, isAlone: true, isFlipped: false, computer: '' };
 let board = null;
 
 const save = () => storage.set('libre', board);
@@ -28,14 +28,25 @@ export async function drawFree(key) {
   } catch {
     return null; // position impossible dans l'adresse
   }
+  const bottom = () => (board.isFlipped ? 'b' : 'w');
+  const other = (camp) => (camp === 'w' ? 'b' : 'w');
+  const mine = () => (board.computer ? other(board.computer) : bottom());
   const viewer = lineViewer({
     fen: board.start,
-    side: board.start.split(' ')[1],
+    side: mine(),
     isFlipped: () => board.isFlipped,
-    setup: { isNeutral: true, autoReply: false, isGraded: isAlone, moves, index: board.index },
-    onDraw: ({ steps, index }) => {
-      board.ucis = steps.map(({ uci }) => uci);
-      board.index = index;
+    setup: {
+      isNeutral: true,
+      autoReply: isAlone && Boolean(board.computer),
+      isGraded: isAlone,
+      moves,
+      index: board.index,
+      bottom,
+    },
+    onDraw: (line) => {
+      board.ucis = line.withoutPlans().map(({ uci }) => uci);
+      board.index = line.index;
+      if (isAlone) board.computer = line.autoReply ? other(line.side) : '';
       save();
     },
   });
@@ -54,10 +65,13 @@ export async function drawFree(key) {
       <div style="margin-top:12px">${viewer.html}</div>
       <div class="two">
         <button data-act="flip">${t`Retourner l’échiquier`}</button>
-        <button data-act="clear">${t`Tout remettre`}</button>
+        <button data-act="clear">${t`Position de départ`}</button>
         <button data-act="play" class="wide">${t`Continuer contre l’ordinateur`}</button>
       </div>`,
-    draw: viewer.draw,
+    draw: () => {
+      viewer.draw();
+      viewer.line.reply(); // si l'ordinateur devait encore jouer en quittant l'écran
+    },
     actions: {
       ...viewer.actions,
       alone: () => isAlone || change({ isAlone: true }),
@@ -67,15 +81,14 @@ export async function drawFree(key) {
         viewer.draw();
       },
       clear: () => {
-        board = { ...FRESH, isAlone, isFlipped: board.isFlipped };
+        board = { ...FRESH, isAlone, isFlipped: board.isFlipped, computer: board.computer };
         save();
         if (location.hash === '#libre') change({});
         else location.replace('#libre');
       },
       play: () => {
-        const { fen, turn, isOver } = viewer.line;
-        if (isOver) return;
-        startTraining({ fen, side: turn, name: t`Échiquier libre` });
+        const { fen, isOver } = viewer.line;
+        if (!isOver) startTraining({ fen, side: mine(), name: t`Échiquier libre` });
       },
     },
   };

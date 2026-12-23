@@ -16,7 +16,8 @@ const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 
 /**
  * Un coup de la ligne : ceux de chess.js, avec { uci, n, mine } et
- *   by    'user' (joué par l'utilisateur), 'reply' (réponse à son coup) ou 'line' (ligne de l'ordinateur)
+ *   by    'user' (joué par l'utilisateur), 'reply' (réponse à son coup), 'best' (meilleur coup demandé, un seul)
+ *         ou 'line' (ligne de l'ordinateur)
  *   kind, text, w0, w1, best   note du coup, pour ceux de l'utilisateur, une fois le moteur passé
  *   note      texte écrit d'avance, pour une variante connue
  *   isGiven   vient de la variante connue ; isFound : l'utilisateur l'a joué lui-même
@@ -29,9 +30,12 @@ const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
  * @param {object} [options.evaluation] avis déjà connu sur la position de départ
  * @param {object[]} [options.moves] variante connue : coups de chess.js, avec `note` s'il y a un texte
  * @param {number} [options.index] coups de cette variante déjà joués à l'ouverture
- * @param {boolean} [options.autoReply] l'ordinateur répond pour l'adversaire
+ * @param {boolean} [options.autoReply] « Adversaire : l'ordi ». Sinon l'utilisateur joue aussi les pièces
+ *   adverses : l'ordinateur ne joue alors aucun coup de lui-même, seulement « Meilleur coup », un à la fois
  * @param {boolean} [options.isGraded] false : ni note ni moteur, pour jouer à deux
  * @param {boolean} [options.isNeutral] personne n'a de camp attitré : « ton coup » est celui qu'on vient de jouer
+ * @param {() => 'w'|'b'} [options.bottom] échiquier neutre : camp du bas, celui que l'utilisateur garde quand
+ *   l'ordinateur prend l'adversaire
  */
 export function createExploration(
   start,
@@ -45,13 +49,14 @@ export function createExploration(
     autoReply: replies = true,
     isGraded = true,
     isNeutral = false,
+    bottom = () => camp,
   } = {},
 ) {
   let side = camp; // change seulement sur un échiquier neutre
   const evaluations = new Map(evaluation ? [[start, evaluation]] : []); // par FEN
   let steps = [];
   let index = 0; // coups joués à l'endroit affiché
-  let saved = null; // ligne de l'ordinateur quittée pour essayer autre chose : { steps, index }
+  let saved = null; // ligne quittée pour essayer autre chose : { steps, index, isGiven }
   let status = ''; // '', 'grading' (note un coup), 'reply' (l'ordinateur répond), 'line' (la suite se déroule), 'step'
   let error = '';
   let autoReply = replies;
@@ -198,10 +203,27 @@ export function createExploration(
     }
   }
 
-  /** ▶ : le coup suivant s'il existe, sinon le meilleur coup du moteur. */
+  /** « Meilleur coup » quand l'utilisateur joue les deux camps : un seul coup, pour celui dont c'est le tour. */
+  async function playBest() {
+    if (steps[index]?.by === 'line') return goTo(index + 1); // le coup de la variante
+    if (isOver() || status === 'step') return;
+    const my = begin('step');
+    onChange();
+    try {
+      const { best } = await evaluationOf(fen());
+      if (my !== token) return;
+      add(fromUci(best), 'best');
+      evaluationOf(fen()).then(onChange, () => {});
+      end(my);
+    } catch (reason) {
+      fail(my, reason);
+    }
+  }
+
+  /** ▶ : le coup suivant s'il existe, sinon le meilleur coup du moteur, sauf si l'utilisateur joue les deux camps. */
   async function next() {
     if (index < steps.length) return goTo(index + 1);
-    if (isOver() || status === 'step') return;
+    if (!autoReply || isOver() || status === 'step') return;
     const my = begin('step');
     onChange();
     try {
@@ -244,9 +266,20 @@ export function createExploration(
     onChange();
   }
 
+  /** Les coups de la ligne, sans ceux que l'ordinateur a prévus après l'endroit affiché. */
+  function withoutPlans() {
+    const kept = steps.findLastIndex((step) => step.by !== 'line' || step.isGiven) + 1;
+    return steps.slice(0, Math.max(index, kept));
+  }
+
+  /** « Adversaire : l'ordi / moi » : décide seulement de qui joue les pièces adverses. */
   function toggleAutoReply() {
     autoReply = !autoReply;
-    if (isNeutral) side = turn(); // l'ordinateur prend l'autre camp
+    if (autoReply) {
+      if (isNeutral) side = bottom();
+    } else {
+      steps = withoutPlans(); // sinon ▶ et ⏯ continueraient à jouer pour l'adversaire
+    }
     begin('');
     onChange();
     reply();
@@ -294,18 +327,16 @@ export function createExploration(
     get canGoBackToLine() {
       return Boolean(saved);
     },
-    /** La ligne quittée est-elle la variante connue, et non une suite du moteur ? */
-    get isLineGiven() {
-      return Boolean(saved?.isGiven);
-    },
     /** Nombre de coups de la variante connue. */
     known: given.length,
     isGraded,
     isNeutral,
     evaluation: (position = fen()) => evaluations.get(position),
+    withoutPlans,
     play,
     reply,
     playLine,
+    playBest,
     pause,
     next,
     goTo,

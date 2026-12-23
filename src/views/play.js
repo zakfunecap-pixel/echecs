@@ -45,6 +45,7 @@ let token = 0; // change à chaque action : une réponse du moteur devenue inuti
 let note = '';
 let arrow = null;
 let back = 0; // coups remontés avec ◀
+let aside = null; // partie laissée en plan pour en commencer une autre, voir setAside
 
 /** Niveau équivalent au classement de l'utilisateur, ou null s'il est inconnu. */
 function ownLevel() {
@@ -93,8 +94,9 @@ function createTable({
 }
 
 /** Commence une partie et ouvre l'écran de jeu. Sans niveau imposé, le réglage de l'utilisateur sert. */
-export function startTraining(options) {
+export async function startTraining(options) {
   stopBackground();
+  await setAside();
   back = 0;
   table = createTable(options);
   clearHints();
@@ -108,6 +110,7 @@ export function startTraining(options) {
 /** Affiche l'écran, en reprenant la partie laissée en cours s'il y en a une. */
 export async function openPlay() {
   drawHistory();
+  aside ||= await storage.get('jeuDeCote');
   if (!table) {
     const stored = await storage.get('jeu');
     if (stored && !table) {
@@ -123,24 +126,44 @@ export async function openPlay() {
   show();
 }
 
-function save() {
-  const { chess, start, side, level, book, name, exercise, isHelped, result } = table || {};
-  const ongoing = table && !result;
-  storage.set(
-    'jeu',
-    ongoing
-      ? {
-          fen: start,
-          side,
-          force: level,
-          book,
-          name,
-          exercise,
-          isHelped,
-          ucis: chess.history({ verbose: true }).map((m) => m.lan),
-        }
-      : null,
-  );
+/** De quoi reprendre la partie en cours, ou null si elle est finie. */
+function unfinished() {
+  if (!table || table.result) return null;
+  const { chess, start, side, level, book, name, exercise, isHelped } = table;
+  return {
+    fen: start,
+    side,
+    force: level,
+    book,
+    name,
+    exercise,
+    isHelped,
+    ucis: chess.history({ verbose: true }).map((m) => m.lan),
+  };
+}
+
+const save = () => storage.set('jeu', unfinished());
+
+/** Commencer autre chose n'efface pas une vraie partie en cours : la dernière attend de côté. */
+async function setAside() {
+  const game = table ? unfinished() : await storage.get('jeu');
+  if (!game || game.exercise || !(game.ucis?.length > 1)) return;
+  aside = game;
+  await storage.set('jeuDeCote', aside);
+}
+
+/** Reprend la partie mise de côté. Celle qui était à l'écran prend sa place, si elle n'est pas finie. */
+async function resume() {
+  const game = aside;
+  aside = null;
+  await setAside();
+  if (!aside) storage.set('jeuDeCote', null);
+  clearHints();
+  back = 0;
+  table = createTable({ ...game, level: game.force });
+  save();
+  show();
+  opponentTurn();
 }
 
 function clearHints() {
@@ -403,6 +426,7 @@ function explore() {
 function show() {
   $('setup').hidden = Boolean(table);
   $('table').hidden = !table;
+  $('sResume').hidden = $('pResume').hidden = !aside;
   if (!table) {
     drawHistory();
     drawSetup();
@@ -568,10 +592,12 @@ export async function initPlayView() {
     startTraining({ fen: start, side, level, name, exercise });
   };
   $('pReview').onclick = () => (location.hash = `g-${table.saved.id}`);
-  $('pNew').onclick = () => {
+  $('sResume').onclick = $('pResume').onclick = resume;
+  $('pNew').onclick = async () => {
+    await setAside();
     clearHints();
     table = null;
-    save();
+    await save();
     show();
   };
 

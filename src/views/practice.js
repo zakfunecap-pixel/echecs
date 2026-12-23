@@ -797,16 +797,16 @@ function buttonsFor() {
       : button('again', t`Encore une série`, 'main');
     return [first, button('leave', t`Terminer`)];
   }
-  if (mode === 'lead') return [button('skip', t`Passer`, 'wide')];
+  if (mode === 'lead') return [button('skip', t`Aller à la position`, 'wide')];
   if (mode === 'why') return [button('whyClose', t`Fermer l’explication`, 'wide')];
   if (mode === 'follow')
-    return [button('why', t`Pourquoi ?`), button('free', t`Jouer d’ici`), nextButton('main wide')];
+    return [button('why', t`Pourquoi ?`), button('free', t`Essayer mes coups`), nextButton('main wide')];
   const past = pastButtons();
   if (back || mode === 'wait') return past;
   if (mode === 'done') {
     const extra = [];
     if (!isLine) extra.push(button('why', t`Pourquoi ?`));
-    if (canFollow()) extra.push(button('follow', t`Voir la suite`), button('free', t`Jouer d’ici`));
+    if (canFollow()) extra.push(button('follow', t`Voir la suite`), button('free', t`Essayer mes coups`));
     if (current.error || current.game) extra.push(button('game', t`Voir la partie`));
     if (shownRivalMove()) extra.push(button('rival', t`Et son coup ?`));
     if (isLine) extra.push(button('play', t`Jouer contre l'ordinateur`));
@@ -817,7 +817,7 @@ function buttonsFor() {
       ...past,
       button('whyNot', t`Pourquoi pas ?`),
       button('solution', t`Voir la solution`),
-      button('free', t`Jouer d’ici`),
+      button('free', t`Essayer mes coups`),
       button('retry', t`Réessayer`, 'main'),
     ];
   }

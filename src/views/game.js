@@ -23,6 +23,7 @@ import {
   playIn,
   runTool,
   stepsIn,
+  togglePlayIn,
 } from './explorer.js';
 import { startTraining } from './play.js';
 import { KIND, moveLabel, spoken } from '../chess/words.js';
@@ -317,7 +318,7 @@ function drawErrorPanel(move, arrows) {
     <div class="two">
       <button data-act="best" class="main">${t`Voir la solution`}</button>
       <button data-act="punish">${t`Voir la punition`}</button>
-      <button data-act="explore">${t`Essayer moi-même`}</button>
+      <button data-act="explore">${t`Essayer mes coups`}</button>
       <button data-act="train">${t`Rejouer contre l'ordi`}</button>
     </div>`;
 }
@@ -360,7 +361,7 @@ function drawMovePanel(move, arrows) {
       `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
     return;
   }
-  const tryButton = `<button data-act="explore" class="wide main">${t`Essayer mes propres coups`}</button>`;
+  const tryButton = `<button data-act="explore" class="wide main">${t`Essayer mes coups`}</button>`;
   if (!move) {
     $('verdict').innerHTML = `<h2>${t`Position de départ`}</h2><div class="two">${tryButton}</div>`;
     return;
@@ -372,17 +373,13 @@ function drawMovePanel(move, arrows) {
   const comment = move.text || (isBest ? t`C'est le coup choisi par le moteur.` : t`Rien à redire.`);
   const buttons = [tryButton];
   if (!isBest && before.pv.length) {
-    buttons.push(`<button data-act="best">${t`Le meilleur coup et sa suite`}</button>`);
+    buttons.push(`<button data-act="best">${t`Voir le meilleur coup`}</button>`);
   }
   if (after.pv.length) {
-    buttons.push(
-      `<button data-act="punish">${move.text ? t`La punition expliquée` : t`La suite expliquée`}</button>`,
-    );
+    buttons.push(`<button data-act="punish">${move.text ? t`Voir la punition` : t`Voir la suite`}</button>`);
   }
   if (move.text && move.mine) {
-    buttons.push(
-      `<button data-act="train" class="wide">${t`Rejouer cette position contre l'ordinateur`}</button>`,
-    );
+    buttons.push(`<button data-act="train" class="wide">${t`Rejouer contre l'ordi`}</button>`);
   }
   $('verdict').innerHTML = `
     ${arrowLegend(arrows)}
@@ -537,7 +534,7 @@ export function initGameView() {
   initSteps($('steps'), navigate, () => {
     if (!view.exploration) return false;
     input.reset();
-    return runTool(view.exploration, 'line');
+    return togglePlayIn(view.exploration);
   });
   $('jumps').onclick = (event) => {
     const { jump } = event.target.closest('button')?.dataset || {};

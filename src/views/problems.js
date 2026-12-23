@@ -73,7 +73,7 @@ function tilesOf(list) {
 }
 
 function drawMenu() {
-  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = true;
+  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = $('qSteps').hidden = true;
   $('qButtons').innerHTML = '';
   const { rating, best, bestStreak, count, solved, history, missed } = record;
   $('qPanel').innerHTML = `
@@ -147,7 +147,7 @@ async function startProblem(theme, isReplay = false) {
     change: 0,
     back: 0,
   };
-  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = false;
+  $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = $('qSteps').hidden = false;
   scrollTo(0, 0);
   draw();
   await pause(START_DELAY);
@@ -356,7 +356,7 @@ function buttonsFor(length) {
   if (mode === 'done')
     return (
       button('why', t`Pourquoi ?`) +
-      button('free', t`Jouer d’ici`) +
+      button('free', t`Essayer mes coups`) +
       button('next', t`Problème suivant`, 'main wide')
     );
   if (back) return button('now', t`Revenir à la position`, 'wide');
@@ -365,7 +365,7 @@ function buttonsFor(length) {
     ? button('hint', t`Indice`) + solution
     : button('whyNot', t`Pourquoi pas ?`) +
         solution +
-        button('free', t`Jouer d’ici`) +
+        button('free', t`Essayer mes coups`) +
         button('retry', t`Réessayer`, 'main');
 }
 

@@ -51,6 +51,32 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   await app.close();
 });
 
+test('commencer autre chose n’efface pas la partie en cours', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await app.waitText('#info', /vérifié/);
+  await store(app, 'jeu', {
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    side: 'w',
+    force: 9,
+    ucis: ['e2e4', 'e7e5', 'f1c4', 'b8c6'],
+  });
+  await app.go('ouverture-gambit-dame');
+  await page.click('[data-act=play]'); // une autre partie, depuis une ouverture
+  await app.waitText('#pInfo', /Gambit dame/i);
+  await page.click('#pResume');
+  await app.waitText('#pMoves', /e4[\s\S]*c6/);
+  assert.ok(await page.locator('#pResume').isHidden());
+  await page.click('#pNew');
+  await page.waitForSelector('#sResume:not([hidden])');
+  await page.reload();
+  await page.click('#sResume');
+  await app.waitText('#pMoves', /e4[\s\S]*c6/);
+  await app.waitText('#pInfo', /niveau 9/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
 test('promotion au choix, puis mat reconnu', async () => {
   const app = await openApp();
   const { page } = app;

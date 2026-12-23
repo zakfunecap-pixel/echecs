@@ -261,6 +261,9 @@ main {
 #setup > :first-child {
   margin-top: 0;
 }
+#setup .wide + .hint {
+  margin-top: 16px;
+}
 .right {
   padding: 14px var(--gap) calc(96px + var(--bottom));
 }

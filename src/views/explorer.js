@@ -75,12 +75,30 @@ function endText({ fen, turn, side, isNeutral }) {
   return turn === side ? t`Tu es mat.` : t`Échec et mat, bravo !`;
 }
 
+/** Quand l'utilisateur joue les deux camps : quelles pièces il doit déplacer maintenant. */
+function whoPlays({ turn, side, isNeutral }) {
+  if (isNeutral) return turn === 'w' ? t`Aux Blancs de jouer.` : t`Aux Noirs de jouer.`;
+  if (turn === side) return t`À toi de jouer.`;
+  return turn === 'w' ? t`Joue pour l'adversaire : les Blancs.` : t`Joue pour l'adversaire : les Noirs.`;
+}
+
 /**
  * Avis sur le coup affiché.
  * @returns {{title: string, mark: string, color: string, text: string, note: string}} mark : « Bon coup », etc.
  */
 export function describeExploration(exploration) {
-  const { steps, index, title: name, status, error, isOver, isGraded, isNeutral, turn } = exploration;
+  const {
+    steps,
+    index,
+    title: name,
+    status,
+    error,
+    isOver,
+    isGraded,
+    isNeutral,
+    turn,
+    autoReply,
+  } = exploration;
   const step = steps[index - 1];
   const judged = step?.by === 'reply' ? steps[index - 2] : step; // la réponse ne cache pas l'avis
   const view = { title: name || t`À toi de jouer`, mark: '', color: '', text: '', note: '' };
@@ -101,6 +119,7 @@ export function describeExploration(exploration) {
     Object.assign(view, { title: moveLabel(judged), text: t`Je regarde ce coup…` });
   } else if (step) {
     Object.assign(view, { title: moveLabel(step), text: noteOf(step, steps[index - 2], isNeutral) });
+    if (step.by === 'best') Object.assign(view, { mark: t`Meilleur coup`, color: 'good' });
   } else if (!name) {
     view.text = isNeutral
       ? t`Joue les deux camps, ou laisse l'ordinateur répondre. Je te dis si le coup est bon.`
@@ -109,8 +128,10 @@ export function describeExploration(exploration) {
 
   if (error) view.note = error;
   else if (isOver) view.note = endText(exploration);
-  else if (step?.by === 'reply') view.note = t`L'ordinateur répond ${spoken(step.san)}. À toi.`;
   else if (status === 'reply') view.note = t`L'ordinateur répond…`;
+  else if (status === 'step') view.note = t`Je cherche le meilleur coup…`;
+  else if (!autoReply) view.note = status || !step || !isGraded ? '' : whoPlays(exploration);
+  else if (step?.by === 'reply') view.note = t`L'ordinateur répond ${spoken(step.san)}. À toi.`;
   else if (step?.by === 'line' && !status) view.note = t`Continue avec ▶, ou joue ton propre coup.`;
   return view;
 }
@@ -142,31 +163,37 @@ export function explorationPanel(exploration) {
 
 /** Boutons d'un essai. Les écrans les placent sous l'échiquier, dans un élément « tools two ». */
 export const toolsHtml = (quit) => `
-  <button data-act="line" class="main">${t`Meilleur coup`}</button>
-  <button data-act="undo">${t`Reprendre`}</button>
+  <button data-act="line" class="main">${t`Meilleurs coups`}</button>
+  <button data-act="undo">${t`Annuler le coup`}</button>
   <button data-act="auto">${t`Adversaire : l'ordi`}</button>
   ${quit ? `<button data-act="quit">${quit}</button>` : ''}`;
 
 /** Les boutons restent en place, seuls leur texte et leur état changent : un appui n'est jamais perdu. */
 export function drawTools(element, exploration, quit = '') {
   if (!element.querySelector('[data-act=line]')) element.innerHTML = toolsHtml(quit);
-  const { index, status, isOver, canGoBackToLine, isLineGiven, autoReply, isGraded } = exploration;
+  const { index, status, isOver, canGoBackToLine, autoReply, isGraded } = exploration;
   const [line, undo, auto] = element.children;
   line.hidden = auto.hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
-  line.textContent = status === 'line' ? t`Pause` : t`Meilleur coup`;
+  // Contre l'ordinateur, les meilleurs coups se déroulent. En jouant les deux camps, un seul à la fois.
+  line.textContent = status === 'line' ? t`Pause` : autoReply ? t`Meilleurs coups` : t`Meilleur coup`;
   line.disabled = isOver && status !== 'line';
   undo.dataset.act = canGoBackToLine ? 'backToLine' : 'undo';
-  undo.textContent = !canGoBackToLine ? t`Reprendre` : isLineGiven ? t`Ligne de départ` : t`Ligne de l'ordi`;
+  undo.textContent = canGoBackToLine ? t`Annuler l'essai` : t`Annuler le coup`;
   undo.disabled = !canGoBackToLine && !index;
   auto.textContent = autoReply ? t`Adversaire : l'ordi` : t`Adversaire : moi`;
   auto.setAttribute('aria-pressed', autoReply);
 }
 
-/** Réglages de drawSteps pour un essai : le moteur y a sa propre lecture. */
-export function stepsIn({ index, steps, isOver, status, isGraded }) {
+/** Réglages de drawSteps pour un essai. */
+export function stepsIn(exploration) {
+  const { index, steps, isOver, status, isGraded, autoReply } = exploration;
   const isAtEnd = index === steps.length;
   const isSearching = status === 'step';
-  // Au bout, ▶ continue : le moteur joue le meilleur coup.
+  // L'utilisateur joue les deux camps : ▶ et ⏯ revoient les coups joués, sans en ajouter.
+  if (!autoReply) {
+    return { noBack: !index, noForward: isAtEnd, text: steps[index - 1]?.note };
+  }
+  // Au bout, ▶ continue : le moteur joue le meilleur coup, et il a sa propre lecture.
   return {
     noBack: !index,
     noForward: isSearching || (isAtEnd && (isOver || !isGraded)),
@@ -182,10 +209,17 @@ export function moveIn(exploration, direction) {
   else exploration.goTo(stepTo(direction, exploration.index, exploration.steps.length));
 }
 
+/** ⏯ : le moteur déroule la suite. @returns {boolean} false : l'utilisateur joue les deux camps, lecture habituelle */
+export const togglePlayIn = (exploration) => exploration.autoReply && runTool(exploration, 'line');
+
 /** Boutons de toolsHtml, sauf « quit » qui dépend de l'écran. @returns {boolean} true si le bouton est à nous */
 export function runTool(exploration, action) {
   const run = {
-    line: () => (exploration.status === 'line' ? exploration.pause() : exploration.playLine()),
+    line: () => {
+      if (exploration.status === 'line') exploration.pause();
+      else if (exploration.autoReply) exploration.playLine();
+      else exploration.playBest();
+    },
     undo: exploration.undo,
     backToLine: exploration.backToLine,
     auto: exploration.toggleAutoReply,
@@ -270,11 +304,9 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
       drawTools(tools, exploration, quit);
     },
     step: (direction) => moveIn(exploration, direction),
-    /** Pour initSteps : ⏯ déroule la suite de l'essai. */
+    /** Pour initSteps : ⏯ déroule la suite de l'essai, si l'ordinateur joue l'adversaire. */
     togglePlay() {
-      if (!exploration) return false;
-      runTool(exploration, 'line');
-      return true;
+      return Boolean(exploration) && togglePlayIn(exploration);
     },
   };
 }

@@ -35,6 +35,77 @@ test('dans une ouverture, on joue ses coups et ceux de l’adversaire, puis on r
   await app.close();
 });
 
+test('« Adversaire : moi » : l’ordinateur ne joue plus aucun coup de lui-même', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await app.go('variante-gambit-dame/0');
+  await page.waitForSelector('.demo .bd [data-s=d2]');
+  const tool = (act) => page.click(`.demo [data-act=${act}]`);
+  const position = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.demo .bd [data-s]')]
+        .map((square) => square.dataset.s + (square.querySelector('use')?.getAttribute('href') || ''))
+        .join(' '),
+    );
+  /** Rien ne bouge pendant un temps plus long que la réponse habituelle de l'ordinateur. */
+  const isStill = async () => {
+    const before = await position();
+    await page.waitForTimeout(3000);
+    assert.equal(await position(), before, 'un coup a été joué tout seul');
+  };
+
+  await tool('auto');
+  await app.waitText('.demo .tools', /Meilleur coup[\s\S]*Adversaire : moi/);
+  await app.tap('.demo .bd', 'd2', 'd4'); // le coup de la variante : l'adversaire ne la suit pas tout seul
+  await app.waitText('.demo .mv', /Pion d4[\s\S]*Joue pour l'adversaire : les Noirs/);
+  await isStill();
+  await app.tap('.demo .bd', 'a7', 'a6');
+  await app.waitText('.demo .mv', /Pion a6 (Très bon|Bon|Impr|Err|Gaf)[\s\S]*À toi de jouer/);
+  await isStill();
+
+  await tool('line'); // un seul coup, pour le camp dont c'est le tour
+  await app.waitText('.demo .mv', /^\s*2\.[\s\S]*Meilleur coup[\s\S]*Joue pour l'adversaire/);
+  await page.waitForSelector('.demo [data-n=next]:disabled'); // ▶ ne fait pas jouer l'ordinateur
+  await isStill();
+
+  await page.click('.demo [data-n=play]'); // ⏯ revoit les coups joués, puis s'arrête au dernier
+  await app.waitText('.demo .mv', /^[\s\S]*1\. Pion d4/);
+  await app.waitText('.demo .mv', /^\s*2\.[\s\S]*Joue pour l'adversaire/);
+  await page.waitForSelector('.demo [data-n=play][aria-pressed=false]');
+
+  await tool('auto'); // l'ordinateur reprend les pièces adverses, et seulement elles
+  await app.waitText('.demo .mv', /L'ordinateur répond[\s\S]*À toi/);
+  await isStill();
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('passer à « moi » pendant que la suite se déroule l’arrête pour de bon', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await app.waitText('#info', /vérifié/);
+  await app.go('libre');
+  await page.waitForSelector('.demo .bd [data-s=e2]');
+  await app.waitText('.demo .tools', /Adversaire : moi/);
+  await app.tap('.demo .bd', 'e2', 'e4');
+  await app.waitText('.demo .mv', /Pion e4[\s\S]*Aux Noirs de jouer/);
+  await page.click('.demo [data-act=auto]'); // les pièces du haut répondent
+  await app.waitText('.demo .mv', /^\s*1\.[\s\S]*L'ordinateur répond[\s\S]*À toi/);
+  await page.click('.demo [data-act=line]');
+  await app.waitText('.demo .mv', /^\s*3\. /);
+  await page.click('.demo [data-act=auto]');
+  await app.waitText('.demo .mv', /Aux (Blancs|Noirs) de jouer/);
+  assert.ok(await page.locator('.demo [data-n=next]').isDisabled(), 'plus aucun coup prévu');
+  assert.ok(await page.locator('.demo [data-n=play]').isEnabled(), 'on peut revoir ses coups');
+  await page.click('.demo [data-act=auto]');
+  await app.waitText('.demo .tools', /Adversaire : l'ordi/);
+  await page.reload(); // le réglage est gardé
+  await app.waitText('.demo .tools', /Adversaire : l'ordi/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
 test('un coup faible montre en rouge le coup joué, en vert le meilleur', async () => {
   const app = await openApp();
   const { page } = app;
@@ -67,6 +138,7 @@ test('échiquier libre : à deux sans aide, gardé après fermeture, puis contre
   await app.waitText('#page', /Pion e5[\s\S]*Aux Blancs de jouer/);
   await page.click('[data-act=alone]');
   await page.waitForSelector('.demo .chances:not([hidden])');
+  await page.click('.demo [data-act=auto]');
   await page.click('.demo [data-act=line]'); // l'ordinateur joue les meilleurs coups des deux camps
   await app.waitText('.demo [data-act=line]', /Pause/);
   await page.waitForFunction(

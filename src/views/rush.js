@@ -136,7 +136,7 @@ async function finish() {
     seen: [...(previous.seen || []), ...puzzles.slice(0, index + 1).map(({ id }) => id)].slice(-KEPT_SEEN),
   });
   if (state.view !== 'rush') return;
-  $('rBoard').hidden = $('rBar').hidden = true;
+  $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = true;
   if (isRecord) react('record');
   const recent = previous.runs.slice(0, 5).map((entry) => entry.score);
   $('rPanel').innerHTML = `

@@ -31,6 +31,7 @@ import {
   positionIn,
   runTool,
   stepsIn,
+  togglePlayIn,
   turnIn,
 } from './explorer.js';
 import { trainingTiles } from './home.js';
@@ -306,7 +307,7 @@ export function lineViewer({
       redraw: draw,
     });
     pauseOnTouch(board, () => line);
-    initSteps(steps, walk, () => !why && runTool(line, 'line'));
+    initSteps(steps, walk, () => !why && togglePlayIn(line));
     tools.onclick = (event) => {
       input.reset();
       runTool(line, event.target.closest('button')?.dataset.act);
@@ -356,7 +357,7 @@ export function lineViewer({
   const knownIn = ({ known, isNeutral }) => (isNeutral ? 0 : known);
 
   function textOf(last, isTheirs) {
-    const { index, isOver } = line;
+    const { index, isOver, autoReply } = line;
     const known = knownIn(line);
     if (known && !last)
       return t`Touche ⏯ pour dérouler les coups, ▶ pour aller un par un, ou joue toi-même.`;
@@ -370,9 +371,11 @@ export function lineViewer({
       esc(text),
       isTheirs && weaknessOf(last) && esc(weaknessOf(last)),
       last?.isGiven && last.isFound && `<strong class="good">${t`Bien joué, c’est le coup prévu.`}</strong>`,
-      last?.isGiven && index === known && !isOver && t`Fin de la variante : la suite vient du moteur.`,
-      last && last.by !== 'line' && note && `<strong>${esc(note)}</strong>`,
-      last?.by === 'line' && isOver && `<strong>${esc(note)}</strong>`,
+      last?.isGiven &&
+        index === known &&
+        !isOver &&
+        (autoReply ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
+      last && (last.by !== 'line' || isOver || !autoReply) && note && `<strong>${esc(note)}</strong>`,
     ];
     return parts.filter(Boolean).join(' ');
   }
@@ -456,7 +459,7 @@ export async function drawLesson(id) {
     ${
       play
         ? `<h2>${t`À toi`}</h2><p>${esc(play.goal)}</p>
-      <button class="main big" style="margin-top:12px" data-act="play">${t`Jouer cette position`}</button>`
+      <button class="main big" style="margin-top:12px" data-act="play">${t`La jouer contre l'ordinateur`}</button>`
         : ''
     }`;
   return {
