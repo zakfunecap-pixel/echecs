@@ -12,6 +12,7 @@ import { isSyncing } from '../data/sync.js';
 import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
+import { funCard } from '../fun.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
 import { correctionOf, habitText } from './profile.js';
@@ -236,6 +237,7 @@ export function drawHome() {
       <h2>S'entraîner</h2>
       ${trainingTiles()}
       ${levelCard()}
+      ${funCard()}
       ${playerCard()}
       ${offlineCard()}`,
     actions: {

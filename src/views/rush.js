@@ -11,6 +11,7 @@ import { PROMPTS } from '../chess/themes.js';
 import { recordActivity } from '../data/activity.js';
 import { storage } from '../data/storage.js';
 import { $, esc, plural } from '../dom.js';
+import { react } from '../fun.js';
 import { drawSteps, initSteps } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
@@ -98,6 +99,7 @@ function play(move) {
   const isRight = played.lan === puzzle.line[0] || chess.isCheckmate();
   Object.assign(run, { last: played, isBad: !isRight, locked: true, hasPlayed: true });
   recordActivity();
+  react(isRight ? 'tick' : 'mistake');
   if (isRight) run.score++;
   else {
     run.missed.push(puzzle);
@@ -130,6 +132,7 @@ async function finish() {
   });
   if (state.view !== 'rush') return;
   $('rBoard').hidden = $('rBar').hidden = true;
+  if (isRecord) react('record');
   const recent = previous.runs.slice(0, 5).map((entry) => entry.score);
   $('rPanel').innerHTML = `
     <div class="hero">

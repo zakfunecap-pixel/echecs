@@ -5,8 +5,9 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawChances } from '../bar.js';
 import { drawBoard } from '../board.js';
-import { fromUci, START_FEN } from '../chess/analysis.js';
+import { fromUci, gradeMove, START_FEN } from '../chess/analysis.js';
 import { search } from '../chess/engine.js';
+import { analysisOf } from '../chess/evaluations.js';
 import { positionKey } from '../chess/openings.js';
 import { adjust, EXERCISE_LEVEL, hintMove, levelFor, MAX_LEVEL, opponentMove } from '../chess/opponent.js';
 import { mainRating } from '../chess/pace.js';
@@ -14,6 +15,7 @@ import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { $, moveChip, gameRows, openRow, pressOnly } from '../dom.js';
+import { isFun, react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { repliesSeen } from '../insights.js';
@@ -179,6 +181,7 @@ async function opponentTurn() {
     chess.move(move);
     back = 0;
     save();
+    react('move');
     if (!checkEnd()) draw();
   } catch (error) {
     if (my !== token) return;
@@ -190,7 +193,9 @@ async function opponentTurn() {
 function playMove(move) {
   const expected = bookMove();
   back = 0;
-  const { san } = table.chess.move(move);
+  const played = table.chess.move(move);
+  const { san } = played;
+  react('move');
   clearHints();
   if (expected && san !== expected) {
     note = `Dans l'ouverture conseillée, le coup est ${spoken(expected)}. Tu peux annuler, ou continuer librement.`;
@@ -201,6 +206,27 @@ function playMove(move) {
   draw();
   checkHold();
   opponentTurn();
+  tease(played);
+}
+
+/** Pique après une faute. Le moteur ne passe qu'après l'adversaire : la partie n'attend pas. */
+async function tease(move) {
+  if (!isFun() || table.result) return;
+  const { chess } = table;
+  const count = chess.history().length;
+  try {
+    const { kind } = gradeMove(
+      { ...move, uci: move.lan, n: +move.before.split(' ')[5], mine: true },
+      await analysisOf(move.before),
+      await analysisOf(move.after),
+    );
+    // Trop tard si la partie est finie ou si un autre coup a été joué.
+    const isCurrent = table?.chess === chess && !table.result;
+    const isLate = chess.history().length < count || chess.history().length > count + 1;
+    if (isCurrent && !isLate && kind !== 'best') reactToGrade(kind);
+  } catch {
+    // le moteur ne répond pas : pas de pique
+  }
 }
 
 /** Exercice de défense : la nulle est acquise quand la position tient assez longtemps. */
@@ -283,6 +309,7 @@ function finish(outcome, reason) {
       : 'Pas encore. Rejoue la même position : c’est en recommençant que ça rentre.';
   }
   save();
+  react(outcome);
   draw();
 }
 

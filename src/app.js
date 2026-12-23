@@ -33,6 +33,7 @@ import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
 import { $, openRow, OUTCOME } from './dom.js';
+import { initFun } from './fun.js';
 import { initStepGestures } from './steps.js';
 import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
@@ -285,6 +286,7 @@ async function start() {
     }
   }
   loadPieces();
+  initFun();
   initPage();
   initListView();
   initImportDialog();

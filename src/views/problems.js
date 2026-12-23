@@ -12,6 +12,7 @@ import { createWhy, explainTried, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
 import { $, esc, plural } from '../dom.js';
+import { react } from '../fun.js';
 import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { insights } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
@@ -165,6 +166,7 @@ async function tryMove(move) {
     settle(false);
     if (run.step === 1) run.tried = played.lan;
     Object.assign(run, { mode: 'retry', title: 'Pas celui-là', text: 'Il y a plus fort. Regarde encore.' });
+    react('mistake');
     draw();
     return;
   }
@@ -172,9 +174,11 @@ async function tryMove(move) {
   if (run.step >= problem.moves.length || chess.isCheckmate()) {
     settle(true);
     finish(run.change > 0 ? 'Bravo !' : 'Trouvé !');
+    react('good');
     return;
   }
   Object.assign(run, { mode: 'wait', title: 'Oui !', text: 'Continue…' });
+  react('tick');
   draw();
   await pause(REPLY_DELAY);
   if (my !== token) return;
@@ -219,6 +223,7 @@ function showSolution() {
   while (run.step < run.problem.moves.length) playNext();
   Object.assign(run, { back: left, marked: null });
   finish('La solution');
+  react('help');
   startAutoplay($('qSteps'));
 }
 

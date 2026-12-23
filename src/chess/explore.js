@@ -74,7 +74,10 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
     end(my);
   }
 
-  /** Coup de l'utilisateur : noté, puis le moteur répond si c'est au tour de l'adversaire. */
+  /**
+   * Coup de l'utilisateur : noté, puis le moteur répond si c'est au tour de l'adversaire.
+   * @returns le coup, avec sa note si le moteur a répondu
+   */
   async function play(move) {
     const isOnLine = [steps[index - 1], steps[index]].some((step) => step?.by === 'line');
     if (isOnLine) saved = { steps, index };
@@ -91,6 +94,7 @@ export function createExploration(start, side, onChange, { title = '', evaluatio
     } catch (reason) {
       fail(my, reason);
     }
+    return step;
   }
 
   /** Fait jouer l'adversaire, si c'est à lui et si la réponse automatique est active. */

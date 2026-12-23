@@ -10,6 +10,7 @@ import { OPENINGS } from '../chess/openings.js';
 import { createSession } from '../chess/session.js';
 import { recordReview, reviewOf } from '../data/progress.js';
 import { $, esc, plural } from '../dom.js';
+import { react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
 import { createWhy, explainTried } from '../chess/why.js';
@@ -271,6 +272,7 @@ function next() {
   const skipped = skippedItems().length;
   session.mode = 'end';
   session.isFinished = true;
+  if (right === items.length) react('perfect');
   session.title =
     right === items.length ? 'Sans faute, bravo !' : `${right} sur ${items.length} du premier coup`;
   session.text = skipped
@@ -318,9 +320,13 @@ async function tryPuzzleMove(move) {
 
   if (graded.kind === 'best' || graded.kind === 'ok') {
     if (isMateTheme() && !chess.isGameOver()) replyToMate(my);
-    else finishItem('Bien vu !', solutionText(played.before, played.san));
+    else {
+      finishItem('Bien vu !', solutionText(played.before, played.san));
+      react('good');
+    }
     return;
   }
+  reactToGrade(graded.kind);
   session.clean = false;
   session.isBad = true;
   if (played.before === item().fen) session.tried = played.lan;
@@ -402,6 +408,7 @@ async function showSolution() {
   const title = best ? `La solution : ${spoken(new Chess(fen).move(fromUci(best)).san)}` : 'La solution';
   finishItem(title, best ? solutionText(fen) : "Le moteur n'a pas répondu.");
   if (best) session.arrow = fromUci(best);
+  react('help');
   draw();
 }
 
@@ -450,6 +457,7 @@ async function continueLine() {
       session.clean ? 'Variante réussie' : 'Variante terminée',
       `${name}, ${line.name}. ${OPENINGS[openingId].plan}`,
     );
+    if (session.clean) react('good');
     return;
   }
   if (move.color !== side) {
@@ -542,6 +550,7 @@ async function judge(saysBlunder) {
     ? `Rien à craindre : tes chances restent à ${Math.round(w1)} %.`
     : graded.text || `Tes chances baissent de ${Math.round(drop)} points.`;
   finishItem(`${session.clean ? 'Oui !' : 'Non.'} ${verdict}`, detail);
+  react(session.clean ? 'good' : 'mistake');
   if (isSafe) return;
   session.arrow = await punishment(session.chess.fen());
   if (my === token && session.mode === 'done') draw();

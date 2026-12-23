@@ -312,6 +312,45 @@ main {
   color: var(--bg);
   box-shadow: 0 6px 24px #0005;
 }
+/* Piques et sons : bouton barré quand tout est coupé */
+#fun {
+  position: relative;
+}
+#fun[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+/* La pique se pose sur le titre : rien ne bouge en dessous */
+#joke {
+  position: absolute;
+  inset: calc(5px + var(--top)) 56px auto 48px;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 4px 14px;
+  border-radius: 23px;
+  background: var(--mark);
+  color: #14304a;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  pointer-events: none;
+  animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+#joke[hidden] {
+  display: none;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
 .fine {
   font-size: 12px;
   margin-top: 28px;
@@ -826,7 +865,7 @@ button.step .i {
   color: #fff;
   text-align: right;
 }
-.chances .mute {
+.chances i.mute {
   color: transparent;
 }
 /* Repère du milieu : égalité */

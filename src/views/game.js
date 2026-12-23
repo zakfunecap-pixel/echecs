@@ -10,6 +10,7 @@ import { createExploration } from '../chess/explore.js';
 import { describeMove, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
 import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
+import { react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
@@ -195,7 +196,10 @@ const input = createMoveInput($('board'), {
   },
   onMove: (move) => {
     if (!view.exploration) explore(shownFen());
-    view.exploration.play(move);
+    const { exploration } = view;
+    exploration.play(move).then((step) => {
+      if (view?.exploration === exploration && step.mine) reactToGrade(step.kind);
+    });
   },
   redraw: () => draw(),
 });
@@ -228,7 +232,18 @@ function showLine(title, fen, evaluation) {
 
 // ---------- Dessin ----------
 
+/** Une pique en arrivant sur une faute, une seule fois tant qu'on y reste. */
+function tease() {
+  if (!view.report || view.exploration || view.teased === view.ply) return;
+  view.teased = view.ply;
+  const move = currentMove();
+  if (move?.mine) {
+    if (move.kind !== 'best') reactToGrade(move.kind);
+  } else if (move?.kind === 'blunder') react('rival');
+}
+
 function draw() {
+  tease();
   drawPlayers();
   // Pendant une suite ou un essai, l'échiquier reste à l'écran et le reste de l'analyse s'efface.
   $('game').classList.toggle('focus', Boolean(view.exploration));

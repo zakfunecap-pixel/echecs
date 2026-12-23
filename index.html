@@ -15,9 +15,9 @@
     <meta name="theme-color" content="#1273d6" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" href="icon.png" />
-    <link rel="stylesheet" href="style.css?v=25" />
+    <link rel="stylesheet" href="style.css?v=26" />
     <!-- Style « Récré » : pour revenir au premier, voir « Changer de style » dans docs/ARCHITECTURE.md -->
-    <link rel="stylesheet" href="themes/recre/theme.css?v=25" />
+    <link rel="stylesheet" href="themes/recre/theme.css?v=26" />
   </head>
   <body>
     <!-- Icônes, utilisées par <use href="#i-…"> et par icon() dans src/dom.js -->
@@ -63,6 +63,7 @@
       <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 14v4M8 20h8" /></symbol>
       <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" /></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></symbol>
+      <symbol id="i-laugh" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M7.5 13h9c-.4 2.7-2.2 4.2-4.5 4.2S7.9 15.7 7.5 13zM8 9.5l1.2-1 1.2 1M13.6 9.5l1.2-1 1.2 1" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
     </svg>
 
@@ -80,6 +81,10 @@
       <button id="add" class="ico" aria-label="Ajouter des parties">
         <svg><use href="#i-plus" /></svg>
       </button>
+      <button id="fun" class="ico" data-fun="all" aria-label="Piques et sons" aria-pressed="false">
+        <svg><use href="#i-laugh" /></svg>
+      </button>
+      <p id="joke" role="status" lang="ary-Latn" hidden></p>
     </header>
 
     <main>
@@ -302,74 +307,75 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/app.js": "./src/app.js?v=25",
-    "./src/background.js": "./src/background.js?v=25",
-    "./src/bar.js": "./src/bar.js?v=25",
-    "./src/board.js": "./src/board.js?v=25",
-    "./src/chart.js": "./src/chart.js?v=25",
-    "./src/chess/analysis.js": "./src/chess/analysis.js?v=25",
-    "./src/chess/book.js": "./src/chess/book.js?v=25",
-    "./src/chess/clock.js": "./src/chess/clock.js?v=25",
-    "./src/chess/continuation.js": "./src/chess/continuation.js?v=25",
-    "./src/chess/conversion.js": "./src/chess/conversion.js?v=25",
-    "./src/chess/defence.js": "./src/chess/defence.js?v=25",
-    "./src/chess/engine.js": "./src/chess/engine.js?v=25",
-    "./src/chess/evaluations.js": "./src/chess/evaluations.js?v=25",
-    "./src/chess/explore.js": "./src/chess/explore.js?v=25",
-    "./src/chess/habits.js": "./src/chess/habits.js?v=25",
-    "./src/chess/lines.js": "./src/chess/lines.js?v=25",
-    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=25",
-    "./src/chess/openings.js": "./src/chess/openings.js?v=25",
-    "./src/chess/opponent.js": "./src/chess/opponent.js?v=25",
-    "./src/chess/pace.js": "./src/chess/pace.js?v=25",
-    "./src/chess/problems.js": "./src/chess/problems.js?v=25",
-    "./src/chess/repertoire.js": "./src/chess/repertoire.js?v=25",
-    "./src/chess/rival.js": "./src/chess/rival.js?v=25",
-    "./src/chess/scouting.js": "./src/chess/scouting.js?v=25",
-    "./src/chess/session.js": "./src/chess/session.js?v=25",
-    "./src/chess/stats.js": "./src/chess/stats.js?v=25",
-    "./src/chess/themes.js": "./src/chess/themes.js?v=25",
-    "./src/chess/trends.js": "./src/chess/trends.js?v=25",
-    "./src/chess/why.js": "./src/chess/why.js?v=25",
-    "./src/chess/words.js": "./src/chess/words.js?v=25",
-    "./src/config.js": "./src/config.js?v=25",
-    "./src/data/activity.js": "./src/data/activity.js?v=25",
-    "./src/data/chesscom.js": "./src/data/chesscom.js?v=25",
-    "./src/data/collection.js": "./src/data/collection.js?v=25",
-    "./src/data/history.js": "./src/data/history.js?v=25",
-    "./src/data/offline.js": "./src/data/offline.js?v=25",
-    "./src/data/player.js": "./src/data/player.js?v=25",
-    "./src/data/problemRecord.js": "./src/data/problemRecord.js?v=25",
-    "./src/data/progress.js": "./src/data/progress.js?v=25",
-    "./src/data/storage.js": "./src/data/storage.js?v=25",
-    "./src/data/sync.js": "./src/data/sync.js?v=25",
-    "./src/dom.js": "./src/dom.js?v=25",
-    "./src/insights.js": "./src/insights.js?v=25",
-    "./src/moveInput.js": "./src/moveInput.js?v=25",
-    "./src/period.js": "./src/period.js?v=25",
-    "./src/state.js": "./src/state.js?v=25",
-    "./src/steps.js": "./src/steps.js?v=25",
-    "./src/views/defence.js": "./src/views/defence.js?v=25",
-    "./src/views/errors.js": "./src/views/errors.js?v=25",
-    "./src/views/game.js": "./src/views/game.js?v=25",
-    "./src/views/home.js": "./src/views/home.js?v=25",
-    "./src/views/importDialog.js": "./src/views/importDialog.js?v=25",
-    "./src/views/learn.js": "./src/views/learn.js?v=25",
-    "./src/views/list.js": "./src/views/list.js?v=25",
-    "./src/views/opponents.js": "./src/views/opponents.js?v=25",
-    "./src/views/play.js": "./src/views/play.js?v=25",
-    "./src/views/player.js": "./src/views/player.js?v=25",
-    "./src/views/practice.js": "./src/views/practice.js?v=25",
-    "./src/views/problems.js": "./src/views/problems.js?v=25",
-    "./src/views/profile.js": "./src/views/profile.js?v=25",
-    "./src/views/progress.js": "./src/views/progress.js?v=25",
-    "./src/views/rush.js": "./src/views/rush.js?v=25",
-    "./src/views/winning.js": "./src/views/winning.js?v=25",
-    "./vendor/chess.js": "./vendor/chess.js?v=25"
+    "./src/app.js": "./src/app.js?v=26",
+    "./src/background.js": "./src/background.js?v=26",
+    "./src/bar.js": "./src/bar.js?v=26",
+    "./src/board.js": "./src/board.js?v=26",
+    "./src/chart.js": "./src/chart.js?v=26",
+    "./src/chess/analysis.js": "./src/chess/analysis.js?v=26",
+    "./src/chess/book.js": "./src/chess/book.js?v=26",
+    "./src/chess/clock.js": "./src/chess/clock.js?v=26",
+    "./src/chess/continuation.js": "./src/chess/continuation.js?v=26",
+    "./src/chess/conversion.js": "./src/chess/conversion.js?v=26",
+    "./src/chess/defence.js": "./src/chess/defence.js?v=26",
+    "./src/chess/engine.js": "./src/chess/engine.js?v=26",
+    "./src/chess/evaluations.js": "./src/chess/evaluations.js?v=26",
+    "./src/chess/explore.js": "./src/chess/explore.js?v=26",
+    "./src/chess/habits.js": "./src/chess/habits.js?v=26",
+    "./src/chess/lines.js": "./src/chess/lines.js?v=26",
+    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=26",
+    "./src/chess/openings.js": "./src/chess/openings.js?v=26",
+    "./src/chess/opponent.js": "./src/chess/opponent.js?v=26",
+    "./src/chess/pace.js": "./src/chess/pace.js?v=26",
+    "./src/chess/problems.js": "./src/chess/problems.js?v=26",
+    "./src/chess/repertoire.js": "./src/chess/repertoire.js?v=26",
+    "./src/chess/rival.js": "./src/chess/rival.js?v=26",
+    "./src/chess/scouting.js": "./src/chess/scouting.js?v=26",
+    "./src/chess/session.js": "./src/chess/session.js?v=26",
+    "./src/chess/stats.js": "./src/chess/stats.js?v=26",
+    "./src/chess/themes.js": "./src/chess/themes.js?v=26",
+    "./src/chess/trends.js": "./src/chess/trends.js?v=26",
+    "./src/chess/why.js": "./src/chess/why.js?v=26",
+    "./src/chess/words.js": "./src/chess/words.js?v=26",
+    "./src/config.js": "./src/config.js?v=26",
+    "./src/data/activity.js": "./src/data/activity.js?v=26",
+    "./src/data/chesscom.js": "./src/data/chesscom.js?v=26",
+    "./src/data/collection.js": "./src/data/collection.js?v=26",
+    "./src/data/history.js": "./src/data/history.js?v=26",
+    "./src/data/offline.js": "./src/data/offline.js?v=26",
+    "./src/data/player.js": "./src/data/player.js?v=26",
+    "./src/data/problemRecord.js": "./src/data/problemRecord.js?v=26",
+    "./src/data/progress.js": "./src/data/progress.js?v=26",
+    "./src/data/storage.js": "./src/data/storage.js?v=26",
+    "./src/data/sync.js": "./src/data/sync.js?v=26",
+    "./src/dom.js": "./src/dom.js?v=26",
+    "./src/fun.js": "./src/fun.js?v=26",
+    "./src/insights.js": "./src/insights.js?v=26",
+    "./src/moveInput.js": "./src/moveInput.js?v=26",
+    "./src/period.js": "./src/period.js?v=26",
+    "./src/state.js": "./src/state.js?v=26",
+    "./src/steps.js": "./src/steps.js?v=26",
+    "./src/views/defence.js": "./src/views/defence.js?v=26",
+    "./src/views/errors.js": "./src/views/errors.js?v=26",
+    "./src/views/game.js": "./src/views/game.js?v=26",
+    "./src/views/home.js": "./src/views/home.js?v=26",
+    "./src/views/importDialog.js": "./src/views/importDialog.js?v=26",
+    "./src/views/learn.js": "./src/views/learn.js?v=26",
+    "./src/views/list.js": "./src/views/list.js?v=26",
+    "./src/views/opponents.js": "./src/views/opponents.js?v=26",
+    "./src/views/play.js": "./src/views/play.js?v=26",
+    "./src/views/player.js": "./src/views/player.js?v=26",
+    "./src/views/practice.js": "./src/views/practice.js?v=26",
+    "./src/views/problems.js": "./src/views/problems.js?v=26",
+    "./src/views/profile.js": "./src/views/profile.js?v=26",
+    "./src/views/progress.js": "./src/views/progress.js?v=26",
+    "./src/views/rush.js": "./src/views/rush.js?v=26",
+    "./src/views/winning.js": "./src/views/winning.js?v=26",
+    "./vendor/chess.js": "./vendor/chess.js?v=26"
   }
 }
 </script>
 <!-- versions:end -->
-    <script type="module" src="src/app.js?v=25"></script>
+    <script type="module" src="src/app.js?v=26"></script>
   </body>
 </html>
