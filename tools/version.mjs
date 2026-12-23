@@ -24,8 +24,8 @@ writeFileSync(
       `<!-- versions:start -->\n${map}\n<!-- versions:end -->`,
     )
     .replace(/style\.css(\?v=\d+)?"/, `style.css?v=${version}"`)
-    // Le fichier du style affiché, s'il y en a un en plus de style.css.
-    .replace(/theme\.css(\?v=\d+)?"/, `theme.css?v=${version}"`)
+    // Les styles posés par-dessus style.css.
+    .replace(/theme\.css(\?v=\d+)?"/g, `theme.css?v=${version}"`)
     .replace(/src\/app\.js(\?v=\d+)?"><\/script>/, `src/app.js?v=${version}"></script>`),
 );
 // Le mode hors ligne garde exactement les fichiers de cette version.

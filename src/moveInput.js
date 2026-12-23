@@ -1,6 +1,10 @@
-// Jouer un coup en touchant l'échiquier : on touche une pièce, puis sa case d'arrivée.
-// Sert à la partie contre l'ordinateur et à l'essai de coups dans une analyse.
+// Jouer un coup sur l'échiquier : toucher une pièce puis sa case d'arrivée, ou faire glisser la pièce.
+// Le même pour tous les échiquiers.
+import { skipSlide } from './board.js';
 import { t } from './i18n.js';
+
+const DRAG_START = 6; // px : en dessous, c'est un appui
+const FINGER_ZOOM = 1.7; // sous le doigt, la pièce grossit et remonte pour rester visible
 
 const PROMOTIONS = { q: t`Dame`, r: t`Tour`, b: t`Fou`, n: t`Cavalier` };
 
@@ -23,12 +27,93 @@ export function createMoveInput(
   let early = null; // camp de la pièce choisie avant son tour
   let promotion = null; // coup de promotion en attente du choix de la pièce
 
+  let drag = null; // appui en cours sur une pièce : { name, x, y, ghost, over }, `ghost` une fois qu'elle glisse
+
   const square = (name) => element.querySelector(`[data-s="${name}"]`);
 
   function reset() {
     selected = early = null;
     promotion = null;
   }
+
+  /** Case sous le doigt, ou undefined hors de l'échiquier. */
+  function squareAt(x, y) {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const [column, row] = [Math.floor((8 * (x - left)) / width), Math.floor((8 * (y - top)) / height)];
+    const isInside = column >= 0 && column < 8 && row >= 0 && row < 8;
+    return isInside ? element.children[8 * row + column]?.dataset.s : undefined;
+  }
+
+  /** Le doigt a bougé : la pièce le suit, si elle peut jouer maintenant. */
+  function pickUp(event) {
+    const { name } = drag;
+    const color = (side() || own()) && position().get(name)?.color;
+    // L'ordinateur joue la suite : prendre une de ses pièces lui reprend la main, comme un appui.
+    if (color && side() !== color && own() === color) square(name).click();
+    if (!color || side() !== color) {
+      drag = null;
+      return;
+    }
+    const drawing = square(name).querySelector('svg');
+    if (!drawing) {
+      drag = null;
+      return;
+    }
+    const size = square(name).offsetWidth * (event.pointerType === 'mouse' ? 1 : FINGER_ZOOM);
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    ghost.style.width = ghost.style.height = `${size}px`;
+    ghost.append(drawing.cloneNode(true));
+    document.body.append(ghost);
+    Object.assign(drag, { ghost, size, lift: event.pointerType === 'mouse' ? 0 : size / 3 });
+    // L'échiquier se redessine : c'est lui, et non la case, qui doit recevoir la suite du geste.
+    element.setPointerCapture(event.pointerId);
+    [selected, early, promotion] = [name, null, null];
+    redraw();
+  }
+
+  function follow({ clientX, clientY }) {
+    const { ghost, size, lift } = drag;
+    ghost.style.transform = `translate(${clientX - size / 2}px, ${clientY - size / 2 - lift}px)`;
+    drag.over = squareAt(clientX, clientY);
+    element.querySelector('.over')?.classList.remove('over');
+    if (drag.over) square(drag.over).classList.add('over');
+  }
+
+  /** Repose la pièce : le coup est joué s'il est permis, sinon elle reste choisie. */
+  function putDown(isPlayed) {
+    const { ghost, name, over } = drag;
+    drag = null;
+    if (!ghost) return;
+    ghost.remove();
+    const move =
+      isPlayed &&
+      side() &&
+      position()
+        .moves({ square: name, verbose: true })
+        .find(({ to }) => to === over);
+    if (move) skipSlide(element);
+    if (move && !move.promotion) {
+      reset();
+      onMove({ from: name, to: over });
+      return;
+    }
+    if (move) promotion = { from: name, to: over };
+    redraw();
+  }
+
+  element.addEventListener('pointerdown', (event) => {
+    if (drag?.ghost || event.button || !event.isPrimary || promotion) return;
+    const name = event.target.closest('[data-s]')?.dataset.s;
+    drag = name ? { name, x: event.clientX, y: event.clientY, ghost: null } : null;
+  });
+  element.addEventListener('pointermove', (event) => {
+    if (!drag || !event.isPrimary) return;
+    if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > DRAG_START) pickUp(event);
+    if (drag?.ghost) follow(event);
+  });
+  element.addEventListener('pointerup', (event) => drag && event.isPrimary && putDown(true));
+  element.addEventListener('pointercancel', () => drag && putDown(false));
 
   function tap(name) {
     const color = side();
@@ -75,6 +160,11 @@ export function createMoveInput(
   /** Ajoute à l'échiquier la sélection, les cases possibles, l'échec et le choix de promotion. */
   function decorate() {
     const chess = position();
+    // Une pièce qui peut jouer se fait glisser ; ailleurs, le doigt fait défiler la page.
+    const movable = [side(), own()];
+    for (const { square: name, color } of chess.board().flat().filter(Boolean))
+      if (movable.includes(color)) square(name).classList.add('grab');
+    if (drag?.ghost) square(drag.name).classList.add('held');
     if (early && chess.get(selected)?.color !== early) [selected, early] = [null, null]; // prise entre-temps
     if (selected) {
       square(selected).classList.add('sel');

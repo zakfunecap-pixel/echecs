@@ -36,8 +36,9 @@ import { forgetOldSessions } from './data/savedSession.js';
 import { hasOwnerData } from './data/storage.js';
 import { startOffline } from './data/offline.js';
 import { startSync } from './data/sync.js';
+import { initSkin } from './skin.js';
 import { $, openRow, OUTCOME } from './dom.js';
-import { initFun } from './fun.js';
+import { hush, initFun } from './fun.js';
 import { initRadar } from './radar.js';
 import { translatePage } from './staticText.js';
 import { initStepGestures } from './steps.js';
@@ -157,6 +158,7 @@ function route() {
   const scroll = isBack || hash === '' || isLearning(hash) ? scrolls.get(hash) || 0 : 0;
 
   page = null;
+  hush(); // la pique visait l'écran d'avant
   $('dlg').hidden = true;
   if (name !== 'g') closeGame();
   if (name !== 'seance' && name !== 'g') closePractice();
@@ -290,6 +292,7 @@ function announce(game) {
 
 async function start() {
   translatePage();
+  initSkin();
   initLanguage();
   initPlayerDialog();
   // Avant le choix du pseudo, l'appli ne servait qu'à son propriétaire : on garde ses données.

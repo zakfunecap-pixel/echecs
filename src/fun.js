@@ -155,7 +155,16 @@ const DING = [
   [0.09, 0.2, 990, 990, 'triangle'],
 ];
 const SOUNDS = {
+  // Le bois d'une pièce qu'on pose ; plus sec pour une prise, plus clair pour un échec.
   move: [[0, 0.05, 240, 110, 'triangle']],
+  capture: [
+    [0, 0.04, 520, 180, 'square'],
+    [0.045, 0.06, 260, 100, 'triangle'],
+  ],
+  check: [
+    [0, 0.05, 260, 130, 'triangle'],
+    [0.07, 0.12, 740, 700, 'triangle'],
+  ],
   tick: DING,
   good: DING,
   on: DING,
@@ -268,7 +277,7 @@ function say(kind) {
 }
 
 /** Fait disparaître la pique affichée, et le son en cours. */
-function hush() {
+export function hush() {
   $('joke').hidden = true;
   output?.disconnect();
   output = null;
@@ -290,13 +299,17 @@ function wakeAudio() {
   if (audio.state !== 'running') audio.resume().catch(() => {});
 }
 
-function play(kind) {
+/** @param {boolean} [isBrief] bruit d'une pièce : il se joue par-dessus le reste, sans rien couper */
+function play(kind, isBrief = false) {
   if (audio?.state !== 'running' || !SOUNDS[kind]) return;
-  output?.disconnect();
-  output = audio.createBiquadFilter(); // adoucit les notes les plus rêches
-  output.type = 'lowpass';
-  output.frequency.value = 1800;
-  output.connect(audio.destination);
+  const filter = audio.createBiquadFilter(); // adoucit les notes les plus rêches
+  filter.type = 'lowpass';
+  filter.frequency.value = 1800;
+  filter.connect(audio.destination);
+  if (!isBrief) {
+    output?.disconnect();
+    output = filter;
+  }
   for (const [start, length, from, to, wave] of SOUNDS[kind]) {
     const at = audio.currentTime + start;
     const note = audio.createOscillator();
@@ -307,7 +320,7 @@ function play(kind) {
     volume.gain.setValueAtTime(0, at);
     volume.gain.linearRampToValueAtTime(VOLUME, at + 0.01);
     volume.gain.linearRampToValueAtTime(0, at + length);
-    note.connect(volume).connect(output);
+    note.connect(volume).connect(filter);
     note.start(at);
     note.stop(at + length);
   }
@@ -315,11 +328,16 @@ function play(kind) {
 
 /**
  * Réagit à ce qui vient de se passer, selon les réglages.
- * @param {keyof typeof SOUNDS} kind « move » et « tick » n'ont qu'un son
+ * @param {keyof typeof SOUNDS} kind « tick » n'a qu'un son
  */
 export function react(kind) {
   if (settings().jokes) say(kind);
   if (settings().sounds) play(kind);
+}
+
+/** Bruit d'une pièce posée, à chaque coup vu sur un échiquier (voir board.js). */
+export function moveSound({ san = '' }) {
+  if (settings().sounds) play(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move', true);
 }
 
 let inARow = 0; // fautes d'affilée

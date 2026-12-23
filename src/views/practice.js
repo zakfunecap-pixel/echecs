@@ -54,10 +54,12 @@ export async function openPractice(source, redo = false) {
   const my = token;
   $('xHead').innerHTML = `<p>${t`Préparation…`}</p>`;
   $('xText').innerHTML = $('xButtons').innerHTML = $('xBoard').innerHTML = '';
+  // Tant que la séance se prépare, les commandes de la précédente n'ont plus rien à faire bouger.
+  $('xBar').hidden = $('xBoard').hidden = $('xSteps').hidden = $('xJumps').hidden = true;
   const resumed = redo ? null : await resumeSession(source).catch(() => null);
   const created = resumed || (await createSession(source, redo).catch(() => null));
   if (my !== token) return '';
-  $('xBar').hidden = $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
+  $('xBar').hidden = $('xBoard').hidden = $('xSteps').hidden = $('xJumps').hidden = !created?.items.length;
   if (created?.isAllDone) {
     $('xHead').innerHTML = `<h2 class="good">${t`Tout est fait, bravo !`}</h2>`;
     $('xText').innerHTML = `

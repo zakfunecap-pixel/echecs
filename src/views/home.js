@@ -13,6 +13,7 @@ import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
 import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
 import { funCard } from '../fun.js';
+import { skinCard } from '../skin.js';
 import { radarSwitch } from '../radar.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
@@ -263,6 +264,7 @@ export function drawHome() {
       <h2>${t`S'entraîner`}</h2>
       ${trainingTiles()}
       ${levelCard()}
+      ${skinCard()}
       ${languageCard()}
       ${funCard()}
       ${radarSwitch()}

@@ -43,8 +43,8 @@ function sharedLength(one, other) {
  * @param {number} [options.past] combien de ces coups viennent d'une partie, et non d'une ligne conseillée
  * @param {{ucis: string[], by: string, evaluation?: object}[]} [options.others] autres lignes à comparer, depuis la
  *   position de départ, avec l'avis du moteur après leur premier coup s'il est connu
- * @param {boolean} [options.autoReply] « Adversaire : l'ordi ». Sinon l'utilisateur joue aussi les pièces
- *   adverses : l'ordinateur ne joue alors que si on le lui demande
+ * @param {''|'w'|'b'|'wb'} [options.computer] couleurs jouées par l'ordinateur, l'adversaire par défaut. '' :
+ *   l'utilisateur joue les deux, l'ordinateur ne joue que si on le lui demande. 'wb' : la partie se déroule seule
  * @param {boolean} [options.isGraded] false : ni note ni moteur, pour jouer à deux
  * @param {boolean} [options.isNeutral] personne n'a de camp attitré : « ton coup » est celui qu'on vient de jouer
  * @param {() => 'w'|'b'} [options.bottom] échiquier neutre : camp du bas, celui que l'utilisateur garde quand
@@ -61,7 +61,7 @@ export function createExploration(
     index: first = 0,
     past = 0,
     others = [],
-    autoReply: replies = true,
+    computer: players = camp === 'w' ? 'b' : 'w',
     isGraded = true,
     isNeutral = false,
     bottom = () => camp,
@@ -74,11 +74,15 @@ export function createExploration(
   let tries = []; // lignes quittées pour une autre, la plus récente d'abord : listes de coups
   let status = ''; // '', 'grading' (note un coup), 'reply' (l'ordinateur répond), 'line' (la suite se déroule), 'step'
   let error = '';
-  let autoReply = replies;
+  let computer = players;
   let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 
   const fen = () => (index ? steps[index - 1].after : start);
   const turn = () => fen().split(' ')[1];
+  /** Face à face : l'ordinateur a une couleur, l'utilisateur l'autre. */
+  const isDuel = () => computer.length === 1;
+  /** C'est à l'ordinateur de répondre à l'utilisateur. Seul des deux côtés, il ne joue que pendant la lecture. */
+  const isItsTurn = () => isDuel() && turn() === computer;
   /** Troisième passage par la même position : la partie serait nulle, et le moteur tournerait en rond. */
   function isRepeated() {
     const key = positionKey(fen());
@@ -129,11 +133,19 @@ export function createExploration(
     end(my);
   }
 
+  /** Change qui joue. Sur un échiquier neutre, le camp de l'utilisateur est la couleur qu'il garde. */
+  function setPlayers(colors) {
+    computer = colors;
+    if (isNeutral) side = isDuel() ? (computer === 'w' ? 'b' : 'w') : bottom();
+  }
+
   /**
    * Coup de l'utilisateur : noté, puis le moteur répond si c'est au tour de l'adversaire.
    * @returns le coup, avec sa note si le moteur a répondu
    */
   async function play(move) {
+    // L'ordinateur avait les deux couleurs : l'utilisateur reprend celle qu'il vient de toucher.
+    if (computer.length === 2) setPlayers(turn() === 'w' ? 'b' : 'w');
     const expected = steps[index];
     if (expected?.uci === move.from + move.to + (move.promotion || '')) {
       // Le coup qui suivait déjà : on avance dans la ligne, et l'adversaire y répond.
@@ -191,7 +203,7 @@ export function createExploration(
 
   /** Fait jouer l'adversaire, si c'est à lui et si l'ordinateur s'en charge. */
   async function reply(by = 'reply') {
-    if (!autoReply || turn() === side || isOver()) return;
+    if (!isItsTurn() || isOver()) return;
     const my = begin('reply');
     onChange();
     try {
@@ -202,14 +214,24 @@ export function createExploration(
     }
   }
 
-  /** ⏯ : l'ordinateur prend la main et déroule les meilleurs coups des deux camps, à partir de l'endroit affiché. */
+  /**
+   * ⏯, toujours à partir de l'endroit affiché.
+   * L'ordinateur prend la main et déroule les meilleurs coups des deux camps, sans fin. Quand l'utilisateur joue
+   * les deux couleurs, les coups déjà prévus se déroulent d'abord, puis la main lui revient : un nouvel appui
+   * continue.
+   */
   async function playLine() {
     const my = begin('line');
     onChange();
     try {
-      for (let count = 0; count < MAX_AUTO && my === token && !isOver(); count++) {
+      const planned = computer ? 0 : steps.length - index;
+      const limit = planned || MAX_AUTO;
+      for (let count = 0; count < limit && my === token && !isOver(); count++) {
         const pace = wait(PACE);
-        await playEngine(my, 'line', { isLong: true });
+        if (planned) {
+          index++;
+          onChange();
+        } else await playEngine(my, 'line', { isLong: true });
         await pace;
         const { note = '', isGiven } = steps[index - 1] || {};
         if (isGiven && note && my === token) await wait(readingTime(note) - PACE);
@@ -253,7 +275,7 @@ export function createExploration(
 
   /** L'utilisateur veut jouer, mais c'est à l'adversaire : il joue d'abord, le coup déjà prévu s'il y en a un. */
   function takeHand() {
-    if (status || !autoReply || turn() === side) return;
+    if (status || !isItsTurn()) return;
     if (index < steps.length) goTo(index + 1);
     else reply('line');
   }
@@ -264,7 +286,7 @@ export function createExploration(
     if (['line', 'past'].includes(steps[index - 1]?.by)) {
       // La ligne reste entière. Contre l'ordinateur, on remonte jusqu'à son propre tour.
       do index--;
-      while (index && autoReply && turn() !== side);
+      while (index && isItsTurn());
     } else {
       let undone;
       do undone = steps[--index];
@@ -310,11 +332,14 @@ export function createExploration(
     return steps.slice(0, Math.max(index, kept));
   }
 
-  /** « Adversaire : moi / l'ordi » : décide seulement de qui joue les pièces adverses. La position reste la même. */
-  function setAutoReply(value) {
-    autoReply = value;
-    if (isNeutral) side = bottom();
-    if (value && status === 'line') return onChange(); // il joue déjà
+  /**
+   * « Moi / L'ordi », pour une couleur : décide seulement de qui la joue. La position reste la même.
+   * Avec les deux couleurs, l'ordinateur continue seul, jusqu'à pause.
+   */
+  function setComputer(color, isComputer) {
+    setPlayers([...'wb'].filter((c) => (c === color ? isComputer : computer.includes(c))).join(''));
+    if (isComputer && status === 'line') return onChange(); // il joue déjà
+    if (computer.length === 2) return playLine();
     begin('');
     onChange();
     reply();
@@ -362,8 +387,9 @@ export function createExploration(
     get error() {
       return error;
     },
-    get autoReply() {
-      return autoReply;
+    /** Couleurs jouées par l'ordinateur : '', 'w', 'b' ou 'wb'. */
+    get computer() {
+      return computer;
     },
     get isOver() {
       return isOver();
@@ -394,7 +420,7 @@ export function createExploration(
     undo,
     openTry,
     goHome,
-    setAutoReply,
+    setComputer,
     stop: () => begin(''),
   };
 }

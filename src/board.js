@@ -1,6 +1,8 @@
 // Dessin de l'échiquier.
 import { $ } from './dom.js';
 import { t } from './i18n.js';
+import { moveSound } from './fun.js';
+import { KIND } from './chess/words.js';
 
 const FILES = 'abcdefgh';
 
@@ -68,12 +70,17 @@ export const arrowLegend = (arrows) =>
         .join('')}</p>`
     : '';
 
-const SLIDE = 500; // ms
+const SLIDE = { calm: 500, quick: 220 }; // ms : pour suivre une explication, ou pour jouer
 
 const shown = new WeakMap(); // dernière position dessinée dans chaque conteneur
 
+const dropped = new WeakSet(); // échiquiers où l'utilisateur vient de poser la pièce lui-même
+
+/** Le prochain coup a été joué en faisant glisser la pièce : elle est déjà arrivée. */
+export const skipSlide = (element) => dropped.add(element);
+
 /** Fait glisser la pièce posée en `to`, depuis `from`. */
-function slide(element, { from, to }, flip) {
+function slide(element, { from, to }, flip, duration) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const square = element.querySelector(`[data-s="${to}"]`);
   const sign = flip ? -1 : 1;
@@ -83,19 +90,22 @@ function slide(element, { from, to }, flip) {
   square
     .querySelector('svg')
     ?.animate([{ transform: `translate(${100 * x}%, ${100 * y}%)` }, { transform: 'none' }], {
-      duration: SLIDE,
+      duration,
       easing: 'ease-in-out',
     });
 }
 
 /** Anime le passage d'une position à la suivante, ou à la précédente. */
-function animate(element, { fen, last, flip }) {
+function animate(element, { fen, last, flip, isQuick }) {
   const before = shown.get(element);
   shown.set(element, { fen, last });
   if (!before) return;
-  if (last?.after === fen && last.before === before.fen) slide(element, last, flip);
-  else if (before.last?.before === fen && before.last.after === before.fen) {
-    slide(element, { from: before.last.to, to: before.last.from }, flip);
+  const duration = isQuick ? SLIDE.quick : SLIDE.calm;
+  if (last?.after === fen && last.before === before.fen) {
+    moveSound(last);
+    if (!dropped.delete(element)) slide(element, last, flip, duration);
+  } else if (before.last?.before === fen && before.last.after === before.fen) {
+    slide(element, { from: before.last.to, to: before.last.from }, flip, duration);
   }
 }
 
@@ -108,6 +118,8 @@ function animate(element, { fen, last, flip }) {
  * @param {boolean} [options.bad] surligne le dernier coup en rouge
  * @param {{from: string, to: string}} [options.arrow] flèche verte
  * @param {{from: string, to: string, role?: string, label?: string}[]} [options.arrows] flèches, voir ARROWS
+ * @param {string} [options.grade] note du dernier coup, en pastille sur sa case, voir KIND
+ * @param {boolean} [options.isQuick] pièces plus rapides, pendant une partie
  * @param {boolean} [options.flip] vue du côté des noirs
  */
 export function drawBoard({
@@ -117,6 +129,8 @@ export function drawBoard({
   bad,
   arrow,
   arrows = arrow ? [arrow] : [],
+  grade,
+  isQuick,
   flip,
 }) {
   const pieces = piecesOf(fen);
@@ -133,9 +147,11 @@ export function drawBoard({
     if (i % 8 === 0) html += `<em class="k">${8 - y}</em>`;
     if (i > 55) html += `<em class="f">${FILES[x]}</em>`;
     if (pieces[index]) html += `<svg viewBox="0 0 40 40"><use href="#${pieces[index]}"/></svg>`;
+    if (KIND[grade] && last?.to === name)
+      html += `<b class="grade ${grade}" title="${KIND[grade].text}">${KIND[grade].badge}</b>`;
     html += '</div>';
   }
   const drawn = arrows.map((item) => arrowSvg(item, flip)).join('');
   element.innerHTML = html + (drawn && `<svg viewBox="0 0 8 8">${drawn}</svg>`);
-  animate(element, { fen, last, flip });
+  animate(element, { fen, last, flip, isQuick });
 }

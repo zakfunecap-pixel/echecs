@@ -39,7 +39,6 @@ document.addEventListener('visibilitychange', () => {
 
 /** Joue un coup de l'utilisateur, et réagit à sa note. */
 export async function playIn(exploration, move) {
-  if (!exploration.isGraded) react('move');
   const step = await exploration.play(move);
   if (current !== exploration) return;
   if (step.isFound) react('tick');
@@ -47,15 +46,16 @@ export async function playIn(exploration, move) {
 }
 
 /** Pour createMoveInput : camp qui peut jouer, ou null pendant que le moteur joue ou réfléchit. */
-export function turnIn({ status, turn, autoReply }) {
+export function turnIn({ status, turn, computer }) {
   // En jouant les deux camps, on n'attend pas la note de son coup pour jouer le suivant.
-  const isFree = !status || (status === 'grading' && !autoReply);
+  const isFree = !status || (status === 'grading' && !computer);
   return isFree ? turn : null;
 }
 export const positionIn = (exploration) => new Chess(exploration.fen);
 
 /** Pour createMoveInput : camp dont on peut toucher une pièce même si c'est à l'ordinateur de jouer. */
-export const ownIn = ({ autoReply, side, isOver }) => (autoReply && !isOver ? side : null);
+export const ownIn = ({ computer, isOver }) =>
+  computer.length === 1 && !isOver ? (computer === 'w' ? 'b' : 'w') : null;
 
 /**
  * Toucher l'échiquier pendant que la suite se déroule l'arrête : le même appui choisit la pièce à jouer.
@@ -121,9 +121,9 @@ export function describeExploration(exploration) {
     isGraded,
     isNeutral,
     turn,
-    side,
-    autoReply,
+    computer,
   } = exploration;
+  const isItsTurn = computer === turn; // jamais quand il joue seul : l'utilisateur peut prendre la main
   const step = steps[index - 1];
   const judged = step?.by === 'reply' ? steps[index - 2] : step; // la réponse ne cache pas l'avis
   const view = { title: name || t`À toi de jouer`, mark: '', color: '', text: '', note: '', better: '' };
@@ -158,14 +158,13 @@ export function describeExploration(exploration) {
   else if (isOver) view.note = endText(exploration);
   else if (status === 'reply') view.note = t`L'ordinateur répond…`;
   else if (status === 'step') view.note = t`Je cherche le meilleur coup…`;
-  else if (!autoReply) view.note = status || !step || !isGraded ? '' : whoPlays(exploration);
-  else if (step?.by === 'user' && turn === side && !status) view.note = t`À toi. L'ordi répondra à ton coup.`;
+  else if (!computer) view.note = status || !step || !isGraded ? '' : whoPlays(exploration);
+  else if (step?.by === 'user' && !isItsTurn && !status) view.note = t`À toi. L'ordi répondra à ton coup.`;
   else if (step?.by === 'reply') view.note = t`L'ordinateur répond ${spoken(step.san)}. À toi.`;
   else if (['line', 'past'].includes(step?.by) && !status)
-    view.note =
-      turn === side || isNeutral
-        ? t`Continue avec ▶, ou joue ton propre coup.`
-        : t`Au tour de l'adversaire : ▶ le fait jouer.`;
+    view.note = isItsTurn
+      ? t`Au tour de l'ordinateur : ▶ le fait jouer.`
+      : t`Continue avec ▶, ou joue ton propre coup.`;
   return view;
 }
 
@@ -289,7 +288,7 @@ export function explorationPanel(exploration, redraw) {
 const tool = (act, name, text) => `<button data-act="${act}">${icon(name)}<span>${text}</span></button>`;
 
 /**
- * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue l'adversaire.
+ * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue chaque couleur.
  * @param {{act: 'quit'|'home', text: string}} back retour à ce qu'on regardait : « quit » ferme l'essai (« Ma partie »),
  *   « home » revient sur la variante si on l'a quittée, sinon au début
  */
@@ -297,16 +296,20 @@ const toolsHtml = (back) => `
   ${tool(back.act, 'back', back.text)}
   ${tool('undo', 'undo', t`Annuler`)}
   ${tool('bestMove', 'bulb', t`Meilleur coup`)}
-  <div class="who" role="group" aria-label="${t`Qui joue l'adversaire`}">
-    <span>${t`Adversaire`}</span>
-    ${tool('me', 'person', t`Moi`)}
-    ${tool('computer', 'robot', t`L'ordi`)}
+  <div class="who">${playerHtml('w', t`Qui joue les Blancs`)}${playerHtml('b', t`Qui joue les Noirs`)}</div>`;
+
+/** « Moi / L'ordi » pour une couleur, à côté de son roi. */
+const playerHtml = (color, label) => `
+  <div role="group" aria-label="${label}">
+    <svg class="pc" viewBox="0 0 40 40" aria-hidden="true"><use href="#${color}k"/></svg>
+    ${tool(`${color}-me`, 'person', t`Moi`)}
+    ${tool(`${color}-computer`, 'robot', t`L'ordi`)}
   </div>`;
 
 /** Les boutons restent en place, seul leur état change : un appui n'est jamais perdu. */
 export function drawTools(element, exploration, back) {
   if (!element.querySelector('.who')) element.innerHTML = toolsHtml(back);
-  const { index, status, isOver, isAway, autoReply, isGraded } = exploration;
+  const { index, status, isOver, isAway, computer, isGraded, turn } = exploration;
   const find = (act) => element.querySelector(`[data-act=${act}]`);
   find('undo').disabled = !index;
   find('bestMove').disabled = isOver;
@@ -315,9 +318,13 @@ export function drawTools(element, exploration, back) {
     find('home').disabled = !index && !isAway;
     find('home').lastElementChild.textContent = isAway ? back.text : t`Au début`;
   }
-  find('me').setAttribute('aria-pressed', !autoReply);
-  find('computer').setAttribute('aria-pressed', autoReply);
-  find('computer').classList.toggle('busy', ['reply', 'step', 'line'].includes(status));
+  for (const color of 'wb') {
+    const isComputer = computer.includes(color);
+    find(`${color}-me`).setAttribute('aria-pressed', !isComputer);
+    find(`${color}-computer`).setAttribute('aria-pressed', isComputer);
+    const isBusy = turn === color && ['reply', 'step', 'line'].includes(status);
+    find(`${color}-computer`).classList.toggle('busy', isBusy);
+  }
 }
 
 /** Réglages de drawSteps pour un essai. */
@@ -353,8 +360,10 @@ export function runTool(exploration, action) {
     home: exploration.goHome,
     undo: exploration.undo,
     bestMove: exploration.playBest,
-    me: () => exploration.setAutoReply(false),
-    computer: () => exploration.setAutoReply(true),
+    'w-me': () => exploration.setComputer('w', false),
+    'w-computer': () => exploration.setComputer('w', true),
+    'b-me': () => exploration.setComputer('b', false),
+    'b-computer': () => exploration.setComputer('b', true),
   }[action];
   run?.();
 }
@@ -380,7 +389,7 @@ export function drawExploration(exploration, { board, bar, flip }) {
   const bad = last?.kind === 'mistake' || last?.kind === 'blunder';
   bar.hidden = !isGraded;
   if (isGraded) drawChances(bar, fen, { evaluation: exploration.evaluation() });
-  drawBoard({ element: board, fen, last, bad, arrows: radarIn(exploration).arrows, flip });
+  drawBoard({ element: board, fen, last, bad, arrows: radarIn(exploration).arrows, grade: last?.kind, flip });
 }
 
 // ---------- Essai par-dessus un autre écran ----------

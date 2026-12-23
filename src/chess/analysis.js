@@ -390,13 +390,23 @@ function phaseOf(move) {
   return isEndgame(move.before) ? 'finale' : 'milieu de jeu';
 }
 
+const reviews = new WeakMap(); // par analyse : plusieurs écrans relisent les mêmes parties
+
 /**
- * Analyse complète d'une partie.
+ * Analyse complète d'une partie, gardée en mémoire : la refaire pour 60 parties bloquerait l'écran.
  * @param {Game} game
  * @param {Ply[]} moves
  * @param {Evaluation[]} evs une évaluation par position, départ compris
  */
 export function review(game, moves, evs) {
+  const known = reviews.get(evs);
+  if (known?.game === game) return known.report;
+  const report = reviewNow(game, moves, evs);
+  reviews.set(evs, { game, report });
+  return report;
+}
+
+function reviewNow(game, moves, evs) {
   const graded = moves.map((move, i) => ({
     ...gradeMove({ ...move, mine: move.color === game.side }, evs[i], evs[i + 1]),
     i,

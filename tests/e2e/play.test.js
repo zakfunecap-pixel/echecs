@@ -33,9 +33,9 @@ test('joue, annule, demande un indice, reprend après fermeture, abandonne puis 
   await page.reload();
   await app.waitText('#pMoves', /^1\.\s*e4/);
   assert.equal(await app.text('#pMoves'), moves);
-  await app.waitText('#pInfo', /niveau 9/);
+  await app.waitText('#pRival', /niveau 9/);
   await page.click('#pLevel [data-step="1"]'); // plus dur en pleine partie
-  await app.waitText('#pInfo', /niveau 10/);
+  await app.waitText('#pRival', /niveau 10/);
   await page.click('#pUndo');
   assert.equal(await app.text('#pMoves'), '');
 
@@ -72,7 +72,7 @@ test('commencer autre chose n’efface pas la partie en cours', async () => {
   await page.reload();
   await page.click('#sResume');
   await app.waitText('#pMoves', /e4[\s\S]*c6/);
-  await app.waitText('#pInfo', /niveau 9/);
+  await app.waitText('#pRival', /niveau 9/);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

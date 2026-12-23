@@ -35,6 +35,7 @@ import {
   turnIn,
 } from './explorer.js';
 import { startTraining } from './play.js';
+import { seatHtml } from './seats.js';
 import { KIND, moveLabel, spoken } from '../chess/words.js';
 
 /**
@@ -294,7 +295,7 @@ function draw() {
     const move = currentMove();
     const bad = move?.kind === 'mistake' || move?.kind === 'blunder';
     const radar = radarOf(shownFen(), view.game.side, arrowsFor(move));
-    drawBoard({ fen: shownFen(), last: move, bad, arrows: radar.arrows, flip });
+    drawBoard({ fen: shownFen(), last: move, bad, arrows: radar.arrows, grade: move?.kind, flip });
     drawMovePanel(move, radar);
   }
   input.decorate();
@@ -340,13 +341,16 @@ function drawActions(names) {
     .join('');
 }
 
+/** Ce qui arrive après une faute : la sienne se paie, celle de l'adversaire se prend. */
+const punishText = (move) => (move.mine ? t`Ce que je risque` : t`Comment en profiter`);
+
 /** Une faute : ce qui a été joué, pourquoi c'est mauvais, et le bon coup en vert. */
 function drawErrorPanel(move, radar) {
   drawActions({
-    best: t`Voir la solution`,
-    punish: t`Voir la punition`,
+    best: t`Voir le bon coup`,
+    punish: punishText(move),
     explore: t`Essayer mes coups`,
-    train: t`Rejouer contre l'ordi`,
+    train: t`Jouer contre l'ordi`,
   });
   const { errors } = view.report;
   const { text, color } = KIND[move.kind];
@@ -409,15 +413,23 @@ const sanOf = (fen, { from, to, promotion }) => new Chess(fen).move({ from, to, 
 function drawPlayers() {
   const { game, moves, ply } = view;
   const clockOf = (color) => {
-    const seconds = moves.slice(0, ply).findLast((move) => move.color === color)?.clock;
-    if (seconds == null) return '';
-    return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+    return moves.slice(0, ply).findLast((move) => move.color === color)?.clock;
   };
-  const player = (color) => {
+  const seat = (color) => {
     const [name, rating] = color === 'w' ? [game.white, game.wr] : [game.black, game.br];
-    return `<span><i class="${color}"></i><b>${esc(name)}</b> <small>${esc(rating)}</small> <time>${clockOf(color)}</time></span>`;
+    const isComputer = !game.url && name === game.opp && game.id.startsWith('ordi-');
+    return seatHtml({
+      color,
+      name,
+      rating,
+      isComputer,
+      start: fenAt(0),
+      fen: shownFen(),
+      seconds: clockOf(color),
+    });
   };
-  $('players').innerHTML = player(game.side === 'w' ? 'b' : 'w') + player(game.side);
+  $('rival').innerHTML = seat(game.side === 'w' ? 'b' : 'w');
+  $('self').innerHTML = seat(game.side);
 }
 
 /** Les avis viennent de l'analyse de la partie, ou de l'essai de coups en cours. */
@@ -444,9 +456,9 @@ function drawMovePanel(move, radar) {
   drawActions({
     ...(view.report && { explore: t`Essayer mes coups` }),
     ...(before &&
-      view.evs[move.i + 1].pv.length && { punish: move.text ? t`Voir la punition` : t`Voir la suite` }),
-    ...(before?.pv.length && !isBest && { best: t`Voir le meilleur coup` }),
-    ...(before && move.text && move.mine && { train: t`Rejouer contre l'ordi` }),
+      view.evs[move.i + 1].pv.length && { punish: move.text ? punishText(move) : t`Voir la suite` }),
+    ...(before?.pv.length && !isBest && { best: t`Voir le bon coup` }),
+    ...(before && move.text && move.mine && { train: t`Jouer contre l'ordi` }),
   });
   if (!view.report) {
     $('verdict').innerHTML =
@@ -593,7 +605,7 @@ const ACTIONS = {
   },
   punish: (at) => {
     const move = currentMove();
-    const title = move.text ? t`La punition` : t`La suite`;
+    const title = !move.text ? t`La suite` : move.mine ? t`Comment il te punit` : t`Comment en profiter`;
     showLine({ title, fen: move.after, evaluation: view.evs[move.i + 1] }, at);
   },
   train: () => {

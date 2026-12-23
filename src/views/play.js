@@ -23,11 +23,14 @@ import { repliesSeen } from '../insights.js';
 import { nudgeHtml, radarHtml, radarOf } from '../radar.js';
 import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
+import { drawClock, seatHtml } from './seats.js';
 import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
 const COUNTED_PLIES = 20; // une partie plus courte, sauf mat, ne change pas le niveau
+const CLOCKS = [0, 3, 5, 10]; // minutes par joueur ; 0 : sans pendule
+const TICK = 100; // ms
 const FAMILIAR = 0.85; // part des premiers coups repris des vrais adversaires
 
 /**
@@ -39,6 +42,8 @@ const FAMILIAR = 0.85; // part des premiers coups repris des vrais adversaires
  *   isHelped  un coup a été annulé ou un indice demandé
  *   previous  réglage d'avant la fin de partie, pour revenir en arrière si l'on annule le dernier coup
  *   saved     partie enregistrée, prête à être analysée
+ *   clock     { base, w, b } : temps de départ et temps restants, en ms ; null sans pendule
+ *   times     avec une pendule, temps restant (en secondes) de celui qui vient de jouer, coup par coup
  */
 let table = null;
 let strength = null; // { level, auto, losses } une fois réglé, sinon déduit du classement
@@ -47,6 +52,7 @@ let note = '';
 let arrow = null;
 let back = 0; // coups remontés avec ◀
 let revealed = ''; // position dont la menace a été demandée
+let minutes = 0; // pendule choisie pour la prochaine partie
 let aside = null; // partie laissée en plan pour en commencer une autre, voir setAside
 
 /** Niveau équivalent au classement de l'utilisateur, ou null s'il est inconnu. */
@@ -76,6 +82,8 @@ function createTable({
   name = '',
   exercise = null,
   isHelped = false,
+  clock = null,
+  times = [],
   ucis = [],
 }) {
   const chess = new Chess(fen);
@@ -89,6 +97,8 @@ function createTable({
     name,
     exercise,
     isHelped,
+    clock: clock && { ...clock },
+    times: [...times],
     result: null,
     saved: null,
     previous: null,
@@ -131,8 +141,10 @@ export async function openPlay() {
 /** De quoi reprendre la partie en cours, ou null si elle est finie. */
 function unfinished() {
   if (!table || table.result) return null;
-  const { chess, start, side, level, book, name, exercise, isHelped } = table;
+  const { chess, start, side, level, book, name, exercise, isHelped, clock, times } = table;
   return {
+    clock,
+    times,
     fen: start,
     side,
     force: level,
@@ -143,6 +155,8 @@ function unfinished() {
     ucis: chess.history({ verbose: true }).map((m) => m.lan),
   };
 }
+
+const computerName = () => t`Ordinateur (niveau ${table.level})`;
 
 const save = () => storage.set('jeu', unfinished());
 
@@ -166,6 +180,86 @@ async function resume() {
   save();
   show();
   opponentTurn();
+}
+
+// ---------- Pendule ----------
+
+let ticking = 0;
+let lastTick = 0;
+
+const freshClock = (base) => (base ? { base, w: base, b: base } : null);
+
+/** Elle part après le premier coup de chacun, et s'arrête dès que la partie n'est plus à l'écran. */
+const isClockRunning = () =>
+  Boolean(table?.clock) &&
+  !table.result &&
+  table.times.length > 1 &&
+  state.view === 'play' &&
+  !document.hidden &&
+  !free.isOpen;
+
+function startClock() {
+  clearInterval(ticking);
+  if (!table?.clock || table.result) return;
+  lastTick = Date.now();
+  ticking = setInterval(tick, TICK);
+}
+
+function tick() {
+  if (!table?.clock || table.result) return clearInterval(ticking);
+  const now = Date.now();
+  const spent = Math.min(1000, now - lastTick); // l'appli a pu être figée en arrière-plan
+  lastTick = now;
+  if (!isClockRunning()) return;
+  const { clock, chess } = table;
+  const color = chess.turn();
+  clock[color] = Math.max(0, clock[color] - spent);
+  drawClocks();
+  if (!clock[color]) runOut(color);
+}
+
+function drawClocks() {
+  const { clock, chess, side } = table;
+  if (!clock) return;
+  for (const [id, color] of [
+    ['pSelf', side],
+    ['pRival', side === 'w' ? 'b' : 'w'],
+  ])
+    drawClock($(id), clock[color] / 1000, isClockRunning() && chess.turn() === color);
+}
+
+/** Temps écoulé : perdu, sauf si l'autre n'a plus que son roi. */
+function runOut(color) {
+  const winner = color === 'w' ? 'b' : 'w';
+  const men = table.chess
+    .board()
+    .flat()
+    .filter((piece) => piece?.color === winner);
+  finish(men.length === 1 ? 'draw' : color === table.side ? 'loss' : 'win', 'temps');
+}
+
+/** Note le temps de celui qui vient de jouer, pour l'analyse. */
+function stamp(color) {
+  if (table.clock) table.times.push(table.clock[color] / 1000);
+}
+
+/** Après un coup annulé, chacun retrouve le temps qu'il avait. */
+function rewindClock() {
+  const { clock, chess, times } = table;
+  if (!clock) return;
+  times.length = chess.history().length;
+  clock.w = clock.b = clock.base;
+  times.forEach((seconds, i) => (clock[i % 2 ? 'b' : 'w'] = seconds * 1000));
+  startClock();
+}
+
+/** ms de réflexion de l'ordinateur : avec une pendule, il prend son temps, sans jamais le perdre bêtement. */
+function thinkingTime() {
+  const { clock, side, times } = table;
+  if (!clock) return MIN_THINKING;
+  const left = clock[side === 'w' ? 'b' : 'w'];
+  if (times.length < 8 || left < clock.base / 10) return MIN_THINKING;
+  return (clock.base / 100) * (0.3 + 1.5 * Math.random());
 }
 
 function clearHints() {
@@ -201,15 +295,15 @@ async function opponentTurn() {
   const { chess } = table;
   draw();
   try {
-    const pause = new Promise((resolve) => setTimeout(resolve, MIN_THINKING));
+    const pause = new Promise((resolve) => setTimeout(resolve, thinkingTime()));
     const move =
       bookMove() || (await familiarMove()) || fromUci(await opponentMove(chess.fen(), table.level));
     await pause;
     if (my !== token) return;
     chess.move(move);
+    stamp(chess.turn() === 'w' ? 'b' : 'w');
     back = 0;
     save();
-    react('move');
     if (!checkEnd()) draw();
   } catch (error) {
     if (my !== token) return;
@@ -223,7 +317,7 @@ function playMove(move) {
   back = 0;
   const played = table.chess.move(move);
   const { san } = played;
-  react('move');
+  stamp(played.color);
   clearHints();
   if (expected && san !== expected) {
     note = t`Dans l'ouverture conseillée, le coup est ${spoken(expected)}. Tu peux annuler, ou continuer librement.`;
@@ -281,6 +375,7 @@ function undo() {
   back = 0;
   if (chess.turn() === side) chess.undo(); // la réponse de l'ordinateur
   chess.undo();
+  rewindClock();
   save();
   draw();
   opponentTurn();
@@ -308,7 +403,7 @@ async function showHint() {
 // ---------- Fin de partie ----------
 
 /** Fins gardées sous forme de code, à dire dans la langue de l'appli. */
-const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat` };
+const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat`, temps: t`temps écoulé` };
 
 function drawReason(chess) {
   if (chess.isStalemate()) return 'pat';
@@ -348,7 +443,8 @@ function finish(outcome, reason) {
 function adjustLevel(outcome, reason) {
   const { chess, start, isHelped } = table;
   const before = { ...currentStrength(), level: table.level };
-  const counts = start === START_FEN && (reason === 'mat' || chess.history().length >= COUNTED_PLIES);
+  const counts =
+    start === START_FEN && (['mat', 'temps'].includes(reason) || chess.history().length >= COUNTED_PLIES);
   if (!before.auto || !counts) return '';
   const after = adjust(before, outcome, isHelped);
   table.previous = before;
@@ -359,10 +455,23 @@ function adjustLevel(outcome, reason) {
   return outcome === 'win' ? t`Bravo, tu bats le niveau maximum !` : '';
 }
 
+/** « 04:58.5 », comme chess.com l'écrit. */
+const clockOf = (seconds) => {
+  const tenths = Math.floor(seconds * 10);
+  const [minutes, rest] = [Math.floor(tenths / 600), (tenths % 600) / 10];
+  return `${String(minutes).padStart(2, '0')}:${rest.toFixed(1).padStart(4, '0')}`;
+};
+
 /** Donne à la partie la même forme qu'une partie chess.com, pour l'analyser avec le même écran. */
 function toGame(outcome, reason) {
-  const { chess, side, name } = table;
-  const computer = t`Ordinateur (niveau ${table.level})`;
+  const { chess: played, start, side, name, times } = table;
+  // Une copie, avec le temps restant après chaque coup : c'est ce que lit l'analyse.
+  const chess = new Chess(start);
+  played.history({ verbose: true }).forEach((move, i) => {
+    chess.move(move.san);
+    if (times[i] != null) chess.setComment(`[%clk 0:${clockOf(times[i])}]`);
+  });
+  const computer = computerName();
   const [white, black] = side === 'w' ? [player(), computer] : [computer, player()];
   const whiteWins = (outcome === 'win') === (side === 'w');
   chess.setHeader('White', white);
@@ -438,6 +547,7 @@ function show() {
     drawHistory();
     drawSetup();
   }
+  startClock();
   draw();
 }
 
@@ -462,6 +572,10 @@ function drawSetup() {
   const { level, auto } = currentStrength();
   $('sLevel').innerHTML = stepper(level);
   $('sAuto').setAttribute('aria-checked', auto);
+  $('sClock').innerHTML = CLOCKS.map(
+    (value) =>
+      `<button data-minutes="${value}" aria-pressed="${value === minutes}">${value ? t`${value} min` : t`Sans`}</button>`,
+  ).join('');
 }
 
 /** Change le niveau, tout de suite si une partie est en cours. */
@@ -509,8 +623,19 @@ function draw() {
   const isSecret = !result && !back && revealed !== fen;
   $('pDanger').hidden = !radar.dangers.length;
   $('pDanger').innerHTML = isSecret ? nudgeHtml() : radarHtml(radar, draw);
+  const computer = side === 'w' ? 'b' : 'w';
+  const seat = (color) => ({
+    color,
+    start: table.start,
+    fen,
+    seconds: table.clock && table.clock[color] / 1000,
+  });
+  $('pRival').innerHTML = seatHtml({ ...seat(computer), name: computerName(), isComputer: true });
+  $('pSelf').innerHTML = seatHtml({ ...seat(side), name: player() });
+  drawClocks();
   drawBoard({
     element: $('pBoard'),
+    isQuick: true,
     fen,
     last,
     arrows: isSecret ? hints : radar.arrows,
@@ -527,7 +652,8 @@ function draw() {
   $('pState').textContent = statusText();
   $('pNote').textContent = note;
   $('pNote').hidden = !note;
-  $('pInfo').textContent = [t`Ordinateur niveau ${table.level}`, name].filter(Boolean).join(', ');
+  $('pInfo').textContent = name;
+  $('pInfo').hidden = !name;
   $('pMoves').innerHTML = history
     .map((move, i) => {
       const number = move.before.split(' ')[5];
@@ -541,6 +667,7 @@ function draw() {
   $('pReview').hidden = !saved;
   $('pTry').disabled = !result && !isMyTurn();
   $('pAgain').hidden = !result || !table.exercise;
+  $('pRematch').hidden = !result || Boolean(table.exercise);
   $('pLevel').hidden = Boolean(table.exercise);
   $('pLevel').innerHTML = stepper(table.level);
 }
@@ -585,7 +712,14 @@ export async function initPlayView() {
     const side = ['w', 'b', Math.random() < 0.5 ? 'w' : 'b'][
       +$('sSide').querySelector('[aria-pressed=true]').dataset.i
     ];
-    startTraining({ side });
+    startTraining({ side, clock: freshClock(minutes * 60_000) });
+  };
+  $('sClock').onclick = (event) => {
+    const { minutes: chosen } = event.target.closest('button')?.dataset || {};
+    if (chosen == null) return;
+    minutes = +chosen;
+    storage.set('pendule', minutes);
+    drawSetup();
   };
   $('oRows').onclick = openRow;
   const browse = (step) => {
@@ -620,6 +754,18 @@ export async function initPlayView() {
     const { start, side, level, name, exercise } = table;
     startTraining({ fen: start, side, level, name, exercise });
   };
+  // Une revanche se joue avec l'autre couleur, sauf si l'on travaille une ouverture ou une position.
+  $('pRematch').onclick = () => {
+    const { start, side, name, book, clock } = table;
+    const isPlain = start === START_FEN && !book;
+    startTraining({
+      ...(start !== START_FEN && { fen: start }),
+      ...(book && { book }),
+      side: isPlain ? (side === 'w' ? 'b' : 'w') : side,
+      name,
+      clock: freshClock(clock?.base),
+    });
+  };
   $('pReview').onclick = () => (location.hash = `g-${table.saved.id}`);
   $('sResume').onclick = $('pResume').onclick = resume;
   $('pNew').onclick = async () => {
@@ -630,6 +776,7 @@ export async function initPlayView() {
     show();
   };
 
+  minutes = (await storage.get('pendule')) || 0;
   strength = (await storage.get('force')) || null;
   drawSetup();
 }

@@ -719,7 +719,7 @@ button.step .i {
   margin-top: 26px;
 }
 #mode {
-  margin: 10px var(--gap);
+  margin: 8px var(--gap) 4px;
 }
 .legend {
   display: flex;
@@ -785,6 +785,55 @@ button.step .i {
   background: none;
   border: 4px solid #1d1517;
 }
+/* Une pièce qu'on fait glisser : elle suit le doigt, sa case d'origine reste en transparence */
+.bd .grab {
+  cursor: grab;
+  touch-action: none;
+}
+.bd .held svg {
+  opacity: 0.3;
+}
+.bd .over {
+  box-shadow: inset 0 0 0 4px #ffffffd9;
+}
+.ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 20;
+  pointer-events: none;
+  will-change: transform;
+}
+/* Note du coup, en pastille sur sa case */
+.bd .grade {
+  position: absolute;
+  z-index: 3;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 42%;
+  max-width: 24px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4c8f3a;
+  box-shadow: 0 1px 2px #0006;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.bd .grade.inacc {
+  background: #b87a00;
+}
+.bd .grade.mistake {
+  background: #d9641e;
+}
+.bd .grade.blunder {
+  background: #cf2f27;
+}
+.mini .grade {
+  display: none;
+}
 .bd .chk {
   box-shadow: inset 0 0 0 5px #ff3b30;
 }
@@ -820,41 +869,83 @@ button.step .i {
 }
 
 /* ---------- 7. Partie analysée ---------- */
-.pl {
+/* Les joueurs, au-dessus et en dessous de l'échiquier */
+.seat {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  min-height: 26px;
-  padding: 0 var(--gap);
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
   font-size: 14px;
 }
-.pl span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+.seat .face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--mut);
+  border-radius: 6px;
+  background: #fff;
+  color: #2b2926;
 }
-.pl b {
+.seat .face.b {
+  background: #2b2926;
+  color: #fff;
+}
+.seat .face .i {
+  width: 18px;
+  height: 18px;
+}
+.seat .id {
   overflow: hidden;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Couleur des pièces de chaque joueur. */
-.pl i {
+.seat .taken {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+}
+.seat .taken svg {
+  width: 17px;
+  height: 17px;
+  margin-inline-end: -8px;
+}
+/* Un liseré clair : les pièces noires se voient aussi sur fond sombre */
+.seat .taken svg {
+  filter: drop-shadow(0 0 0.8px #fff) drop-shadow(0 0 0.8px #fffa);
+}
+.seat .taken .gap {
+  margin-inline-start: 5px;
+}
+.seat .taken em {
+  margin-inline-start: 13px;
+  color: var(--mut);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.seat time {
   flex: none;
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid var(--mut);
-  border-radius: 50%;
-  background: #fff;
-}
-.pl i.b {
-  background: #16283c;
-}
-.pl time {
+  min-width: 62px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--mut);
+  font-size: 17px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: center;
+}
+.seat time.run {
+  background: var(--ink);
+  color: var(--bg);
+}
+.seat time.low {
+  background: #c33a32;
+  color: #fff;
 }
 /* Barre des chances de gagner : Blancs à gauche, Noirs à droite */
 .chances {
@@ -1019,9 +1110,12 @@ p + .steps {
   background: var(--brand-soft);
 }
 
-/* Très petit écran : les boutons passent avant les noms et les pendules. */
-@media (max-height: 640px) {
-  .pl {
+/* Très petit écran : dans une partie analysée, les boutons passent avant les noms et les pendules. */
+@media (max-height: 700px) {
+  .seat {
+    height: 30px;
+  }
+  #game .seat {
     display: none;
   }
 }
@@ -1031,12 +1125,26 @@ p + .steps {
 #game.focus #mode,
 #game:not(.focus) #tools,
 #game.focus #acts,
-.focus .pl {
+.focus .seat {
   display: none;
 }
 .acts {
   margin: 0;
   padding: 4px var(--gap) 8px;
+}
+/* Tout doit tenir sous l'échiquier d'une partie, sans défiler */
+#game :is(.jumps, .acts) button {
+  min-height: 42px;
+  padding: 4px 6px;
+}
+#game .movebar {
+  padding-block: 6px;
+}
+#game .movebar button {
+  min-height: 44px;
+}
+#game .seat {
+  height: 30px;
 }
 /* Boutons d'un essai : une icône et un mot, puis l'interrupteur « Adversaire : Moi / L'ordi ». */
 .tools {
@@ -1074,25 +1182,34 @@ p + .steps {
 .who {
   display: flex;
   flex: 1 0 100%;
+  gap: 8px;
+}
+.who > div {
+  display: flex;
+  flex: 1;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  min-width: 0;
+  padding: 3px;
   border-radius: 14px;
   background: var(--soft);
 }
-.who > span {
-  flex: 1;
-  padding-inline-start: 8px;
-  font-weight: 700;
+.who .pc {
+  flex: none;
+  width: 30px;
+  height: 34px;
 }
 .who button {
-  flex: 1.2;
-  gap: 8px;
-  min-height: 44px;
-  padding: 4px 8px;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 3px 2px;
   border: 0;
   border-radius: 11px;
   background: none;
+  font-size: 13px;
+  line-height: 1.1;
 }
 .who [aria-pressed='true'] {
   background: var(--brand);
@@ -1103,13 +1220,11 @@ p + .steps {
   margin-top: 12px;
 }
 @media (max-width: 360px) {
-  .who > span {
-    padding-inline-start: 4px;
-    font-size: 14px;
+  .who {
+    gap: 5px;
   }
-  .who button {
-    gap: 4px;
-    padding: 4px;
+  .who .pc {
+    width: 24px;
   }
 }
 /* L'ordinateur réfléchit ou joue : son dessin bouge. */

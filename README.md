@@ -39,7 +39,7 @@ GitHub Pages publie la branche `main` en une à deux minutes. Les téléphones p
 | la traduction arabe                   | `src/i18n/ar.js`                              |
 | les piques en darija                  | `src/fun.js`                                  |
 | un écran                              | `src/views/`                                  |
-| les couleurs, les boutons             | `themes/recre/theme.css`, puis `style.css`    |
+| les couleurs, les boutons             | `themes/club/theme.css`, puis `style.css`     |
 
 L'organisation du code, les données et les règles à respecter sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -50,4 +50,4 @@ L'organisation du code, les données et les règles à respecter sont dans [docs
 - Stockfish.js 18 : GPLv3 (`vendor/stockfish/LICENSE.txt`, sources : https://github.com/nmrugg/stockfish.js)
 - chess.js : BSD-2 (`vendor/chess.LICENSE.txt`)
 - Police Nunito (`themes/recre/nunito.woff2`) : SIL Open Font License 1.1 (`themes/recre/nunito.LICENSE.txt`)
-- Pièces de Cburnett (`vendor/pieces.svg`, reprises dans `themes/recre/hero.svg`) : CC BY-SA 3.0
+- Pièces de Cburnett (`vendor/pieces.svg`, reprises dans les `hero.svg` de `themes/`) : CC BY-SA 3.0

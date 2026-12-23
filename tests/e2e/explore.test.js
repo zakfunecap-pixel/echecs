@@ -54,8 +54,8 @@ test('« Adversaire : moi » : l’ordinateur ne joue plus aucun coup de lui-mê
     assert.equal(await position(), before, 'un coup a été joué tout seul');
   };
 
-  await tool('me');
-  await page.waitForSelector('.demo [data-act=me][aria-pressed=true]');
+  await tool('b-me');
+  await page.waitForSelector('.demo [data-act=b-me][aria-pressed=true]');
   await app.tap('.demo .bd', 'd2', 'd4'); // le coup de la variante : l'adversaire ne la suit pas tout seul
   await app.waitText('.demo .mv', /Pion d4[\s\S]*Joue pour l'adversaire : les Noirs/);
   await isStill();
@@ -67,7 +67,7 @@ test('« Adversaire : moi » : l’ordinateur ne joue plus aucun coup de lui-mê
   await app.waitText('.demo .mv', /^\s*2\.[\s\S]*Meilleur coup[\s\S]*Joue pour l'adversaire/);
   await isStill();
 
-  await tool('computer'); // l'ordinateur prend les pièces adverses, et seulement elles
+  await tool('b-computer'); // l'ordinateur prend les pièces adverses, et seulement elles
   await app.waitText('.demo .mv', /L'ordinateur répond[\s\S]*À toi/);
   await isStill();
   assert.deepEqual(app.errors, []);
@@ -85,7 +85,7 @@ test('pause, « Moi », un coup, lecture : la suite repart de la position affich
   await app.waitText('.demo .mv', /^\s*2\. /);
   await page.click(play);
   await page.waitForSelector(`${play}[aria-pressed=false]`);
-  await page.click('.demo [data-act=me]');
+  await page.click('.demo [data-act=b-me]');
   if (/^\s*2\. Pion c4/.test(await app.text('.demo .mv'))) await page.click('.demo [data-n=next]');
   const paused = await number();
   await app.tap('.demo .bd', 'a2', 'a3'); // hors de la variante
@@ -100,9 +100,9 @@ test('pause, « Moi », un coup, lecture : la suite repart de la position affich
   assert.ok(Math.max(...seen) > paused + 1, 'la suite avance');
 
   // « L'ordi » pendant la lecture ne l'arrête pas ; « Moi » reprend la main sur la position affichée.
-  await page.click('.demo [data-act=computer]');
+  await page.click('.demo [data-act=b-computer]');
   assert.ok(await page.locator(`${play}[aria-pressed=true]`).count());
-  await page.click('.demo [data-act=me]');
+  await page.click('.demo [data-act=b-me]');
   await page.waitForSelector(`${play}[aria-pressed=false]`);
   assert.ok((await number()) > paused);
 
@@ -125,10 +125,10 @@ test('« Moi », un coup, puis « L’ordi » : il répond à ce coup, sans reve
   await page.click('.demo [data-n=play]');
   await app.waitText('.demo .mv', /^\s*1\. Pion d5/);
   await page.click('.demo [data-n=play]');
-  await page.click('.demo [data-act=me]');
+  await page.click('.demo [data-act=b-me]');
   await app.tap('.demo .bd', 'a2', 'a3');
   await app.waitText('.demo .mv', /2\. Pion a3 (Très bon|Bon|Impr|Err|Gaf)/);
-  await page.click('.demo [data-act=computer]');
+  await page.click('.demo [data-act=b-computer]');
   await app.waitText('.demo .mv', /2\. Pion a3[\s\S]*L'ordinateur répond[\s\S]*À toi/);
   await page.waitForTimeout(1500);
   await app.waitText('.demo .mv', /2\. Pion a3[\s\S]*L'ordinateur répond[\s\S]*À toi/);
@@ -185,13 +185,13 @@ test('le choix « Moi » ou « L’ordi » est gardé sur l’échiquier libre',
   const { page } = app;
   await app.waitText('#info', /vérifié/);
   await app.go('libre');
-  await page.waitForSelector('.demo [data-act=me][aria-pressed=true]');
+  await page.waitForSelector('.demo [data-act=b-me][aria-pressed=true]');
   await app.tap('.demo .bd', 'e2', 'e4');
   await app.waitText('.demo .mv', /Pion e4[\s\S]*Aux Noirs de jouer/);
-  await page.click('.demo [data-act=computer]'); // les pièces du haut répondent
+  await page.click('.demo [data-act=b-computer]'); // les pièces du haut répondent
   await app.waitText('.demo .mv', /^\s*1\.[\s\S]*L'ordinateur répond[\s\S]*À toi/);
   await page.reload();
-  await page.waitForSelector('.demo [data-act=computer][aria-pressed=true]');
+  await page.waitForSelector('.demo [data-act=b-computer][aria-pressed=true]');
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -228,7 +228,7 @@ test('échiquier libre : à deux sans aide, gardé après fermeture, puis contre
   await app.waitText('#page', /Pion e5[\s\S]*Aux Blancs de jouer/);
   await page.click('[data-act=alone]');
   await page.waitForSelector('.demo .chances:not([hidden])');
-  await page.click('.demo [data-act=computer]');
+  await page.click('.demo [data-act=b-computer]');
   await page.click('.demo [data-n=play]'); // l'ordinateur joue les meilleurs coups des deux camps
   await page.waitForSelector('.demo [data-n=play][aria-pressed=true]');
   await page.waitForFunction(
@@ -332,6 +332,76 @@ test('contre l’ordinateur, essayer un coup ne change pas la partie', async () 
   await page.click('#pTools [data-act=quit]');
   assert.equal(await app.text('#pMoves'), moves);
   await app.waitText('#pState', /À toi/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('sur « Moi », la lecture montre la solution puis rend la main ; un nouvel appui continue', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await app.go('variante-gambit-dame/0');
+  const play = '.demo [data-n=play]';
+  await page.click('.demo [data-act=b-me]');
+  await page.click('.demo [data-n=last]');
+  const end = await app.text('.demo .mv strong');
+  await page.click('.demo [data-n=prev]');
+  await page.click('.demo [data-n=prev]');
+  await page.click(play);
+  await page.waitForSelector(`${play}[aria-pressed=true]`);
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  assert.equal(await app.text('.demo .mv strong'), end, 'arrêt au dernier coup de la variante');
+  await page.waitForTimeout(2500);
+  assert.equal(await app.text('.demo .mv strong'), end, 'personne ne joue tout seul');
+  await page.click(play);
+  await app.waitText('.demo .mv', /La suite, avec les meilleurs coups/);
+  const first = await app.text('.demo .mv strong');
+  await page.waitForFunction((seen) => document.querySelector('.demo .mv strong').innerText !== seen, first);
+  assert.ok(await page.locator(`${play}[aria-pressed=true]`).count(), 'la suite continue');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('« Moi » ou « L’ordi » pour chaque couleur : les quatre réglages, avec lecture et pause', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await app.waitText('#info', /vérifié/);
+  await app.go('libre');
+  const play = '.demo [data-n=play]';
+  const pick = (act) => page.click(`.demo [data-act=${act}]`);
+  const isOn = (act) => page.waitForSelector(`.demo [data-act=${act}][aria-pressed=true]`);
+  await isOn('w-me'); // les deux à l'utilisateur au départ
+  await isOn('b-me');
+
+  await pick('w-computer'); // l'ordinateur a les Blancs : il commence, puis attend
+  await app.waitText('.demo .mv', /^\s*1\. [\s\S]*L'ordinateur répond[\s\S]*À toi/);
+  await app.tap('.demo .bd', 'a7', 'a6');
+  await app.waitText('.demo .mv', /^\s*1\. Pion a6[\s\S]*L'ordinateur répond[\s\S]*À toi/);
+
+  await pick('b-computer'); // les deux : la partie se déroule seule, pause l'arrête
+  await page.waitForSelector(`${play}[aria-pressed=true]`);
+  await app.waitText('.demo .mv', /^\s*[4-9]\. /);
+  await page.click(play);
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  const paused = await app.text('.demo .mv strong');
+  await page.waitForTimeout(2500);
+  assert.equal(await app.text('.demo .mv strong'), paused, 'rien ne bouge en pause');
+
+  await page.reload(); // gardé, et toujours en pause
+  await isOn('w-computer');
+  await isOn('b-computer');
+  assert.equal(await app.text('.demo .mv strong'), paused);
+  await page.click(play);
+  await page.waitForSelector(`${play}[aria-pressed=true]`);
+
+  await pick('w-me'); // reprendre une couleur : l'autre reste à l'ordinateur
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  await isOn('b-computer');
+  await pick('b-me');
+  await page.waitForTimeout(500);
+  const free = await app.text('.demo .mv strong');
+  await page.waitForTimeout(2500);
+  assert.equal(await app.text('.demo .mv strong'), free);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

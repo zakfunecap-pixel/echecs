@@ -156,7 +156,7 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   assert.ok(Math.abs(gap) < 2, `boutons à ${gap}px`);
   await step('play'); // pause
   await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
-  await page.click('#tools [data-act=me]');
+  await page.click('#tools [data-act=b-me]');
   await step('first');
   await app.tap('#board', 'h5', 'f3'); // son propre coup, noté
   await app.waitText('#verdict', /Dame f3 (Très bon|Bon|Impr|Err|Gaf)/);

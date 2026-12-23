@@ -1,6 +1,7 @@
 // Adversaires : la liste, du plus joué au moins joué, puis la fiche de chacun.
 import { pendingFor, restartBackground } from '../background.js';
 import { drawBoard } from '../board.js';
+import { plies, review } from '../chess/analysis.js';
 import { GROUP_NAME } from '../chess/mistakes.js';
 import { OPENINGS } from '../chess/openings.js';
 import { planAgainst, scout } from '../chess/scouting.js';
@@ -98,6 +99,20 @@ function openingRows(myOpenings) {
     : '';
 }
 
+const SLICE = 24; // ms de calcul d'affilée : au-delà, l'écran ne répondrait plus
+
+/** Relit d'avance les parties analysées, en laissant l'écran respirer. Le résultat reste en mémoire. */
+async function readAhead(list) {
+  let since = performance.now();
+  for (const game of list) {
+    const analysis = analyses.get(game.id);
+    if (analysis) review(game, plies(game), analysis.evs);
+    if (performance.now() - since < SLICE) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    since = performance.now();
+  }
+}
+
 /** @param {string} name pseudo de l'adversaire */
 export async function drawOpponent(name) {
   if (duelFilters.opponent !== name) Object.assign(duelFilters, { opponent: name, period: '', shown: PAGE });
@@ -109,6 +124,7 @@ export async function drawOpponent(name) {
   }
   const isFollowed = followedRivals().includes(name);
   const others = rivalGames.get(name) || [];
+  await readAhead([...duels, ...others]);
   const portrait = scout(name, duels, others, analyses);
   const { attack, defend } = planAgainst(portrait);
   const pending = pendingFor(name).length;

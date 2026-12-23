@@ -54,11 +54,11 @@ export const readable = (text) =>
     .replace(/(?:\d*…|\d+\. )((?:[a-h]x)?[a-h][1-8])\+?/g, (_, move) => spoken(move))
     .replace(/(?<![\p{L}\d])([a-h]x[a-h][1-8])\+?/gu, (_, move) => spoken(move));
 
-/** Texte et couleur de chaque note de coup, et signe d'usage dans la liste des coups. */
+/** Texte et couleur de chaque note de coup, signe d'usage dans la liste des coups, et pastille sur l'échiquier. */
 export const KIND = {
-  best: { text: t`Très bon coup`, color: 'good', mark: '' },
-  ok: { text: t`Bon coup`, color: 'good', mark: '' },
-  inacc: { text: t`Imprécision`, color: 'mid', mark: '?!' },
-  mistake: { text: t`Erreur`, color: 'bad', mark: '?' },
-  blunder: { text: t`Gaffe`, color: 'bad', mark: '??' },
+  best: { text: t`Très bon coup`, color: 'good', mark: '', badge: '★' },
+  ok: { text: t`Bon coup`, color: 'good', mark: '', badge: '✓' },
+  inacc: { text: t`Imprécision`, color: 'mid', mark: '?!', badge: '?!' },
+  mistake: { text: t`Erreur`, color: 'bad', mark: '?', badge: '?' },
+  blunder: { text: t`Gaffe`, color: 'bad', mark: '??', badge: '??' },
 };

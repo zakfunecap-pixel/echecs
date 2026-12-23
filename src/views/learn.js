@@ -375,7 +375,7 @@ export function lineViewer({
   const knownIn = ({ known, isNeutral }) => (isNeutral ? 0 : known);
 
   function textOf(last, isTheirs, arrows) {
-    const { index, isOver, autoReply } = line;
+    const { index, isOver, computer } = line;
     const known = knownIn(line);
     if (known && !last)
       return t`Touche ⏯ pour dérouler les coups, ▶ pour aller un par un, ou joue toi-même.`;
@@ -391,8 +391,8 @@ export function lineViewer({
       last?.isGiven &&
         index === known &&
         !isOver &&
-        (autoReply ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
-      last && (last.by !== 'line' || isOver || !autoReply) && note && `<strong>${esc(note)}</strong>`,
+        (computer ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
+      last && (last.by !== 'line' || isOver || !computer) && note && `<strong>${esc(note)}</strong>`,
       arrowLegend(arrows),
     ];
     return parts.filter(Boolean).join(' ');

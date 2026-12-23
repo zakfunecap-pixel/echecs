@@ -8,7 +8,7 @@ import { startTraining } from './play.js';
 /** Adresse de l'échiquier libre à partir d'une position. */
 export const freeHash = (fen) => `libre-${fen.replaceAll(' ', '_')}`;
 
-/** Ce qui est gardé d'une fois à l'autre. `computer` : camp joué par l'ordinateur, '' si l'on joue les deux. */
+/** Ce qui est gardé d'une fois à l'autre. `computer` : couleurs jouées par l'ordinateur, '' si l'on joue les deux. */
 const FRESH = { start: START_FEN, ucis: [], index: 0, isAlone: true, isFlipped: false, computer: '' };
 let board = null;
 
@@ -30,14 +30,14 @@ export async function drawFree(key) {
   }
   const bottom = () => (board.isFlipped ? 'b' : 'w');
   const other = (camp) => (camp === 'w' ? 'b' : 'w');
-  const mine = () => (board.computer ? other(board.computer) : bottom());
+  const mine = () => (board.computer.length === 1 ? other(board.computer) : bottom());
   const viewer = lineViewer({
     fen: board.start,
     side: mine(),
     isFlipped: () => board.isFlipped,
     setup: {
       isNeutral: true,
-      autoReply: isAlone && Boolean(board.computer),
+      computer: isAlone ? board.computer : '',
       isGraded: isAlone,
       moves,
       past: moves.length,
@@ -47,7 +47,7 @@ export async function drawFree(key) {
     onDraw: (line) => {
       board.ucis = line.withoutPlans().map(({ uci }) => uci);
       board.index = line.index;
-      if (isAlone) board.computer = line.autoReply ? other(line.side) : '';
+      if (isAlone) board.computer = line.computer;
       save();
     },
   });

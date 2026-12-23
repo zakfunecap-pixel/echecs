@@ -9,6 +9,7 @@
 //   jeu            partie en cours contre l'ordinateur
 //   niveau         ancien réglage du niveau (0 à 4), plus utilisé
 //   force          niveau de l'ordinateur : { level, auto, losses }, voir chess/opponent.js
+//   pendule        minutes par joueur contre l'ordinateur, 0 sans pendule
 //   conseil        dernier groupe d'erreurs conseillé
 //   rev/<exercice> révision espacée, voir progress.js
 //   activite       exercices par jour, voir activity.js
