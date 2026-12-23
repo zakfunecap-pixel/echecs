@@ -49,3 +49,19 @@ test('suit la solution d’un problème jusqu’au mat, sans danger inventé', a
     /Tour a8 : échec et mat\.\nRésultat : L'idée : tu forces le mat en 2 coups\. Idée\./,
   );
 });
+
+test('commence par ce qui n’allait pas dans la partie', async () => {
+  // Dame h5 et fou c4, le mat en f7 ; dans la partie, dame prend e5.
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1';
+  const steps = await explainWhy({
+    fen,
+    played: 'h5e5',
+    analyse: async (position) => {
+      if (position === fen) return { mate: 1, best: 'h5f7', pv: ['h5f7'] };
+      return { cp: -900, best: 'c6e5', pv: ['c6e5'] };
+    },
+  });
+  assert.equal(steps[0].title, 'Ton coup dans la partie');
+  assert.equal(steps[1].last.san, 'Nxe5');
+  assert.ok(steps.some(({ title, isLine }) => title === 'Le bon coup' && isLine));
+});

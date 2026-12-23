@@ -55,6 +55,28 @@ export function sortForPractice(items, idOf, now = Date.now()) {
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
+const RETRY_DELAY = 12 * 3600_000; // un exercice raté revient dans une autre séance, pas tout de suite
+
+/** Un exercice réussi une fois est fait : il n'est plus proposé. */
+export const isDone = (id) => reviewOf(id).level > 0;
+
+/**
+ * Exercices à proposer : jamais ceux déjà réussis, et ceux ratés seulement plus tard. Les nouveaux
+ * passent d'abord, avec un tiers au plus d'exercices à refaire s'il reste assez de nouveaux.
+ */
+export function pickFresh(items, count, now = Date.now()) {
+  const fresh = items.filter(({ id }) => !reviewOf(id).tries);
+  const failed = items
+    .filter(({ id }) => reviewOf(id).tries && !isDone(id) && now - reviewOf(id).last >= RETRY_DELAY)
+    .sort((a, b) => reviewOf(a.id).last - reviewOf(b.id).last);
+  const again = failed.slice(0, Math.max(Math.floor(count / 3), count - fresh.length));
+  return [...fresh.slice(0, count - again.length), ...again];
+}
+
+/** Identifiants déjà essayés qui commencent par `prefix`, sans ce préfixe. */
+export const triedIds = (prefix) =>
+  [...reviews.keys()].filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length));
+
 /** Nombre d'exercices sus dont l'identifiant commence par `prefix`. */
 export const knownCount = (prefix) =>
   [...reviews.keys()].filter((id) => id.startsWith(prefix) && isKnown(id)).length;

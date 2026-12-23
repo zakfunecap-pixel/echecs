@@ -5,7 +5,7 @@ import { plies } from '../chess/analysis.js';
 import { GROUP_HELP, GROUP_NAME, TYPE_NAME } from '../chess/mistakes.js';
 import { LESSONS } from '../chess/themes.js';
 import { STATS } from '../config.js';
-import { isKnown, reviewOf } from '../data/progress.js';
+import { isDone, reviewOf } from '../data/progress.js';
 import { $, esc, formatDate, icon, plural } from '../dom.js';
 import { insights } from '../insights.js';
 import { moveLabel } from '../chess/words.js';
@@ -84,7 +84,7 @@ export async function drawErrorGroup(group) {
   shownGroup = group;
   const { errors } = await insights();
   const list = errors.filter((error) => error.group === group);
-  const known = list.filter((error) => isKnown(errorId(error))).length;
+  const known = list.filter((error) => isDone(errorId(error))).length;
   const types = Object.keys(TYPE_NAME)
     .map((type) => [TYPE_NAME[type], list.filter((error) => error.type === type).length])
     .filter(([, count]) => count);
@@ -115,7 +115,7 @@ export async function drawErrorGroup(group) {
     <p>${esc(GROUP_HELP[group])}</p>
     ${types.length ? `<ul>${types.map(([name, count]) => `<li>${count} fois : pièce ${name}</li>`).join('')}</ul>` : ''}
     <button class="main big" style="margin-top:16px" data-go="seance-erreurs-${group}">M'entraîner sur ces positions</button>
-    ${known ? `<p class="hint" style="margin-top:8px">${known} position${plural(known)} déjà sue${plural(known)}.</p>` : ''}
+    ${known ? `<p class="hint" style="margin-top:8px">${known} position${plural(known)} déjà réussie${plural(known)}, plus proposée${plural(known)}.</p>` : ''}
     ${lessons.length ? '<h2>Leçons pour la corriger</h2>' : ''}
     ${lessons.length ? `<div class="group">${lessons.map(([id, { name, goal }]) => `<button class="row plain" data-go="lecon-${id}"><span><strong>${esc(name)}</strong><small>${esc(goal)}</small></span>${icon('next')}</button>`).join('')}</div>` : ''}
     <h2>${list.length} erreur${plural(list.length)}, les plus récentes d'abord</h2>

@@ -8,14 +8,13 @@ import { fromUci, START_FEN } from '../chess/analysis.js';
 import { search } from '../chess/engine.js';
 import { positionKey } from '../chess/openings.js';
 import { adjust, EXERCISE_LEVEL, hintMove, levelFor, MAX_LEVEL, opponentMove } from '../chess/opponent.js';
-import { repliesFaced } from '../chess/repertoire.js';
 import { mainRating } from '../chess/pace.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
 import { storage } from '../data/storage.js';
 import { $, moveChip, gameRows, openRow, pressOnly, drawSteps, initSteps, stepTo } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
-import { recentGames } from '../insights.js';
+import { repliesSeen } from '../insights.js';
 import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
 
@@ -36,7 +35,6 @@ const FAMILIAR = 0.85; // part des premiers coups repris des vrais adversaires
  */
 let table = null;
 let strength = null; // { level, auto, losses } une fois réglé, sinon déduit du classement
-let faced = null; // coups des vrais adversaires, voir repliesFaced()
 let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 let note = '';
 let arrow = null;
@@ -161,8 +159,7 @@ async function familiarMove() {
   const { chess, start, exercise } = table;
   if (start !== START_FEN || exercise || Math.random() > FAMILIAR) return undefined;
   const fen = chess.fen();
-  faced ||= repliesFaced(recentGames());
-  const moves = (await faced).get(positionKey(fen)) || [];
+  const moves = (await repliesSeen()).get(positionKey(fen)) || [];
   return moves[Math.floor(Math.random() * moves.length)];
 }
 
@@ -468,7 +465,6 @@ export async function initPlayView() {
     drawSetup();
   };
   on('games', () => {
-    faced = null; // de nouvelles parties : de nouveaux débuts à imiter
     if (state.view === 'play' && !table) drawSetup();
   });
   $('sGo').onclick = () => {

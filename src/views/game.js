@@ -15,9 +15,9 @@ import {
 import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
 import { createExploration } from '../chess/explore.js';
-import { explainLine } from '../chess/lines.js';
+import { describeMove, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
-import { $, esc, moveChip, moveChips, OUTCOME, plural, drawSteps, initSteps, stepTo } from '../dom.js';
+import { $, esc, moveChip, OUTCOME, plural, drawSteps, initSteps, stepTo } from '../dom.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
 import { startTraining } from './play.js';
@@ -40,8 +40,7 @@ const PLAY_DELAY = 1100; // ms entre deux coups en lecture automatique
  *   ply                        demi-coup affiché (0 = départ)
  *   mode                       'moves' (coup par coup) ou 'errors' (d'une faute à l'autre, avec la solution)
  *   isPlaying                  la partie se déroule toute seule
- *   variation                  suite du moteur parcourue : { title, fen, evaluation, index } et explainLine()
- *   exploration                essai de coups en cours, voir chess/explore.js
+ *   exploration                essai de coups ou suite du moteur, voir chess/explore.js
  *   closed                     passe à true quand on quitte l'écran
  */
 let view = null;
@@ -65,7 +64,7 @@ export function openGame(game, ply = null) {
     opening: null,
   };
   nameOpening(view);
-  view.variation = view.exploration = view.shownStep = null;
+  view.exploration = null;
 
   const isOnline = /^https:\/\/www\.chess\.com\//.test(game.url);
   $('link').hidden = !isOnline;
@@ -187,69 +186,56 @@ const currentError = () => view.report?.errors.find((move) => move.i + 1 === vie
 const currentMove = () => (view.report ? view.report.moves : view.moves)[view.ply - 1];
 const fenAt = (ply) => (ply ? view.moves[ply - 1].after : view.moves[0]?.before || START_FEN);
 
-/** Position que l'on voit : essai de coups, suite du moteur ou partie. */
+/** Position que l'on voit : essai de coups ou partie. */
 function shownFen() {
-  if (view.exploration) {
-    const { chess, steps } = view.exploration;
-    return view.shownStep === null ? chess.fen() : steps[view.shownStep].before;
-  }
-  if (view.variation) {
-    const { moves, index, fen } = view.variation;
-    return index ? moves[index - 1].after : fen;
-  }
+  if (view.exploration) return view.exploration.fen;
   // Dans « Mes erreurs », on voit la position où il fallait trouver mieux.
   return fenAt(view.mode === 'errors' ? view.ply - 1 : view.ply);
 }
 
 function shownEvaluation() {
-  if (view.exploration) return view.exploration.evaluation(shownFen());
-  if (view.variation) return view.variation.evaluation;
+  if (view.exploration) return view.exploration.evaluation();
   return view.evs?.[view.mode === 'errors' ? view.ply - 1 : view.ply];
 }
 
 const input = createMoveInput($('board'), {
-  position: () => (view.shownStep === null && view.exploration?.chess) || new Chess(shownFen()),
+  position: () => new Chess(shownFen()),
   side: () => {
-    if (!view?.report || (view.exploration?.busy && view.shownStep === null)) return null;
-    const turn = shownFen().split(' ')[1];
-    // Tant que le moteur répond à notre place, on ne joue que ses propres coups.
-    const waitsForReply = view.exploration?.autoReply && turn !== view.game.side;
-    return waitsForReply ? null : turn;
+    if (!view?.report || view.exploration?.status) return null; // le moteur joue ou réfléchit
+    return shownFen().split(' ')[1];
   },
   onMove: (move) => {
     if (!view.exploration) explore(shownFen());
-    // Coup joué depuis une position déjà passée : on repart de là.
-    if (view.shownStep !== null) view.exploration.rewind(view.shownStep);
-    view.shownStep = null;
     view.exploration.play(move);
   },
   redraw: () => draw(),
 });
 
-/** Commence un essai de coups à partir d'une position. */
-function explore(fen) {
+/** Commence un essai de coups à partir d'une position. Options : voir createExploration. */
+function explore(fen, options) {
   stopPlaying();
   stopBackground();
-  input.reset();
-  view.variation = null;
-  view.shownStep = null;
+  leaveSideLine();
   scrollTo(0, 0);
-  view.exploration = createExploration(fen, view.game.side, () => view?.exploration && draw());
+  const target = view;
+  view.exploration = createExploration(
+    fen,
+    view.game.side,
+    () => view === target && view.exploration && draw(),
+    options,
+  );
 }
 
 function leaveSideLine() {
   view.exploration?.stop();
-  view.exploration = view.variation = null;
-  view.shownStep = null;
+  view.exploration = null;
   input.reset();
 }
 
-function showVariation(title, fen, evaluation) {
-  stopPlaying();
-  leaveSideLine();
-  scrollTo(0, 0);
-  view.variation = { title, fen, evaluation, index: 0, ...explainLine(fen, evaluation, view.game.side) };
-  draw();
+/** Déroule toute seule la suite du moteur. Toucher l'échiquier l'arrête, pour jouer autre chose. */
+function showLine(title, fen, evaluation) {
+  explore(fen, { title, evaluation });
+  view.exploration.playLine();
 }
 
 // ---------- Dessin ----------
@@ -257,19 +243,15 @@ function showVariation(title, fen, evaluation) {
 function draw() {
   drawPlayers();
   // Pendant une suite ou un essai, l'échiquier reste à l'écran et le reste de l'analyse s'efface.
-  $('game').classList.toggle('focus', Boolean(view.exploration || view.variation));
+  $('game').classList.toggle('focus', Boolean(view.exploration));
   const flip = view.game.side === 'b';
   if (view.exploration) {
-    const { steps, hint } = view.exploration;
-    const isPast = view.shownStep !== null;
-    const last = isPast ? steps[view.shownStep - 1] : steps.at(-1);
+    const { steps, index, fen } = view.exploration;
+    const last = steps[index - 1];
     const bad = last?.kind === 'mistake' || last?.kind === 'blunder';
-    drawBoard({ fen: shownFen(), last, bad, arrow: isPast ? null : hint, flip });
+    const upcoming = steps[index]?.by === 'line' && { ...steps[index], role: 'plan' };
+    drawBoard({ fen, last, bad, arrow: upcoming || null, flip });
     drawExplorationPanel();
-  } else if (view.variation) {
-    const { moves, index } = view.variation;
-    drawBoard({ fen: shownFen(), last: moves[index - 1], arrow: moves[index], flip });
-    drawVariationPanel();
   } else if (view.mode === 'errors') {
     const move = currentMove();
     const arrows = arrowsFor(move);
@@ -302,7 +284,10 @@ function drawMode() {
   errors.disabled = !count;
   errors.textContent = !report ? 'Analyse…' : count ? `Mes erreurs (${count})` : 'Aucune erreur';
   const at = place();
-  drawSteps($('steps'), { noBack: !at.index, noForward: at.index === at.count });
+  const isAtEnd = at.index === at.count;
+  // Dans un essai, ▶ continue après le dernier coup : le moteur joue le meilleur.
+  const noForward = view.exploration ? isAtEnd && view.exploration.isOver : isAtEnd;
+  drawSteps($('steps'), { noBack: !at.index, noForward, noLast: isAtEnd });
   const [before, play, after] = $('jumps').children;
   before.hidden = after.hidden = !report?.errors.length;
   before.disabled = !errorAt(-1);
@@ -405,77 +390,69 @@ function drawMovePanel(move, arrows) {
     <div class="two">${buttons.join('')}</div>`;
 }
 
-/** Suite conseillée par le moteur, coup par coup. */
-function drawVariationPanel() {
-  const { title, moves, notes, summary, index } = view.variation;
-  const rows = moves.map(
-    (move, i) => `
-      <button data-line="${i + 1}" aria-current="${i === index - 1}">
-        <strong>${esc(moveLabel(move))}</strong> ${esc(notes[i])}
-      </button>`,
-  );
-  $('verdict').innerHTML = `
-    <h2>${title}</h2>
-    <p>${esc(index ? `${moveLabel(moves[index - 1])} : ${notes[index - 1]}` : summary)}</p>
-    <div class="two">
-      <button data-act="explore">Continuer moi-même</button>
-      <button data-act="quit">Revenir à la partie</button>
-    </div>
-    <h3>Toute la suite</h3>
-    ${index ? `<p>${esc(summary)}</p>` : ''}
-    <div class="steps">${rows.join('')}</div>`;
-}
-
-/** Essai de coups : note du dernier coup de l'utilisateur, puis réponse du moteur. */
+/** Essai de coups : avis sur le coup affiché, et boutons sous l'échiquier. */
 function drawExplorationPanel() {
-  const { chess, steps, busy, autoReply, error, side, hint } = view.exploration;
-  const mine = steps.findLast((step) => step.mine || !autoReply);
-  const last = steps.at(-1);
-  let title = 'À toi de jouer';
-  let body = "Touche une pièce, puis sa case d'arrivée. Je te dis si le coup est bon.";
-  if (mine?.kind) {
-    const { text, color } = KIND[mine.kind];
-    title = `${esc(moveLabel(mine))} <span class="${color}">${text}</span>`;
-    const change = `Tes chances passent de ${chance(mine, 'w0')} % à ${chance(mine, 'w1')} %.`;
-    const praise = mine.uci === mine.best ? "C'est le meilleur coup. " : '';
-    body = esc(mine.text || praise + change);
-  } else if (mine) {
-    title = esc(moveLabel(mine));
+  const { steps, index, title: name, status, error, isOver, turn, side } = view.exploration;
+  const step = steps[index - 1];
+  const judged = step?.by === 'reply' ? steps[index - 2] : step; // la réponse ne cache pas l'avis
+  let title = name || 'À toi de jouer';
+  let body = name ? '' : "Touche une pièce, puis sa case d'arrivée. Je te dis si le coup est bon.";
+  if (judged?.kind) {
+    const { text, color } = KIND[judged.kind];
+    title = `${esc(moveLabel(judged))} <span class="${color}">${text}</span>`;
+    const change = `Tes chances passent de ${chance(judged, 'w0')} % à ${chance(judged, 'w1')} %.`;
+    const praise = judged.uci === judged.best ? "C'est le meilleur coup. " : '';
+    body = judged.text || praise + change;
+  } else if (judged?.by === 'user') {
+    title = esc(moveLabel(judged));
     body = 'Je regarde ce coup…';
-  }
-  let status = '';
-  if (error) status = esc(error);
-  else if (chess.isCheckmate()) status = chess.turn() === side ? 'Tu es mat.' : 'Échec et mat, bravo !';
-  else if (chess.isGameOver()) status = 'Partie nulle.';
-  else if (last && !last.mine && autoReply) status = `L'ordinateur répond ${esc(spoken(last.san))}. À toi.`;
-  else if (!busy && chess.turn() !== side && autoReply) status = "L'ordinateur répond…";
-
-  // Meilleur coup demandé : on montre aussi la suite et l'idée.
-  let advice = '';
-  if (hint) {
-    const { moves, notes, summary } = explainLine(chess.fen(), view.exploration.evaluation(), side);
-    title = `Le meilleur coup : ${esc(spoken(moves[0].san))}`;
-    body = `${esc(notes[0])} ${esc(summary)}`;
-    advice = `<p class="line">La suite : ${moveChips(moves)}</p>`;
-    status = '';
+  } else if (step) {
+    title = esc(moveLabel(step));
+    body = `${step.mine ? 'Ton coup' : 'Sa réponse'} ${describeMove(step, steps[index - 2])}.`;
   }
 
-  const line = steps.map((step) => {
-    const mark = step.kind ? KIND[step.kind].mark : '';
-    return moveChip(step) + (mark ? `<span class="${KIND[step.kind].color}">${mark}</span>` : '');
+  let note = '';
+  if (error) note = error;
+  else if (isOver && new Chess(shownFen()).isCheckmate())
+    note = turn === side ? 'Tu es mat.' : 'Échec et mat, bravo !';
+  else if (isOver) note = 'Partie nulle.';
+  else if (step?.by === 'reply') note = `L'ordinateur répond ${spoken(step.san)}. À toi.`;
+  else if (status === 'reply') note = "L'ordinateur répond…";
+  else if (step?.by === 'line' && !status) note = 'Continue avec ▶, ou joue ton propre coup.';
+
+  const start = steps[0]?.before || shownFen();
+  const evaluation = view.exploration.evaluation(start);
+  const idea = name && evaluation?.pv.length ? summarize(start, evaluation, side) : '';
+  const rows = steps.map((move, i) => {
+    const { text, color } = KIND[move.kind] || {};
+    move.note ||= `${move.mine ? 'Ton coup' : 'Sa réponse'} ${describeMove(move, steps[i - 1])}.`;
+    const mark = text ? `<span class="${color}">${text}.</span> ` : '';
+    return `
+      <button data-line="${i + 1}" aria-current="${i === index - 1}">
+        <strong>${esc(moveLabel(move))}</strong> ${mark}${esc(move.note)}
+      </button>`;
   });
   $('verdict').innerHTML = `
+    ${name && step ? `<small>${esc(name)}</small>` : ''}
     <h2>${title}</h2>
-    <p>${body}</p>
-    ${status ? `<p><strong>${status}</strong></p>` : ''}
-    ${advice}
-    ${line.length ? `<p class="line">Tes coups : <span class="line-moves">${line.join('')}</span></p>` : ''}
-    <div class="two">
-      <button data-act="undo" ${steps.length ? '' : 'disabled'}>Reprendre</button>
-      <button data-act="hint" ${busy || chess.isGameOver() ? 'disabled' : ''}>Meilleur coup</button>
-      <button data-act="auto" aria-pressed="${autoReply}">${autoReply ? "L'ordi répond" : 'Je joue les deux'}</button>
-      <button data-act="quit">Revenir à la partie</button>
-    </div>`;
+    <p>${esc(body)}</p>
+    ${note ? `<p><strong>${esc(note)}</strong></p>` : ''}
+    ${idea ? `<p>${esc(idea)}</p>` : ''}
+    ${rows.length ? `<h3>Toute la suite</h3><div class="steps">${rows.join('')}</div>` : ''}`;
+  drawTools();
+}
+
+/** Les boutons restent en place, seuls leur texte et leur état changent : un appui n'est jamais perdu. */
+function drawTools() {
+  const { index, status, isOver, canGoBackToLine, autoReply } = view.exploration;
+  const [line, undo, auto] = $('tools').children;
+  line.textContent = status === 'line' ? 'Pause' : 'Meilleur coup';
+  line.disabled = isOver && status !== 'line';
+  undo.dataset.act = canGoBackToLine ? 'backToLine' : 'undo';
+  undo.textContent = canGoBackToLine ? "Ligne de l'ordi" : 'Reprendre';
+  undo.disabled = !canGoBackToLine && !index;
+  auto.textContent = autoReply ? "L'ordi répond" : 'Je joue les deux';
+  auto.setAttribute('aria-pressed', autoReply);
 }
 
 /** Chances de l'utilisateur avant ('w0') ou après ('w1') un coup, quel que soit le camp qui joue. */
@@ -574,20 +551,10 @@ function togglePlaying() {
   step();
 }
 
-function goToLineMove(index) {
-  view.variation.index = Math.max(0, Math.min(view.variation.moves.length, index));
-  input.reset();
-  draw();
-}
-
-/** Où l'on est dans ce qui est affiché : essai de coups, suite du moteur ou partie. */
+/** Où l'on est dans ce qui est affiché : essai de coups ou partie. */
 function place() {
-  const { exploration, variation, shownStep, mode, ply, moves } = view;
-  if (exploration) {
-    const count = exploration.steps.length;
-    return { index: shownStep ?? count, count };
-  }
-  if (variation) return { index: variation.index, count: variation.moves.length };
+  const { exploration, mode, ply, moves } = view;
+  if (exploration) return { index: exploration.index, count: exploration.steps.length };
   // Sur une faute, l'échiquier montre la position juste avant.
   return { index: mode === 'errors' ? ply - 1 : ply, count: moves.length };
 }
@@ -614,11 +581,11 @@ function navigate(direction) {
   stopPlaying();
   const { index, count } = place();
   const target = stepTo(direction, index, count);
-  if (view.variation) return goToLineMove(target);
   if (view.exploration) {
     input.reset();
-    view.shownStep = target === count ? null : target;
-    return draw();
+    if (direction === 'next') view.exploration.next();
+    else view.exploration.goTo(target);
+    return;
   }
   // Depuis une faute, on continue librement : ◀ le coup d'avant, ▶ la faute jouée.
   view.mode = 'moves';
@@ -629,31 +596,35 @@ const ACTIONS = {
   // Sur une faute, on repart de la position d'avant : c'est là qu'il fallait trouver mieux.
   explore: () => {
     const move = currentMove();
-    explore(!view.variation && move?.text && move.mine ? move.before : shownFen());
+    explore(!view.exploration && move?.text && move.mine ? move.before : shownFen());
     draw();
     view.exploration.reply();
   },
   best: () => {
     const move = currentMove();
-    showVariation('Le meilleur coup', move.before, view.evs[move.i]);
+    showLine('Le meilleur coup', move.before, view.evs[move.i]);
   },
   punish: () => {
     const move = currentMove();
-    showVariation(move.text ? 'La punition' : 'La suite', move.after, view.evs[move.i + 1]);
+    showLine(move.text ? 'La punition' : 'La suite', move.after, view.evs[move.i + 1]);
   },
   train: () => {
     const move = currentMove();
     const name = `position du coup ${move.n} contre ${view.game.opp}`;
     startTraining({ fen: move.before, side: view.game.side, name });
   },
+  line: () => {
+    input.reset();
+    if (view.exploration.status === 'line') view.exploration.pause();
+    else view.exploration.playLine();
+  },
   undo: () => {
-    view.shownStep = null;
+    input.reset();
     view.exploration.undo();
   },
-  hint: () => {
-    view.shownStep = null;
-    view.exploration.showHint();
-    draw();
+  backToLine: () => {
+    input.reset();
+    view.exploration.backToLine();
   },
   auto: () => view.exploration.toggleAutoReply(),
   quit: () => goTo(view.ply),
@@ -666,9 +637,14 @@ const showBoard = () => scrollTo({ top: 0, behavior: 'smooth' });
 export function initGameView() {
   $('verdict').onclick = (event) => {
     const button = event.target.closest('button');
-    if (button?.dataset.line) goToLineMove(+button.dataset.line);
+    if (button?.dataset.line) view.exploration.goTo(+button.dataset.line);
     else ACTIONS[button?.dataset.act]?.();
   };
+  $('tools').onclick = (event) => ACTIONS[event.target.closest('button')?.dataset.act]?.();
+  // Toucher l'échiquier pendant que la suite se déroule l'arrête : on peut jouer son coup.
+  $('board').addEventListener('pointerdown', () => {
+    if (view?.exploration?.status === 'line') view.exploration.pause();
+  });
   initSteps($('steps'), navigate);
   $('jumps').onclick = (event) => {
     const { jump } = event.target.closest('button')?.dataset || {};

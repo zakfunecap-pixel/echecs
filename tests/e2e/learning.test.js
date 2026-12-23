@@ -81,7 +81,7 @@ test('un exercice de mat accepte la solution et refuse un autre coup', async () 
   if (move[4]) await page.click(`[data-p=${move[4]}]`);
   await app.waitText('#xPanel', /Bien vu/);
   await page.click('[data-act=next]');
-  await app.waitText('#xPanel', /Exercice 2/);
+  await app.waitText('#xJumps', /2 \/ /);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -131,7 +131,16 @@ test('une variante se prolonge avec les meilleurs coups, au-delà de la suite en
   await page.click('[data-go="variante-gambit-dame/0"]');
   const { length } = linesOf('gambit-dame')[0].moves;
   const forward = () => page.click('.movebar [data-n=next]:not([disabled])');
-  for (let i = 0; i < length; i++) await forward();
+  await forward();
+  await forward(); // 1. d4 d5 : le coup de l'adversaire s'explique, et on voit ses autres choix
+  await page.click('.demo [data-act=rival]');
+  await app.waitText('.demo', /Son coup : pion d5[\s\S]*bon coup/);
+  await forward();
+  await app.waitText('.demo', /Il pouvait aussi jouer/);
+  assert.ok((await page.locator('.demo [data-arrow]').count()) > 1);
+  await page.click('.demo [data-act=rival]');
+  await app.waitText('.demo .mv', /Pion d5/);
+  for (let i = 2; i < length; i++) await forward();
   await app.waitText('#page', /Continue pour voir la suite/);
   for (let i = 0; i < 13; i++) await forward(); // 12 coups enregistrés, puis le moteur
   await app.waitText('#page .mv', /La suite, avec les meilleurs coups[\s\S]*(Ton coup|Sa réponse)/);

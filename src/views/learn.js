@@ -1,6 +1,9 @@
 // « Apprendre » : séance du jour, ouvertures choisies selon les résultats, leçons.
 import { paceText } from '../chess/pace.js';
-import { drawBoard } from '../board.js';
+import { arrowLegend, drawBoard } from '../board.js';
+import { analysisOf } from '../chess/evaluations.js';
+import { explainRival, facedIn, loadRatings, weaknessOf } from '../chess/rival.js';
+import { createWhy } from '../chess/why.js';
 import { createContinuation } from '../chess/continuation.js';
 import { ADVICE, GROUP_NAME } from '../chess/mistakes.js';
 import { linesOf, OPENINGS, parseLine } from '../chess/openings.js';
@@ -8,8 +11,8 @@ import { ENOUGH_GAMES } from '../chess/repertoire.js';
 import { LESSONS } from '../chess/themes.js';
 import { EXERCISE_LEVEL } from '../chess/opponent.js';
 import { isDue, KNOWN_LEVEL, reviewOf } from '../data/progress.js';
-import { $, moveChips, drawSteps, initSteps, esc, plural } from '../dom.js';
-import { insights, openingsToLearn } from '../insights.js';
+import { $, moveChips, drawSteps, initSteps, stepTo, esc, plural } from '../dom.js';
+import { insights, openingsToLearn, repliesSeen } from '../insights.js';
 import { drawDefence } from './defence.js';
 import { trainingTiles } from './home.js';
 import { startTraining } from './play.js';
@@ -267,15 +270,29 @@ function lineViewer({ moves, fen, side }) {
     const page = $('page');
     const board = page.querySelector('[data-board]');
     if (!board) return; // l'écran a changé pendant la recherche
+    const steps = page.querySelector('.movebar');
+    const [help] = page.querySelectorAll('[data-act=rival]');
+    initSteps(steps, (step) => actions[step]());
+    if (why) {
+      const { arrows, last, fen: shown, title, text } = why.step;
+      drawBoard({ element: board, fen: shown, last, arrows, flip: side === 'b' });
+      page.querySelector('.mv').innerHTML =
+        `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
+      drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast });
+      help.hidden = false;
+      help.textContent = 'Fermer l’explication';
+      return;
+    }
     const { last, upcoming, isBeyond, isAtEnd, isOver, busy, error } = line;
+    help.hidden = busy || !last || last.color === side;
+    help.textContent = 'Et son coup ?';
+    const weakness = last && last.color !== side ? weaknessOf(last) : '';
     drawBoard({ element: board, fen: line.fen, last, arrow: upcoming, flip: side === 'b' });
     const tag = isBeyond ? '<span class="tag">La suite, avec les meilleurs coups</span><br>' : '';
     const more = isAtEnd && !isOver ? ' Continue pour voir la suite.' : '';
     page.querySelector('.mv').innerHTML = last
-      ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : line.note()))}${busy ? '' : more}`
+      ? `${tag}<strong>${esc(capital(spoken(last.san)))}</strong> ${esc(error || (busy ? 'Je cherche la suite…' : `${line.note()} ${weakness}`))}${busy ? '' : more}`
       : 'Touche ▶ pour dérouler les coups.';
-    const steps = page.querySelector('.movebar');
-    initSteps(steps, (step) => actions[step]());
     const noForward = busy || isOver;
     drawSteps(steps, {
       noBack: busy || !line.index,
@@ -284,21 +301,50 @@ function lineViewer({ moves, fen, side }) {
     });
   };
   const line = createContinuation({ fen, moves, side, onChange: draw });
+  let why = null; // explication du coup adverse, ouverte à la demande
+  const walk = (step) => (why ? why.goTo(stepTo(step, why.index, why.count)) : null);
   const actions = {
-    first: () => line.goTo(0),
-    prev: () => line.goTo(line.index - 1),
-    next: line.next,
-    last: () => line.goTo(line.count),
+    first: () => (why ? walk('first') : line.goTo(0)),
+    prev: () => (why ? walk('prev') : line.goTo(line.index - 1)),
+    next: () => (why ? walk('next') : line.next()),
+    last: () => (why ? walk('last') : line.goTo(line.count)),
   };
+  /** « Et son coup ? » : ouvre ou ferme l'explication. La variante reste où elle était. */
+  const rival = async () => {
+    if (why) {
+      why = null;
+      draw();
+      return;
+    }
+    const move = line.last;
+    const faced = facedIn(await repliesSeen(), move);
+    if (why || line.last !== move) return;
+    const opened = createWhy({
+      explain: explainRival,
+      loading: 'Et son coup ?',
+      fen: move.after,
+      last: move,
+      move,
+      faced,
+      analyse: analysisOf,
+      onChange: () => why === opened && draw(),
+    });
+    why = opened;
+    draw();
+  };
+  loadRatings().then(draw);
   const html = `
     <div class="card demo">
       <div>
         <div class="bd" data-board></div>
         <div class="movebar" role="group" aria-label="Parcourir les coups"></div>
       </div>
-      <div><p class="mv"></p></div>
+      <div>
+        <p class="mv"></p>
+        <button class="wide" style="margin-top:12px" data-act="rival" hidden>Et son coup ?</button>
+      </div>
     </div>`;
-  return { html, draw };
+  return { html, draw, actions: { rival } };
 }
 
 /** @param {string} key « <ouverture>/<numéro de variante> » */
@@ -318,6 +364,7 @@ export function drawVariation(key) {
     draw: viewer.draw,
     title: line.name,
     actions: {
+      ...viewer.actions,
       play: () => startTraining({ side, name, book: line.moves.map((move) => move.san) }),
     },
   };
@@ -344,6 +391,7 @@ export async function drawLesson(id) {
     draw: viewer?.draw,
     title: name,
     actions: {
+      ...viewer?.actions,
       play: () =>
         startTraining({
           fen: play.fen,

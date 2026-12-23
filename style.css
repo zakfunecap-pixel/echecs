@@ -556,12 +556,20 @@ main {
 .demo .movebar {
   padding: 8px 10px 0;
 }
-#jumps {
+.jumps {
   display: flex;
   gap: 8px;
   padding: 0 var(--gap) 4px;
 }
-#jumps button {
+.jumps strong {
+  flex: 1;
+  align-self: center;
+  text-align: center;
+}
+.jumps[hidden] {
+  display: none;
+}
+.jumps button {
   flex: 1;
   padding: 0 8px;
 }
@@ -891,8 +899,14 @@ button.step .i {
 .focus .right > section,
 .focus .right > p,
 #game.focus #mode,
+.focus .jumps,
+#game:not(.focus) #tools,
 .focus .pl {
   display: none;
+}
+#tools {
+  margin: 0;
+  padding: 0 var(--gap) 8px;
 }
 /* Sur un petit écran, il ne resterait pas assez de place pour lire sous l'échiquier. */
 @media (min-height: 700px) {

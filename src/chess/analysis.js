@@ -294,7 +294,7 @@ export const matesAgainst = (evaluation, side) =>
 // ---------- Note d'un coup ----------
 
 /** Points de chances perdus à partir desquels un coup change de catégorie. */
-function kindOf(drop, isBest) {
+export function kindOf(drop, isBest) {
   if (isBest || drop < 2) return 'best';
   if (drop < 5) return 'ok';
   if (drop < 10) return 'inacc';

@@ -28,6 +28,7 @@ export const OPENING_NAMES_URL = 'data/noms-ouvertures.json';
 
 /** Suite des variantes et des exemples de leçon, calculée par tools/make-suites.mjs. */
 export const SUITES_URL = 'data/suites.json';
+export const REPLIES_URL = 'data/repliques.json';
 
 /** « Me défendre » : parties lues, et nombre de fois où une position doit revenir (en tout, contre un ami). */
 export const DEFENCE = { window: 400, minimum: 4, minimumAgainst: 2 };

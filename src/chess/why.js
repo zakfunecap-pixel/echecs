@@ -74,7 +74,7 @@ async function threatStep(fen, side, analyse) {
 }
 
 /** Nombre de coups à montrer : jusqu'au mat, ou jusqu'à ce que le gain soit pris. */
-function shownLength(fen, line, side) {
+export function shownLength(fen, line, side) {
   if (line.at(-1).san.endsWith('#')) return line.length;
   const gain = lastingGain(fen, line, side);
   if (gain < REAL_LOSS) return Math.min(QUIET_MOVES, line.length);
@@ -86,10 +86,10 @@ function shownLength(fen, line, side) {
   return index < 0 ? line.length : index + 1;
 }
 
-const targetArrows = (move) =>
+export const targetArrows = (move) =>
   targetsOf(move).map(({ square }) => ({ from: move.to, to: square, role: 'plan', label: 'Ce qu’il vise' }));
 
-function triedSteps(fen, tried, side, before, after) {
+function triedSteps(fen, tried, side, before, after, title = 'Et ton coup ?') {
   const [move] = playLine(fen, [tried]);
   const replies = playLine(move.after, after.pv, LINE);
   const played = capital(spoken(move.san));
@@ -98,14 +98,16 @@ function triedSteps(fen, tried, side, before, after) {
     {
       fen: move.after,
       last: move,
-      title: 'Et ton coup ?',
+      title,
       text: `Tu as joué ${spoken(move.san)}.`,
       arrows: [],
     },
   ];
   const [reply] = replies;
   if (chancesFor(before, side) - chancesFor(after, side) < CLOSE) {
-    steps[0].text = `${played} n’est pas mauvais : tes chances sont presque les mêmes (${then} au lieu de ${now}).`;
+    steps[0].text = matesFor(before, side)
+      ? `${played} garde l’avantage, mais tu avais un mat en ${Math.abs(before.mate)}.`
+      : `${played} n’est pas mauvais : tes chances sont presque les mêmes (${then} au lieu de ${now}).`;
     return steps;
   }
   if (!reply) return steps;
@@ -118,12 +120,24 @@ function triedSteps(fen, tried, side, before, after) {
   else if (total >= REAL_LOSS)
     effect = `Tu gagnes moins qu’avec le bon coup : ${then} de chances au lieu de ${now}.`;
   steps[0].arrows = [{ from: reply.from, to: reply.to, role: 'reply', label: 'Sa réponse' }];
-  steps.push({
-    fen: reply.after,
-    last: reply,
-    title: 'Pourquoi ça ne marche pas',
-    text: `Ton adversaire répond : ${sentence(reply, move).replace(/^./, (letter) => letter.toLowerCase())} ${effect}`,
-    arrows: [],
+  // La suite va jusqu'à la pièce perdue ou au mat : on voit le dégât, on ne fait pas que le lire.
+  const rival = reply.color;
+  const isCostly = matesAgainst(after, side) || lastingGain(move.after, replies, rival) >= REAL_LOSS;
+  const shown = replies.slice(0, isCostly ? shownLength(move.after, replies, rival) : 1);
+  shown.forEach((next, i) => {
+    const text = sentence(next, i ? shown[i - 1] : move);
+    steps.push({
+      fen: next.after,
+      last: next,
+      title: i ? (next.color === side ? 'Ensuite, toi' : 'Il continue') : 'Pourquoi ça ne marche pas',
+      text: [
+        i ? text : `Ton adversaire répond : ${text.replace(/^./, (letter) => letter.toLowerCase())}`,
+        i === shown.length - 1 && effect,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      arrows: [],
+    });
   });
   return steps;
 }
@@ -133,11 +147,12 @@ function triedSteps(fen, tried, side, before, after) {
  * @param {string} options.fen position où le coup est recommandé, à l'utilisateur de jouer
  * @param {string[]} [options.moves] suite sûre (solution d'un problème, variante) ; celle du moteur par défaut
  * @param {string} [options.tried] coup essayé par l'utilisateur
+ * @param {string} [options.played] coup joué par l'utilisateur dans sa partie, expliqué en premier
  * @param {string} [options.idea] idée générale, ajoutée à la fin
  * @param {(fen: string) => Promise<object>} options.analyse voir evaluations.js
  * @returns {Promise<{fen: string, last?: object, title: string, text: string, arrows: object[]}[]>}
  */
-export async function explainWhy({ fen, moves = null, tried = '', idea = '', analyse }) {
+export async function explainWhy({ fen, moves = null, tried = '', played = '', idea = '', analyse }) {
   const side = fen.split(' ')[1];
   const evaluation = await analyse(fen);
   let pv = moves || evaluation.pv;
@@ -151,6 +166,12 @@ export async function explainWhy({ fen, moves = null, tried = '', idea = '', ana
   if (!line.length) return [];
 
   const steps = [];
+  // D'abord ce qui n'allait pas dans la partie, puis ce qu'il fallait jouer.
+  if (played && played !== line[0].lan) {
+    const [move] = playLine(fen, [played]);
+    const after = await analyse(move.after);
+    steps.push(...triedSteps(fen, played, side, evaluation, after, 'Ton coup dans la partie'));
+  }
   const threat = await threatStep(fen, side, analyse);
   if (threat) steps.push(threat);
   line.slice(0, shownLength(fen, line, side)).forEach((move, i) => {
@@ -158,6 +179,7 @@ export async function explainWhy({ fen, moves = null, tried = '', idea = '', ana
     steps.push({
       fen: move.after,
       last: move,
+      isLine: true,
       title: i ? (isMine ? 'Ensuite, toi' : 'Il répond') : 'Le bon coup',
       text: sentence(move, line[i - 1]),
       arrows: isMine ? targetArrows(move) : [],
@@ -175,25 +197,37 @@ export async function explainWhy({ fen, moves = null, tried = '', idea = '', ana
       .join(' '),
     arrows: [],
   });
-  if (tried && tried !== line[0].lan) {
+  if (tried && tried !== line[0].lan && tried !== played) {
     const [move] = playLine(fen, [tried]);
     if (move) steps.push(...triedSteps(fen, tried, side, evaluation, await analyse(move.after)));
   }
   return steps;
 }
 
+/** Pourquoi un coup essayé n'est pas bon, sans montrer la solution. */
+export async function explainTried({ fen, tried, analyse }) {
+  const [move] = playLine(fen, [tried]);
+  const side = move.color;
+  return triedSteps(fen, tried, side, await analyse(fen), await analyse(move.after), 'Ton coup');
+}
+
 /**
  * Lecture de l'explication, image par image.
- * @param {object} options voir explainWhy, plus `onChange`, appelé à chaque changement à afficher
+ * @param {object} options voir explainWhy, plus `onChange`, appelé à chaque changement à afficher, et
+ *   `explain` pour une autre explication de même forme (voir rival.js), avec `loading`, son titre d'attente
  */
-export function createWhy({ onChange, ...options }) {
+export function createWhy({ onChange, explain = explainWhy, loading = 'Pourquoi ce coup ?', ...options }) {
   let steps = [];
   let index = 0;
   let error = '';
   const why = {
     get step() {
       const text = error || 'Je prépare l’explication…';
-      return steps[index] || { fen: options.fen, title: 'Pourquoi ce coup ?', text, arrows: [] };
+      return steps[index] || { fen: options.fen, last: options.last, title: loading, text, arrows: [] };
+    },
+    /** Coups de la bonne suite, pour continuer à partir de là une fois l'explication fermée. */
+    get line() {
+      return steps.filter((step) => step.isLine).map((step) => step.last);
     },
     get isFirst() {
       return !index;
@@ -212,7 +246,7 @@ export function createWhy({ onChange, ...options }) {
       onChange();
     },
     /** Résolue quand l'explication est prête. */
-    ready: explainWhy(options)
+    ready: explain(options)
       .then((list) => {
         steps = list;
         if (!list.length) error = 'Je n’ai pas d’explication sûre pour ce coup.';

@@ -1,7 +1,7 @@
 // « Mon profil » : les fautes qui se répètent dans les parties de l'utilisateur, et quand il joue moins bien.
 import { paceText } from '../chess/pace.js';
 import { HABITS, habitsFrom, takenName, takerName } from '../chess/habits.js';
-import { isDue, reviewOf } from '../data/progress.js';
+import { reviewOf } from '../data/progress.js';
 import { esc, plural } from '../dom.js';
 import { insights } from '../insights.js';
 import { errorId } from './errors.js';
@@ -11,13 +11,13 @@ const decimal = (value) => value.toFixed(1).replace('.', ',');
 const percent = (value) => `${Math.round(100 * value)} %`;
 const FEW = 20; // parties : en dessous, on le signale
 
-/** Fautes corrigées au moins une fois, et fautes à revoir aujourd'hui. */
+/** Fautes corrigées au moins une fois, et fautes ratées en exercice. */
 export function correctionOf(errors) {
   const reviews = errors.map((error) => reviewOf(errorId(error)));
   return {
     total: errors.length,
     corrected: reviews.filter((review) => review.level > 0).length,
-    due: errors.filter((error) => reviewOf(errorId(error)).tries && isDue(errorId(error))).length,
+    failed: reviews.filter((review) => review.tries && !review.level).length,
   };
 }
 
@@ -75,7 +75,7 @@ export async function drawProfile() {
     return `<p class="empty">Il me faut des parties ${paceText()} analysées pour dresser ton profil. Garde l’appli ouverte, elles arrivent.</p>`;
   }
   const { habits, mean, taken, taker, punished, moments } = profile;
-  const { total, corrected, due } = correctionOf(stats.errors);
+  const { total, corrected, failed } = correctionOf(stats.errors);
   const advice = momentAdvice(moments);
   const rows = MOMENTS.filter(([key]) => moments[key]?.count >= 5).map(([key, name]) => {
     const { count, score, expected } = moments[key];
@@ -92,7 +92,7 @@ export async function drawProfile() {
     <div class="card" style="margin-top:14px">
       <h2>${corrected} faute${plural(corrected)} corrigée${plural(corrected)} sur ${total}</h2>
       <div class="meter"><i style="width:${(100 * corrected) / total}%"></i></div>
-      <p class="hint" style="margin-top:10px">${due ? `${due} à revoir aujourd'hui.` : 'Une faute est corrigée quand tu trouves le bon coup dans la même position.'}</p>
+      <p class="hint" style="margin-top:10px">${failed ? `${failed} ratée${plural(failed)}, à refaire.` : 'Une faute est corrigée quand tu trouves le bon coup dans la même position.'}</p>
     </div>
     <h2>Les fautes qui se répètent</h2>
     ${

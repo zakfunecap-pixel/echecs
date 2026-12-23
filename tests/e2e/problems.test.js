@@ -48,6 +48,9 @@ test('un problème raté coûte des points et revient dans « à refaire »', as
   await app.tap('#qBoard', 'h5', 'h1');
   await app.waitText('#qPanel', /Pas celui-là/);
   await app.waitText('#qBar', /870 −30/);
+  await page.click('[data-act=whyNot]');
+  await app.waitText('#qPanel', /Ton coup[\s\S]*[Tt]our h1/);
+  await page.click('[data-act=whyClose]');
   await page.click('[data-act=solution]');
   await page.waitForSelector('#qBoard [data-arrow=best]');
   await app.waitText('#qPanel', /La solution[\s\S]*Mat en 2/);

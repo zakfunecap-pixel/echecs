@@ -391,6 +391,18 @@ export const LESSONS = {
 };
 
 /** Consigne affichée pour chaque thème d'exercice. */
+/** Thèmes de « Problèmes » (Lichess) qui travaillent la même chose. Les autres restent sur nos exercices. */
+export const LICHESS_THEMES = {
+  'piece-gratuite': ['hangingPiece'],
+  fourchette: ['fork'],
+  clouage: ['pin'],
+  enfilade: ['skewer'],
+  decouverte: ['discoveredAttack'],
+  'mat-en-1': ['mateIn1'],
+  'mat-en-2': ['mateIn2'],
+  'mat-couloir': ['backRankMate'],
+};
+
 export const PROMPTS = {
   'piece-en-danger': 'Une de tes pièces est attaquée. Trouve la meilleure réponse.',
   'piece-gratuite': 'Ton adversaire a oublié quelque chose. Trouve-le.',

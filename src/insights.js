@@ -1,5 +1,5 @@
 // Ce que l'appli sait des forces et faiblesses de l'utilisateur, recalculé seulement si besoin.
-import { chooseOpenings, openingResults } from './chess/repertoire.js';
+import { chooseOpenings, openingResults, repliesFaced } from './chess/repertoire.js';
 import { facedPositions } from './chess/defence.js';
 import { linesOf } from './chess/openings.js';
 import { computeStats } from './chess/stats.js';
@@ -10,9 +10,11 @@ import { storage } from './data/storage.js';
 import { analyses, byDate, emit, games, on, rivalGames } from './state.js';
 
 let cached = null;
+let replies = null;
 const defence = new Map(); // positions à préparer, par adversaire ('' : tous)
 const forget = () => {
   cached = null;
+  replies = null;
   defence.clear();
 };
 on('games', forget);
@@ -50,6 +52,9 @@ export const isOpeningKnown = (id) => Boolean(id) && linesOf(id).every((line) =>
 export const openingsToLearn = ({ openings, advice }) => chooseOpenings(openings, advice, isOpeningKnown);
 
 export const recentGames = () => [...games.values()].sort(byDate).slice(0, DEFENCE.window);
+
+/** Coups des vrais adversaires, par position, voir repliesFaced(). */
+export const repliesSeen = () => (replies ||= repliesFaced(recentGames()));
 
 /**
  * Positions à préparer contre tous, ou contre un seul adversaire.

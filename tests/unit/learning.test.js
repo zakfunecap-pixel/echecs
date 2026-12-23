@@ -10,7 +10,7 @@ import { planAgainst, scout } from '../../src/chess/scouting.js';
 import { OWNER as USERNAME } from '../../src/config.js';
 import { monthKey } from '../../src/data/chesscom.js';
 import { pastMonths } from '../../src/data/history.js';
-import { nextReview } from '../../src/data/progress.js';
+import { nextReview, pickFresh, recordReview } from '../../src/data/progress.js';
 import { makeGame, makeHistory } from '../games.js';
 
 const history = makeHistory()
@@ -49,6 +49,16 @@ test('le conseil ne change pas pour un petit écart', () => {
   assert.equal(adviceFor({ pieces: 30, tactique: 33 }, 'pieces'), 'pieces');
   assert.equal(adviceFor({ pieces: 30, tactique: 40 }, 'pieces'), 'tactique');
   assert.equal(adviceFor({ position: 90, mat: 2 }), 'mat');
+});
+
+test('un exercice réussi ne revient plus, un exercice raté revient plus tard', () => {
+  const items = Array.from({ length: 6 }, (_, i) => ({ id: `essai/${i}` }));
+  recordReview('essai/0', true);
+  recordReview('essai/1', false);
+  const ids = (count, now) => pickFresh(items, count, now).map(({ id }) => id.at(-1));
+  assert.deepEqual(ids(6), ['2', '3', '4', '5']);
+  assert.deepEqual(ids(3, Date.now() + DAY), ['2', '3', '1']);
+  assert.deepEqual(ids(6, Date.now() + 40 * DAY), ['2', '3', '4', '5', '1']);
 });
 
 test('espace les révisions réussies et ramène vite les échecs', () => {

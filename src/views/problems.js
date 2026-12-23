@@ -7,7 +7,7 @@ import { fromUci } from '../chess/analysis.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
 import { mainRating } from '../chess/pace.js';
-import { createWhy, sentence } from '../chess/why.js';
+import { createWhy, explainTried, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
 import { loadRecord, recordProblem } from '../data/problemRecord.js';
 import { $, esc, plural, drawSteps, initSteps, stepTo } from '../dom.js';
@@ -247,8 +247,26 @@ function openWhy() {
   draw();
 }
 
+/** « Pourquoi pas ? » : ce qui ne va pas dans le coup essayé, sans donner la solution. */
+function openWhyNot() {
+  const move = run.chess.history({ verbose: true }).at(-1);
+  const my = run;
+  run.why = createWhy({
+    explain: explainTried,
+    loading: 'Ton coup',
+    fen: move.before,
+    tried: move.lan,
+    analyse: analysisOf,
+    onChange: () => run === my && draw(),
+  });
+  draw();
+}
+
 function closeWhy() {
-  Object.assign(run, { why: null, back: 0 });
+  // On reste sur la position regardée, si elle fait partie de la solution.
+  const history = run.chess.history({ verbose: true });
+  const index = history.findIndex(({ after }) => after === run.why.step.fen);
+  Object.assign(run, { why: null, back: index < 0 ? 0 : history.length - 1 - index });
   draw();
 }
 
@@ -274,7 +292,9 @@ function buttonsFor(length) {
   const { mode, back, why } = run;
   if (why) {
     drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast });
-    return button('whyClose', 'Fermer') + button('next', 'Problème suivant', 'main');
+    return mode === 'done'
+      ? button('whyClose', 'Fermer') + button('next', 'Problème suivant', 'main')
+      : button('whyClose', 'Fermer l’explication', 'wide');
   }
   const isBusy = mode === 'wait';
   drawSteps($('qSteps'), { noBack: isBusy || back === length, noForward: isBusy || !back });
@@ -284,7 +304,7 @@ function buttonsFor(length) {
   const solution = button('solution', 'Voir la solution');
   return mode === 'play'
     ? button('hint', 'Indice') + solution
-    : solution + button('retry', 'Réessayer', 'main');
+    : button('whyNot', 'Pourquoi pas ?') + solution + button('retry', 'Réessayer', 'main wide');
 }
 
 function drawBar() {
@@ -302,8 +322,7 @@ function drawBar() {
 function drawWhy() {
   const { fen, last, arrows, title, text } = run.why.step;
   drawBoard({ element: $('qBoard'), fen, last, arrows, flip: run.side === 'b' });
-  $('qPanel').innerHTML =
-    `${arrowLegend(arrows)}<small>Pourquoi ce coup ?</small><h2>${esc(title)}</h2><p>${esc(text)}</p>`;
+  $('qPanel').innerHTML = `${arrowLegend(arrows)}<h2>${esc(title)}</h2><p>${esc(text)}</p>`;
   $('qButtons').innerHTML = buttonsFor(0);
 }
 
@@ -355,6 +374,7 @@ export function initProblemsView() {
     now: () => browse(0),
     why: openWhy,
     whyClose: closeWhy,
+    whyNot: openWhyNot,
     next: () => startProblem(run.theme, run.isReplay),
   };
   initSteps($('qSteps'), (step) => {
