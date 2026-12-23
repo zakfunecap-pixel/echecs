@@ -40,6 +40,7 @@ export async function drawFree(key) {
       autoReply: isAlone && Boolean(board.computer),
       isGraded: isAlone,
       moves,
+      past: moves.length,
       index: board.index,
       bottom,
     },

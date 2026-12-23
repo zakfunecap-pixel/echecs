@@ -5,14 +5,16 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
-import { fromUci } from '../chess/analysis.js';
+import { chancesFor, fromUci } from '../chess/analysis.js';
 import { createExploration } from '../chess/explore.js';
 import { describeMove, summarize } from '../chess/lines.js';
 import { KIND, moveLabel, spoken } from '../chess/words.js';
-import { esc } from '../dom.js';
+import { esc, icon } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { t } from '../i18n.js';
 import { drawSteps, stepTo } from '../steps.js';
+
+const SHOWN_TRIES = 4;
 
 let current = null; // dernier essai ouvert : un seul déroule sa suite à la fois
 
@@ -44,15 +46,29 @@ export async function playIn(exploration, move) {
 }
 
 /** Pour createMoveInput : camp qui peut jouer, ou null pendant que le moteur joue ou réfléchit. */
-export const turnIn = (exploration) => (exploration.status ? null : exploration.turn);
+export function turnIn({ status, turn, autoReply }) {
+  // En jouant les deux camps, on n'attend pas la note de son coup pour jouer le suivant.
+  const isFree = !status || (status === 'grading' && !autoReply);
+  return isFree ? turn : null;
+}
 export const positionIn = (exploration) => new Chess(exploration.fen);
 
-/** Toucher l'échiquier pendant que la suite se déroule l'arrête : on peut jouer son coup. */
+/** Pour createMoveInput : camp dont on peut toucher une pièce même si c'est à l'ordinateur de jouer. */
+export const ownIn = ({ autoReply, side, isOver }) => (autoReply && !isOver ? side : null);
+
+/**
+ * Toucher l'échiquier pendant que la suite se déroule l'arrête : le même appui choisit la pièce à jouer.
+ * En phase de capture, pour passer avant createMoveInput.
+ */
 export function pauseOnTouch(board, find) {
-  board.addEventListener('pointerdown', () => {
-    const exploration = find();
-    if (exploration?.status === 'line') exploration.pause();
-  });
+  board.addEventListener(
+    'click',
+    () => {
+      const exploration = find();
+      if (exploration?.status === 'line') exploration.pause();
+    },
+    true,
+  );
 }
 
 // ---------- Dessin ----------
@@ -60,10 +76,16 @@ export function pauseOnTouch(board, find) {
 /** Chances de l'utilisateur avant ('w0') ou après ('w1') un coup, quel que soit le camp qui joue. */
 const chance = (step, when) => Math.round(step.mine ? step[when] : 100 - step[when]);
 
+export const changeText = (before, after) =>
+  before === after
+    ? t`Tes chances restent à ${after} %.`
+    : t`Tes chances passent de ${before} % à ${after} %.`;
+
 /** Ce que fait un coup de la ligne : son texte écrit d'avance, sinon sa description. */
 export const noteOf = (move, previous, isNeutral = false) =>
   move.note || told(describeMove(move, previous), isNeutral, move.mine);
-const told = (deed, isNeutral, isMine) =>
+/** « Ton coup prend le pion en e5. », à partir de ce que rend describeMove. */
+export const told = (deed, isNeutral, isMine) =>
   isNeutral ? t`Ce coup ${deed}.` : isMine ? t`Ton coup ${deed}.` : t`Sa réponse ${deed}.`;
 
 function endText({ fen, turn, side, isNeutral }) {
@@ -84,7 +106,8 @@ function whoPlays({ turn, side, isNeutral }) {
 
 /**
  * Avis sur le coup affiché.
- * @returns {{title: string, mark: string, color: string, text: string, note: string}} mark : « Bon coup », etc.
+ * @returns {{title: string, mark: string, color: string, text: string, note: string, better: string}}
+ *   mark : « Bon coup », etc. ; better : ce que fait ce coup, et celui qu'il fallait jouer
  */
 export function describeExploration(exploration) {
   const {
@@ -97,23 +120,27 @@ export function describeExploration(exploration) {
     isGraded,
     isNeutral,
     turn,
+    side,
     autoReply,
   } = exploration;
   const step = steps[index - 1];
   const judged = step?.by === 'reply' ? steps[index - 2] : step; // la réponse ne cache pas l'avis
-  const view = { title: name || t`À toi de jouer`, mark: '', color: '', text: '', note: '' };
+  const view = { title: name || t`À toi de jouer`, mark: '', color: '', text: '', note: '', better: '' };
   if (!isGraded) {
     view.title = step ? moveLabel(step) : t`À deux sur le même téléphone`;
     view.text = isOver ? '' : turn === 'w' ? t`Aux Blancs de jouer.` : t`Aux Noirs de jouer.`;
   } else if (judged?.kind) {
     const { text, color } = KIND[judged.kind];
-    const change = t`Tes chances passent de ${chance(judged, 'w0')} % à ${chance(judged, 'w1')} %.`;
+    const change = changeText(chance(judged, 'w0'), chance(judged, 'w1'));
     const praise = judged.uci === judged.best ? `${t`C'est le meilleur coup.`} ` : '';
     Object.assign(view, {
       title: moveLabel(judged),
       mark: text,
       color,
       text: judged.text || praise + change,
+      better: [noteOf(judged, steps[steps.indexOf(judged) - 1], isNeutral), betterText(judged)]
+        .join(' ')
+        .trim(),
     });
   } else if (judged?.by === 'user') {
     Object.assign(view, { title: moveLabel(judged), text: t`Je regarde ce coup…` });
@@ -131,15 +158,94 @@ export function describeExploration(exploration) {
   else if (status === 'reply') view.note = t`L'ordinateur répond…`;
   else if (status === 'step') view.note = t`Je cherche le meilleur coup…`;
   else if (!autoReply) view.note = status || !step || !isGraded ? '' : whoPlays(exploration);
+  else if (step?.by === 'user' && turn === side && !status) view.note = t`À toi. L'ordi répondra à ton coup.`;
   else if (step?.by === 'reply') view.note = t`L'ordinateur répond ${spoken(step.san)}. À toi.`;
-  else if (step?.by === 'line' && !status) view.note = t`Continue avec ▶, ou joue ton propre coup.`;
+  else if (['line', 'past'].includes(step?.by) && !status)
+    view.note =
+      turn === side || isNeutral
+        ? t`Continue avec ▶, ou joue ton propre coup.`
+        : t`Au tour de l'adversaire : ▶ le fait jouer.`;
   return view;
+}
+
+/** Le coup qu'il fallait jouer à la place, et ce qu'il fait. */
+export function betterText({ before, best, uci }) {
+  if (!best || best === uci) return '';
+  const move = new Chess(before).move(fromUci(best));
+  return t`À la place, ${spoken(move.san)} ${describeMove(move)}.`;
+}
+
+/**
+ * Une suite racontée coup par coup. Un appui sur un coup l'ouvre à cet endroit.
+ * @param {string} name valeur de data-story sur les boutons
+ * @param {object[]} moves coups donnés par playLine
+ * @param {'w'|'b'} side camp de l'utilisateur
+ * @param {object} [before] coup joué juste avant cette suite
+ */
+export function storyHtml(name, moves, side, before) {
+  const rows = moves.map((move, i) => {
+    const previous = moves[i - 1] || before;
+    const deed = describeMove(move, previous);
+    const isMine = move.color === side;
+    const text = isMine ? t`Ton coup ${deed}.` : previous ? t`Sa réponse ${deed}.` : t`Son coup ${deed}.`;
+    return `
+      <button data-story="${name}" data-at="${i + 1}">
+        <strong>${esc(moveLabel(move))}</strong> ${esc(text)}
+      </button>`;
+  });
+  return `<div class="steps">${rows.join('')}</div>`;
+}
+
+const AUTHOR = { user: t`Toi`, past: t`Partie` };
+
+/** Chances du camp `side` au bout d'un essai, d'après la dernière position étudiée. */
+function chanceAtEnd(exploration, line, shared, side) {
+  const seen = line.slice(shared).findLast(({ after }) => exploration.evaluation(after));
+  // Le meilleur coup garde les chances de la position : inutile de l'étudier pour le savoir.
+  const isBest = line[shared].by !== 'user' && line[shared].by !== 'past';
+  const evaluation = exploration.evaluation(seen ? seen.after : isBest ? line[shared].before : '');
+  return evaluation && Math.round(chancesFor(evaluation, side));
+}
+
+/** Les essais faits depuis la même position, avec ce que chacun donne. Un appui y ramène. */
+export function triesHtml(exploration) {
+  const { tries, steps, isGraded, isNeutral, side } = exploration;
+  if (!isGraded || !tries.length) return '';
+  const shown = tries.slice(0, SHOWN_TRIES);
+  const from = Math.max(...shown.map(({ shared }) => shared));
+  const lines = [
+    steps[from] && { line: steps, shared: from, isCurrent: true },
+    ...shown.map((other, i) => ({ ...other, i })),
+  ].filter(Boolean);
+  if (lines.length < 2) return '';
+  const camp = isNeutral ? 'w' : side;
+  const chances = lines.map(({ line, shared }) => chanceAtEnd(exploration, line, shared, camp));
+  const top = Math.max(...chances.map((chance) => chance ?? 0));
+  const rows = lines.map(({ line, shared, isCurrent, i }, row) => {
+    const chance = chances[row];
+    return `
+      <button ${isCurrent ? 'aria-current="true"' : `data-try="${i}"`}>
+        <span class="tag">${AUTHOR[line[shared].by] || t`Ordi`}</span>
+        <strong>${esc(moveLabel(line[shared]))}</strong>
+        <b class="${chance === top ? 'good' : ''}">${chance == null ? '…' : `${chance} %`}</b>
+      </button>`;
+  });
+  return `
+    <h3>${isNeutral ? t`Compare les essais : chances des Blancs` : t`Compare les essais : tes chances`}</h3>
+    <div class="tries">${rows.join('')}</div>`;
+}
+
+/** Un appui dans le panneau : un coup de la suite, ou un autre essai. */
+export function openFromPanel(exploration, target) {
+  const { line, try: other } = target.closest('[data-line], [data-try]')?.dataset || {};
+  if (line) exploration.goTo(+line);
+  else if (other) exploration.openTry(exploration.tries[other].line);
 }
 
 /** Avis, résumé de la suite et liste des coups, à placer sous l'échiquier. */
 export function explorationPanel(exploration) {
   const { steps, index, title: name, side, fen, isNeutral } = exploration;
-  const { title, mark, color, text, note } = describeExploration(exploration);
+  const { title, mark, color, text, note, better } = describeExploration(exploration);
   const start = steps[0]?.before || fen;
   const evaluation = exploration.evaluation(start);
   const idea = name && evaluation?.pv.length ? summarize(start, evaluation, side) : '';
@@ -151,49 +257,57 @@ export function explorationPanel(exploration) {
         <strong>${esc(moveLabel(move))}</strong> ${kind ? `<span class="${kind.color}">${kind.text}.</span> ` : ''}${esc(move.told)}
       </button>`;
   });
+  // Le dernier coup se lit en premier, sans descendre. Ce qui est prévu après garde son ordre.
+  const isInTitle = index > 0 && title === moveLabel(steps[index - 1]); // inutile de le répéter dans la liste
+  const list = (name, moves) =>
+    moves.length ? `<h3>${name}</h3><div class="steps">${moves.join('')}</div>` : '';
   return `
-    ${arrowLegend(arrowsIn(exploration))}
-    ${name && index ? `<small>${esc(name)}</small>` : ''}
     <h2>${esc(title)} ${mark ? `<span class="${color}">${mark}</span>` : ''}</h2>
-    <p>${esc(text)}</p>
     ${note ? `<p><strong>${esc(note)}</strong></p>` : ''}
-    ${idea ? `<p>${esc(idea)}</p>` : ''}
-    ${rows.length ? `<h3>${t`Toute la suite`}</h3><div class="steps">${rows.join('')}</div>` : ''}`;
+    <p>${esc(text)}</p>
+    ${better ? `<p>${esc(better)}</p>` : ''}
+    ${arrowLegend(arrowsIn(exploration))}
+    ${triesHtml(exploration)}
+    ${list(t`Les coups, le dernier en premier`, rows.slice(0, isInTitle ? index - 1 : index).reverse())}
+    ${list(t`Et ensuite`, rows.slice(index))}
+    ${idea ? `<h3>${esc(name)}</h3><p>${esc(idea)}</p>` : ''}`;
 }
 
-/** Boutons d'un essai. Les écrans les placent sous l'échiquier, dans un élément « tools two ». */
-export const toolsHtml = (quit) => `
-  <button data-act="line" class="main">${t`Meilleurs coups`}</button>
-  <button data-act="undo">${t`Annuler le coup`}</button>
-  <button data-act="auto">${t`Adversaire : l'ordi`}</button>
-  ${quit ? `<button data-act="quit">${quit}</button>` : ''}`;
+const tool = (act, name, text) => `<button data-act="${act}">${icon(name)}<span>${text}</span></button>`;
 
-/** Les boutons restent en place, seuls leur texte et leur état changent : un appui n'est jamais perdu. */
-export function drawTools(element, exploration, quit = '') {
-  if (!element.querySelector('[data-act=line]')) element.innerHTML = toolsHtml(quit);
-  const { index, status, isOver, canGoBackToLine, autoReply, isGraded } = exploration;
-  const [line, undo, auto] = element.children;
-  line.hidden = auto.hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
-  // Contre l'ordinateur, les meilleurs coups se déroulent. En jouant les deux camps, un seul à la fois.
-  line.textContent = status === 'line' ? t`Pause` : autoReply ? t`Meilleurs coups` : t`Meilleur coup`;
-  line.disabled = isOver && status !== 'line';
-  undo.dataset.act = canGoBackToLine ? 'backToLine' : 'undo';
-  undo.textContent = canGoBackToLine ? t`Annuler l'essai` : t`Annuler le coup`;
-  undo.disabled = !canGoBackToLine && !index;
-  auto.textContent = autoReply ? t`Adversaire : l'ordi` : t`Adversaire : moi`;
-  auto.setAttribute('aria-pressed', autoReply);
+/**
+ * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue l'adversaire.
+ * @param {{act: string, text: string}} [back] retour à ce qu'on regardait : « Ma partie », « La variante »…
+ */
+const toolsHtml = (back) => `
+  ${back ? tool(back.act, 'back', back.text) : ''}
+  ${tool('undo', 'undo', t`Annuler`)}
+  ${tool('bestMove', 'bulb', t`Meilleur coup`)}
+  <div class="who" role="group" aria-label="${t`Qui joue l'adversaire`}">
+    <span>${t`Adversaire`}</span>
+    ${tool('me', 'person', t`Moi`)}
+    ${tool('computer', 'robot', t`L'ordi`)}
+  </div>`;
+
+/** Les boutons restent en place, seul leur état change : un appui n'est jamais perdu. */
+export function drawTools(element, exploration, back) {
+  if (!element.querySelector('.who')) element.innerHTML = toolsHtml(back);
+  const { index, status, isOver, isAway, autoReply, isGraded } = exploration;
+  const find = (act) => element.querySelector(`[data-act=${act}]`);
+  find('undo').disabled = !index;
+  find('bestMove').disabled = isOver;
+  find('bestMove').hidden = element.querySelector('.who').hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
+  if (back?.act === 'home') find('home').disabled = !isAway;
+  find('me').setAttribute('aria-pressed', !autoReply);
+  find('computer').setAttribute('aria-pressed', autoReply);
+  find('computer').classList.toggle('busy', ['reply', 'step', 'line'].includes(status));
 }
 
 /** Réglages de drawSteps pour un essai. */
-export function stepsIn(exploration) {
-  const { index, steps, isOver, status, isGraded, autoReply } = exploration;
+export function stepsIn({ index, steps, isOver, status, isGraded }) {
   const isAtEnd = index === steps.length;
   const isSearching = status === 'step';
-  // L'utilisateur joue les deux camps : ▶ et ⏯ revoient les coups joués, sans en ajouter.
-  if (!autoReply) {
-    return { noBack: !index, noForward: isAtEnd, text: steps[index - 1]?.note };
-  }
-  // Au bout, ▶ continue : le moteur joue le meilleur coup, et il a sa propre lecture.
+  // Au bout, ▶ continue : le moteur joue le meilleur coup. Et ⏯ lui donne la main.
   return {
     noBack: !index,
     noForward: isSearching || (isAtEnd && (isOver || !isGraded)),
@@ -209,23 +323,23 @@ export function moveIn(exploration, direction) {
   else exploration.goTo(stepTo(direction, exploration.index, exploration.steps.length));
 }
 
-/** ⏯ : le moteur déroule la suite. @returns {boolean} false : l'utilisateur joue les deux camps, lecture habituelle */
-export const togglePlayIn = (exploration) => exploration.autoReply && runTool(exploration, 'line');
+/** ⏯ : donne la main à l'ordinateur, ou la reprend. */
+export function togglePlayIn(exploration) {
+  if (exploration.status === 'line') exploration.pause();
+  else exploration.playLine();
+  return true;
+}
 
-/** Boutons de toolsHtml, sauf « quit » qui dépend de l'écran. @returns {boolean} true si le bouton est à nous */
+/** Boutons de toolsHtml, sauf « quit » qui dépend de l'écran. */
 export function runTool(exploration, action) {
   const run = {
-    line: () => {
-      if (exploration.status === 'line') exploration.pause();
-      else if (exploration.autoReply) exploration.playLine();
-      else exploration.playBest();
-    },
+    home: exploration.goHome,
     undo: exploration.undo,
-    backToLine: exploration.backToLine,
-    auto: exploration.toggleAutoReply,
+    bestMove: exploration.playBest,
+    me: () => exploration.setAutoReply(false),
+    computer: () => exploration.setAutoReply(true),
   }[action];
   run?.();
-  return Boolean(run);
 }
 
 /** Le coup prévu en bleu ; sur un coup faible, ce coup en rouge et le meilleur en vert. */
@@ -237,7 +351,9 @@ export function arrowsIn({ steps, index }) {
       { ...fromUci(last.best), role: 'best' },
     ];
   }
-  return upcoming?.by === 'line' ? [{ ...upcoming, role: 'plan', label: t`Le coup suivant` }] : [];
+  return ['line', 'past'].includes(upcoming?.by)
+    ? [{ ...upcoming, role: 'plan', label: t`Le coup suivant` }]
+    : [];
 }
 
 /** Position de l'essai sur l'échiquier et la barre. */
@@ -277,8 +393,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
     else if (action) runTool(exploration, action);
   };
   panel.addEventListener('click', (event) => {
-    const line = event.target.closest('[data-line]')?.dataset.line;
-    if (line) exploration?.goTo(+line);
+    if (exploration) openFromPanel(exploration, event.target);
   });
   pauseOnTouch(board, () => exploration);
   return {
@@ -301,10 +416,10 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
       drawSteps(steps, stepsIn(exploration));
       panel.innerHTML = explorationPanel(exploration);
       tools.hidden = false;
-      drawTools(tools, exploration, quit);
+      drawTools(tools, exploration, { act: 'quit', text: quit });
     },
     step: (direction) => moveIn(exploration, direction),
-    /** Pour initSteps : ⏯ déroule la suite de l'essai, si l'ordinateur joue l'adversaire. */
+    /** Pour initSteps : ⏯ donne la main à l'ordinateur. */
     togglePlay() {
       return Boolean(exploration) && togglePlayIn(exploration);
     },

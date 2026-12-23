@@ -3,9 +3,10 @@ import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawChances } from '../bar.js';
 import { arrowLegend, drawBoard } from '../board.js';
-import { chancesFor, fromUci, plies, positionsOf, review, START_FEN } from '../chess/analysis.js';
+import { chancesFor, fromUci, playLine, plies, positionsOf, review, START_FEN } from '../chess/analysis.js';
 import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
+import { describeMove, ideaOf, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
 import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
@@ -14,16 +15,23 @@ import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { createMoveInput } from '../moveInput.js';
 import { analyses } from '../state.js';
 import {
+  betterText,
+  changeText,
   drawExploration,
   drawTools,
   explorationPanel,
   moveIn,
   openExploration,
+  openFromPanel,
+  ownIn,
   pauseOnTouch,
   playIn,
   runTool,
   stepsIn,
+  storyHtml,
   togglePlayIn,
+  told,
+  turnIn,
 } from './explorer.js';
 import { startTraining } from './play.js';
 import { KIND, moveLabel, spoken } from '../chess/words.js';
@@ -37,6 +45,8 @@ import { KIND, moveLabel, spoken } from '../chess/words.js';
  *   closed                     passe à true quand on quitte l'écran
  */
 let view = null;
+
+const STORY = 6; // coups racontés dans une explication : au-delà, on les voit sur l'échiquier
 
 // ---------- Ouverture et analyse ----------
 
@@ -204,9 +214,12 @@ function shownEvaluation() {
 const input = createMoveInput($('board'), {
   position: () => new Chess(shownFen()),
   side: () => {
-    if (!view?.report || view.exploration?.status) return null; // le moteur joue ou réfléchit
+    if (!view?.report) return null;
+    if (view.exploration) return turnIn(view.exploration);
     return shownFen().split(' ')[1];
   },
+  own: () => (view?.exploration ? ownIn(view.exploration) : null),
+  onWait: () => view.exploration.takeHand(),
   onMove: (move) => {
     if (!view.exploration) explore(shownFen());
     playIn(view.exploration, move);
@@ -233,10 +246,20 @@ function leaveSideLine() {
   input.reset();
 }
 
-/** Déroule toute seule la suite du moteur. Toucher l'échiquier l'arrête, pour jouer autre chose. */
-function showLine(title, fen, evaluation) {
-  explore(fen, { title, evaluation });
-  view.exploration.playLine();
+/** Le coup de la partie et ce qui le punit, à comparer avec les essais. */
+function playedLine(move) {
+  const evaluation = view.evs[move.i + 1];
+  return { ucis: [move.uci, ...evaluation.pv], by: 'past', evaluation };
+}
+
+/**
+ * Déroule toute seule la suite du moteur. Toucher l'échiquier l'arrête, pour jouer autre chose.
+ * @param {number} [at] coup touché dans l'explication : la suite s'y ouvre, sans se dérouler
+ */
+function showLine({ title, fen, evaluation, others }, at = 0) {
+  explore(fen, { title, evaluation, others });
+  if (at) view.exploration.goTo(at);
+  else view.exploration.playLine();
 }
 
 // ---------- Dessin ----------
@@ -260,7 +283,7 @@ function draw() {
   if (view.exploration) {
     drawExploration(view.exploration, { board: $('board'), bar: $('bar'), flip });
     $('verdict').innerHTML = explorationPanel(view.exploration);
-    drawTools($('tools'), view.exploration, t`Revenir à la partie`);
+    drawTools($('tools'), view.exploration, { act: 'quit', text: t`Ma partie` });
   } else if (view.mode === 'errors') {
     const move = currentMove();
     const arrows = arrowsFor(move);
@@ -299,28 +322,79 @@ function drawMode() {
     exploration ? stepsIn(exploration) : { noBack: !at.index, noForward: isAtEnd, noLast: isAtEnd },
   );
   const [before, after] = $('jumps').children;
-  before.hidden = after.hidden = !report?.errors.length;
   before.disabled = !errorAt(-1);
   after.disabled = !errorAt(1);
+  $('jumps').hidden = before.disabled && after.disabled; // aucune faute, ou une seule qu'on regarde déjà
+}
+
+/** Boutons sous l'échiquier, au-dessus de l'explication. Le premier est mis en avant. */
+function drawActions(names) {
+  $('acts').innerHTML = Object.entries(names)
+    .map(([act, name], i) => `<button data-act="${act}"${i ? '' : ' class="main"'}>${name}</button>`)
+    .join('');
 }
 
 /** Une faute : ce qui a été joué, pourquoi c'est mauvais, et le bon coup en vert. */
 function drawErrorPanel(move, arrows) {
+  drawActions({
+    best: t`Voir la solution`,
+    punish: t`Voir la punition`,
+    explore: t`Essayer mes coups`,
+    train: t`Rejouer contre l'ordi`,
+  });
   const { errors } = view.report;
   const { text, color } = KIND[move.kind];
   const best = arrows.find(({ role }) => role === 'best');
   $('verdict').innerHTML = `
-    ${arrowLegend(arrows)}
-    <small>${t`Erreur ${errors.indexOf(move) + 1} sur ${errors.length}`}</small>
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(move.blame)}</p>
     ${best ? `<p><strong>${t`Il fallait jouer ${esc(spoken(sanOf(move.before, best)))}.`}</strong></p>` : ''}
-    <div class="two">
-      <button data-act="best" class="main">${t`Voir la solution`}</button>
-      <button data-act="punish">${t`Voir la punition`}</button>
-      <button data-act="explore">${t`Essayer mes coups`}</button>
-      <button data-act="train">${t`Rejouer contre l'ordi`}</button>
-    </div>`;
+    ${arrowLegend(arrows)}
+    <small>${t`Erreur ${errors.indexOf(move) + 1} sur ${errors.length}`}</small>
+    ${changeHtml(move)}
+    ${storiesHtml(move)}`;
+}
+
+/** Ce que le coup change aux chances de l'utilisateur. */
+function changeHtml(move) {
+  const [before, after] = [move.i, move.i + 1].map((ply) =>
+    Math.round(chancesFor(view.evs[ply], view.game.side)),
+  );
+  return `<p>${changeText(before, after)}</p>`;
+}
+
+/** Après un coup faible : le bon chemin, puis ce que le coup joué a permis, expliqués coup par coup. */
+function storiesHtml(move) {
+  const { i, before, after, mine } = move;
+  const { side } = view.game;
+  const [good, bad] = [view.evs[i], view.evs[i + 1]];
+  const paths = [
+    [
+      'best',
+      t`Ce qu'il fallait jouer`,
+      before,
+      good,
+      summarize(before, good, side),
+      replay(view.moves[i - 1]),
+    ],
+    [
+      'punish',
+      mine ? t`Ce qui arrive après ton coup` : t`Ce qui arrive après son coup`,
+      after,
+      bad,
+      ideaOf(after, bad, side),
+      replay(move),
+    ],
+  ];
+  return paths
+    .filter(([, , , evaluation]) => evaluation.pv.length)
+    .map(
+      ([name, title, fen, { pv }, idea, previous]) => `
+        <h3>${title}</h3>
+        ${idea ? `<p>${esc(idea)}</p>` : ''}
+        ${storyHtml(name, playLine(fen, pv, STORY), side, previous)}`,
+    )
+    .join('');
 }
 
 const sanOf = (fen, { from, to, promotion }) => new Chess(fen).move({ from, to, promotion }).san;
@@ -334,10 +408,9 @@ function drawPlayers() {
   };
   const player = (color) => {
     const [name, rating] = color === 'w' ? [game.white, game.wr] : [game.black, game.br];
-    return `<span>${esc(name)} <small>${esc(rating)}</small></span><time>${clockOf(color)}</time>`;
+    return `<span><i class="${color}"></i><b>${esc(name)}</b> <small>${esc(rating)}</small> <time>${clockOf(color)}</time></span>`;
   };
-  $('pTop').innerHTML = player(game.side === 'w' ? 'b' : 'w');
-  $('pBot').innerHTML = player(game.side);
+  $('players').innerHTML = player(game.side === 'w' ? 'b' : 'w') + player(game.side);
 }
 
 /** Les avis viennent de l'analyse de la partie, ou de l'essai de coups en cours. */
@@ -354,39 +427,46 @@ function arrowsFor(move) {
   ];
 }
 
+/** Les coups gardés d'une partie sont allégés : celui de chess.js, avec la pièce prise, pour le décrire. */
+const replay = (move) => move && playLine(move.before, [move.uci])[0];
+
 /** Avis sur le coup de la partie. */
 function drawMovePanel(move, arrows) {
+  const before = view.report && move && view.evs[move.i];
+  const isBest = before?.best === move?.uci;
+  drawActions({
+    ...(view.report && { explore: t`Essayer mes coups` }),
+    ...(before &&
+      view.evs[move.i + 1].pv.length && { punish: move.text ? t`Voir la punition` : t`Voir la suite` }),
+    ...(before?.pv.length && !isBest && { best: t`Voir le meilleur coup` }),
+    ...(before && move.text && move.mine && { train: t`Rejouer contre l'ordi` }),
+  });
   if (!view.report) {
     $('verdict').innerHTML =
       `${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
     return;
   }
-  const tryButton = `<button data-act="explore" class="wide main">${t`Essayer mes coups`}</button>`;
   if (!move) {
-    $('verdict').innerHTML = `<h2>${t`Position de départ`}</h2><div class="two">${tryButton}</div>`;
+    $('verdict').innerHTML = `<h2>${t`Position de départ`}</h2>`;
     return;
   }
-  const before = view.evs[move.i];
-  const after = view.evs[move.i + 1];
   const { text, color } = KIND[move.kind];
-  const isBest = before.best === move.uci;
   const comment = move.text || (isBest ? t`C'est le coup choisi par le moteur.` : t`Rien à redire.`);
-  const buttons = [tryButton];
-  if (!isBest && before.pv.length) {
-    buttons.push(`<button data-act="best">${t`Voir le meilleur coup`}</button>`);
-  }
-  if (after.pv.length) {
-    buttons.push(`<button data-act="punish">${move.text ? t`Voir la punition` : t`Voir la suite`}</button>`);
-  }
-  if (move.text && move.mine) {
-    buttons.push(`<button data-act="train" class="wide">${t`Rejouer contre l'ordi`}</button>`);
-  }
+  const { pv } = view.evs[move.i + 1];
+  const deed = told(describeMove(replay(move), replay(view.moves[move.i - 1])), false, move.mine);
+  // Un coup faible se comprend avec ses deux suites. Sinon, dire ce qu'il fait et ce qui peut venir après.
+  const details = move.text
+    ? storiesHtml(move)
+    : `
+      ${isBest ? '' : `<p>${esc(betterText({ ...move, best: before.best }))}</p>`}
+      ${pv.length ? `<h3>${t`La suite prévue par le moteur`}</h3>${storyHtml('punish', playLine(move.after, pv, STORY), view.game.side, replay(move))}` : ''}`;
   $('verdict').innerHTML = `
-    ${arrowLegend(arrows)}
-    ${openingNote(move)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
-    <p>${esc(comment)}</p>
-    <div class="two">${buttons.join('')}</div>`;
+    <p>${esc(comment)} ${esc(deed)}</p>
+    ${openingNote(move)}
+    ${arrowLegend(arrows)}
+    ${changeHtml(move)}
+    ${details}`;
 }
 
 function drawMoves() {
@@ -493,17 +573,20 @@ const ACTIONS = {
   // Sur une faute, on repart de la position d'avant : c'est là qu'il fallait trouver mieux.
   explore: () => {
     const move = currentMove();
-    explore(!view.exploration && move?.text && move.mine ? move.before : shownFen());
+    if (move?.text && move.mine) explore(move.before, { others: [playedLine(move)] });
+    else explore(shownFen());
     draw();
     view.exploration.reply();
   },
-  best: () => {
+  best: (at) => {
     const move = currentMove();
-    showLine(t`Le meilleur coup`, move.before, view.evs[move.i]);
+    const [fen, evaluation] = [move.before, view.evs[move.i]];
+    showLine({ title: t`Le meilleur coup`, fen, evaluation, others: [playedLine(move)] }, at);
   },
-  punish: () => {
+  punish: (at) => {
     const move = currentMove();
-    showLine(move.text ? t`La punition` : t`La suite`, move.after, view.evs[move.i + 1]);
+    const title = move.text ? t`La punition` : t`La suite`;
+    showLine({ title, fen: move.after, evaluation: view.evs[move.i + 1] }, at);
   },
   train: () => {
     const move = currentMove();
@@ -518,11 +601,12 @@ export const gameTitle = (game) => t`${OUTCOME[game.outcome]} contre ${game.opp}
 const showBoard = () => scrollTo({ top: 0, behavior: 'smooth' });
 
 export function initGameView() {
-  $('verdict').onclick = (event) => {
-    const button = event.target.closest('button');
-    if (button?.dataset.line) view.exploration.goTo(+button.dataset.line);
-    else ACTIONS[button?.dataset.act]?.();
+  $('verdict').onclick = ({ target }) => {
+    if (view.exploration) return openFromPanel(view.exploration, target);
+    const { story, at } = target.closest('[data-story]')?.dataset || {};
+    if (story) ACTIONS[story](+at);
   };
+  $('acts').onclick = ({ target }) => ACTIONS[target.closest('button')?.dataset.act]?.();
   $('tools').onclick = (event) => {
     const { act } = event.target.closest('button')?.dataset || {};
     if (!act) return;

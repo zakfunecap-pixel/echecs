@@ -115,7 +115,7 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.waitText('#lastGame', /Alice/);
   await app.go('g-dame');
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
-  assert.match(await app.text('#verdict'), /Erreur 1 sur \d.*Il fallait jouer/);
+  assert.match(await app.text('#verdict'), /Il fallait jouer.*Erreur 1 sur \d/);
   assert.equal(await page.locator('#board [data-arrow]').count(), 2, 'coup joué et meilleur coup');
   // Autour de la faute : ▶ la montre jouée, ◀ ◀ remonte avant, puis « ‹ Erreur » ou « Erreur › » y revient.
   const step = (name) => page.click(`#steps [data-n=${name}]`);
@@ -141,22 +141,40 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
 
   await page.click('[data-act=best]');
-  await app.waitText('#verdict', /Toute la suite/);
+  await app.waitText('#verdict', /Et ensuite/);
   // La suite se déroule toute seule, sans que les boutons quittent l'échiquier.
-  await page.waitForSelector('.steps [data-line="2"][aria-current=true]');
+  await app.waitText('#verdict', /le dernier en premier/);
   const gap = await page.evaluate(
     () =>
       document.querySelector('#tools').getBoundingClientRect().top -
       document.querySelector('#steps').getBoundingClientRect().bottom,
   );
   assert.ok(Math.abs(gap) < 2, `boutons à ${gap}px`);
-  await page.click('[data-act=line]'); // pause
-  await app.waitText('#tools', /Meilleurs coups/);
+  await step('play'); // pause
+  await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
+  await page.click('#tools [data-act=me]');
   await step('first');
   await app.tap('#board', 'h5', 'f3'); // son propre coup, noté
   await app.waitText('#verdict', /Dame f3 (Très bon|Bon|Impr|Err|Gaf)/);
-  await page.click('[data-act=backToLine]');
-  assert.ok(await page.locator('#steps [data-n=prev]').isDisabled(), 'retour là où la ligne a été quittée');
+  // ⏯ rend la main à l'ordinateur : il continue après ce coup, sans revenir en arrière.
+  await step('play');
+  await app.waitText('#verdict', /^\s*4\. [\s\S]*le dernier en premier[\s\S]*3\. Dame f3/);
+  await step('play');
+  await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
+  // Les trois essais se comparent : le sien, celui de l'ordinateur et le coup de la partie.
+  assert.match(
+    await app.text('.tries'),
+    /Toi\s*3\. Dame f3\s*\d+ %[\s\S]*Ordi[\s\S]*Partie\s*3\. Dame prend f7\s*\d+ %/,
+  );
+  await page.click('.tries [data-try="0"]');
+  await app.waitText('#verdict', /^\s*3\. (?!Dame)/);
+  await page.click('#tools [data-act=quit]');
+  await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
+
+  // Un coup touché dans l'explication ouvre la suite à cet endroit.
+  await app.waitText('#verdict', /Ce qu'il fallait jouer[\s\S]*Ce qui arrive après ton coup/);
+  await page.click('[data-story=punish][data-at="1"]');
+  await app.waitText('#verdict', /^\s*3\. Roi prend f7/);
   await page.click('#tools [data-act=quit]');
 
   await page.click('[data-act=explore]');
@@ -174,8 +192,8 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.tap('#board', 'f1', 'c4');
   await app.waitText('#verdict', /Fou c4 (Très bon|Bon) coup/);
   await app.waitText('#verdict', /À toi\./);
-  await page.click('[data-act=line]');
-  await app.waitText('#verdict', /joue ton propre coup|Sa réponse/);
+  await page.click('[data-act=bestMove]'); // un seul coup, et l'adversaire y répond
+  await app.waitText('#verdict', /^\s*\d+\. [\s\S]*L'ordinateur répond[\s\S]*À toi\./);
   await page.click('#tools [data-act=quit]');
   await app.waitText('#verdict', /3\. Dame prend f7 Gaffe/);
   assert.deepEqual(app.errors, []);

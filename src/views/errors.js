@@ -111,10 +111,10 @@ export async function drawErrorGroup(group) {
     }
   };
   const html = `
-    <p>${esc(GROUP_HELP[group])}</p>
-    ${types.length ? `<ul>${types.map(([name, count]) => `<li>${t`${count} fois : pièce ${name}`}</li>`).join('')}</ul>` : ''}
-    <button class="main big" style="margin-top:16px" data-go="seance-erreurs-${group}">${t`M'entraîner sur ces positions`}</button>
+    <button class="main big" data-go="seance-erreurs-${group}">${t`M'entraîner sur ces positions`}</button>
     ${known ? `<p class="hint" style="margin-top:8px">${t`${known} position${plural(known)} déjà réussie${plural(known)}, plus proposée${plural(known)}.`}</p>` : ''}
+    <p style="margin-top:16px">${esc(GROUP_HELP[group])}</p>
+    ${types.length ? `<ul>${types.map(([name, count]) => `<li>${t`${count} fois : pièce ${name}`}</li>`).join('')}</ul>` : ''}
     ${lessons.length ? `<h2>${t`Leçons pour la corriger`}</h2>` : ''}
     ${lessons.length ? `<div class="group">${lessons.map(([id, { name, goal }]) => `<button class="row plain" data-go="lecon-${id}"><span><strong>${esc(name)}</strong><small>${esc(goal)}</small></span>${icon('next')}</button>`).join('')}</div>` : ''}
     <h2>${t`${list.length} erreur${plural(list.length)}, les plus récentes d'abord`}</h2>

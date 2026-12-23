@@ -9,24 +9,38 @@ const PROMOTIONS = { q: t`Dame`, r: t`Tour`, b: t`Fou`, n: t`Cavalier` };
  * @param {object} options
  * @param {() => import('../vendor/chess.js').Chess} options.position position affichée
  * @param {() => ('w'|'b'|null)} options.side camp qui peut jouer maintenant, ou null
+ * @param {() => ('w'|'b'|null)} [options.own] camp de l'utilisateur, s'il peut toucher une de ses pièces avant son
+ *   tour : elle reste choisie, et `onWait` est prévenu
+ * @param {() => void} [options.onWait]
  * @param {(move: {from: string, to: string, promotion?: string}) => void} options.onMove
  * @param {() => void} options.redraw redessine l'échiquier, puis appelle decorate()
  */
-export function createMoveInput(element, { position, side, onMove, redraw }) {
+export function createMoveInput(
+  element,
+  { position, side, own = () => null, onWait = () => {}, onMove, redraw },
+) {
   let selected = null;
+  let early = null; // camp de la pièce choisie avant son tour
   let promotion = null; // coup de promotion en attente du choix de la pièce
 
   const square = (name) => element.querySelector(`[data-s="${name}"]`);
 
   function reset() {
-    selected = null;
+    selected = early = null;
     promotion = null;
   }
 
   function tap(name) {
     const color = side();
-    if (!color) return;
     const chess = position();
+    if (own() && own() !== color && chess.get(name)?.color === own()) {
+      [selected, early, promotion] = [name, own(), null];
+      redraw();
+      onWait();
+      return;
+    }
+    if (!color) return;
+    early = null;
     const moves = selected
       ? chess.moves({ square: selected, verbose: true }).filter((move) => move.to === name)
       : [];
@@ -61,6 +75,7 @@ export function createMoveInput(element, { position, side, onMove, redraw }) {
   /** Ajoute à l'échiquier la sélection, les cases possibles, l'échec et le choix de promotion. */
   function decorate() {
     const chess = position();
+    if (early && chess.get(selected)?.color !== early) [selected, early] = [null, null]; // prise entre-temps
     if (selected) {
       square(selected).classList.add('sel');
       for (const move of chess.moves({ square: selected, verbose: true })) {

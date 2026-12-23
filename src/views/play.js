@@ -22,7 +22,7 @@ import { t } from '../i18n.js';
 import { repliesSeen } from '../insights.js';
 import { byDate, on, state, trainingGames } from '../state.js';
 import { spoken } from '../chess/words.js';
-import { createOverlay, playIn, positionIn, turnIn } from './explorer.js';
+import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 
 const HOLDABLE = 250; // centièmes de pion : au-delà, la défense a échoué
 const MIN_THINKING = 450; // ms, pour que la réponse ne paraisse pas instantanée
@@ -398,6 +398,8 @@ const input = createMoveInput($('pBoard'), {
     // Partie finie, ou coup d'avant affiché : on y essaie ce qu'on veut, sans toucher à la partie.
     return table.result || back ? table.shown.split(' ')[1] : null;
   },
+  own: () => (free.isOpen ? ownIn(free.current) : null),
+  onWait: () => free.current.takeHand(),
   onMove: (move) => {
     if (free.isOpen) playIn(free.current, move);
     else if (isMyTurn() && !back) playMove(move);
@@ -409,7 +411,7 @@ const input = createMoveInput($('pBoard'), {
 // Échiquier libre par-dessus la partie : elle attend, intacte.
 const free = createOverlay(
   { board: $('pBoard'), bar: $('pBar'), steps: $('pSteps'), panel: $('pFree'), tools: $('pTools') },
-  { quit: t`Revenir à la partie`, redraw: () => draw() },
+  { quit: t`Ma partie`, redraw: () => draw() },
 );
 
 /** Ouvre l'échiquier libre sur la position affichée. Avec l'avis du moteur, la partie compte comme aidée. */
@@ -420,7 +422,7 @@ function explore() {
     save();
   }
   const moves = chess.history({ verbose: true });
-  return free.open({ fen: start, side, moves, index: moves.length - back });
+  return free.open({ fen: start, side, moves, past: moves.length, index: moves.length - back });
 }
 
 function show() {

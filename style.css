@@ -162,9 +162,13 @@ button:disabled {
   gap: 8px;
   margin-top: 12px;
 }
+/* L'explication commence juste sous les boutons. */
+#xButtons:not(:empty) + div,
+#qButtons:not(:empty) + div {
+  margin-top: 14px;
+}
 .two > .wide,
-.two > :only-child,
-.tools > :last-child:nth-child(odd) {
+.two > :only-child {
   grid-column: 1 / -1;
 }
 .wide {
@@ -345,6 +349,7 @@ main {
   font-weight: 800;
   line-height: 1.15;
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
   animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
@@ -707,7 +712,7 @@ button.step .i {
 #qPanel {
   min-height: 116px;
 }
-#qPanel .hero ~ h2 {
+#qText .hero ~ h2 {
   margin-top: 26px;
 }
 #mode {
@@ -816,12 +821,34 @@ button.step .i {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 36px;
-  padding: 4px var(--gap);
-  font-weight: 600;
+  gap: 12px;
+  min-height: 26px;
+  padding: 0 var(--gap);
+  font-size: 14px;
 }
-.pl small {
-  font-weight: 400;
+.pl span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.pl b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Couleur des pièces de chaque joueur. */
+.pl i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--mut);
+  border-radius: 50%;
+  background: #fff;
+}
+.pl i.b {
+  background: #16283c;
 }
 .pl time {
   font-variant-numeric: tabular-nums;
@@ -888,7 +915,7 @@ button.step .i {
 #verdict {
   min-height: 84px;
 }
-#verdict h3 {
+:is(#verdict, #xText, #qText, #pFree) h3 {
   margin: 20px 0 6px;
 }
 .nums {
@@ -969,6 +996,21 @@ button.step .i {
   text-align: start;
   font-weight: 400;
 }
+p + .steps {
+  margin-top: 8px;
+}
+.tries button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  text-align: start;
+}
+.tries strong {
+  flex: 1;
+}
+.tries [aria-current='true'],
 .steps [aria-current='true'] {
   border-color: var(--brand-ink);
   background: var(--brand-soft);
@@ -984,28 +1026,99 @@ button.step .i {
 .focus .right > section,
 .focus .right > p,
 #game.focus #mode,
-.focus .jumps,
 #game:not(.focus) #tools,
+#game.focus #acts,
 .focus .pl {
   display: none;
 }
-.tools {
+.acts {
   margin: 0;
-  padding: 0 var(--gap) 8px;
+  padding: 4px var(--gap) 8px;
 }
-.tools[hidden] {
+/* Boutons d'un essai : une icône et un mot, puis l'interrupteur « Adversaire : Moi / L'ordi ». */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px var(--gap) 8px;
+}
+.tools[hidden],
+.tools [hidden] {
   display: none;
 }
 .demo .tools {
   padding: 8px 10px 0;
 }
-/* Sur un petit écran, il ne resterait pas assez de place pour lire sous l'échiquier. */
-@media (min-height: 700px) {
-  .focus .left {
-    position: sticky;
-    top: calc(56px + var(--top));
-    z-index: 5;
-    background: var(--bg);
+.tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.tools > button {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px;
+  font-size: 14px;
+  line-height: 1.1;
+}
+.tools [data-act='bestMove'] {
+  background: var(--mark);
+  color: #14304a;
+}
+.who {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.who > span {
+  flex: 1;
+  padding-inline-start: 8px;
+  font-weight: 700;
+}
+.who button {
+  flex: 1.2;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+}
+.who [aria-pressed='true'] {
+  background: var(--brand);
+  color: #fff;
+}
+.others:not(:empty),
+.more:not(:empty) {
+  margin-top: 12px;
+}
+@media (max-width: 360px) {
+  .who > span {
+    padding-inline-start: 4px;
+    font-size: 14px;
+  }
+  .who button {
+    gap: 4px;
+    padding: 4px;
+  }
+}
+/* L'ordinateur réfléchit ou joue : son dessin bouge. */
+.who .busy .i {
+  animation: think 0.7s ease-in-out infinite alternate;
+}
+@keyframes think {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(10deg) scale(1.12);
   }
 }
 
@@ -1448,6 +1561,7 @@ button.step .i {
 }
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation: none !important;
     transition: none !important;
   }
 }
@@ -1478,7 +1592,7 @@ html[lang='ar']:not(.ready) body {
 [dir='rtl'] :is(.bd, .chances, .movebar, .jumps, svg, #moves) {
   direction: ltr;
 }
-[dir='rtl'] :is(#back svg, .i:has([href='#i-next'])):not(.movebar *) {
+[dir='rtl'] :is(#back svg, .tools .i:has([href='#i-back']), .i:has([href='#i-next'])):not(.movebar *) {
   transform: scaleX(-1);
 }
 [dir='rtl'] .switch[aria-checked='true'] i::before {

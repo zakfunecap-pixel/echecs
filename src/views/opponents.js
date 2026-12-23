@@ -131,13 +131,13 @@ export async function drawOpponent(name) {
       <p>${t`${recordText(record)}, sur ${count(list)}.`}</p>
       ${recordBar(record)}
     </div>
+    <button class="main big" style="margin-top:16px" data-go="seance-defense-${encodeURIComponent(name)}">${t`M'entraîner contre ses débuts`}</button>
     <h2>${t`Comment attaquer`}</h2>
     ${attack.length ? bullets(attack) : notEnough}
     <h2>${t`Comment te défendre`}</h2>
     ${defend.length ? bullets(defend) : notEnough}
     <p class="hint" style="margin-top:12px">${t`${basis} ${portrait.analysed} analysée${plural(portrait.analysed)} par le moteur.`}</p>
     ${wait}
-    <button class="main big" style="margin-top:16px" data-go="seance-defense-${encodeURIComponent(name)}">${t`M'entraîner contre ses débuts`}</button>
     ${openingRows(portrait.myOpenings)}
     <h2>${t`Son jeu`}</h2>
     ${systemsTable(t`Avec les blancs`, portrait.asWhite)}

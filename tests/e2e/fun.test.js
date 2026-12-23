@@ -44,7 +44,7 @@ test('une erreur fait réagir l’appli, le bouton du haut coupe tout et s’en 
   assert.ok(latin('mistake').includes(await page.textContent('#joke')));
   assert.ok(await page.isVisible('#joke'));
   assert.ok((await page.evaluate(() => globalThis.notes)) > 0, 'un son est joué');
-  await page.clock.runFor(4000);
+  await page.clock.runFor(5000); // une longue réplique reste un peu plus
   assert.ok(await page.isHidden('#joke'), 'la pique s’efface seule');
 
   await page.click('#fun');

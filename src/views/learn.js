@@ -26,12 +26,15 @@ import {
   isCurrent,
   moveIn,
   openExploration,
+  openFromPanel,
+  ownIn,
   pauseOnTouch,
   playIn,
   positionIn,
   runTool,
   stepsIn,
   togglePlayIn,
+  triesHtml,
   turnIn,
 } from './explorer.js';
 import { trainingTiles } from './home.js';
@@ -240,10 +243,10 @@ export async function drawOpening(id) {
     deviation &&
     t`${deviation.count} fois, tu as joué ${spoken(deviation.played.san)} ici (en rouge). La variante à apprendre joue ${spoken(deviation.expected.san)} : ${deviation.expected.note}`;
   const html = `
-    <p>${esc(idea)}</p>
-    <p><strong>${t`Ensuite :`}</strong> ${esc(plan)}</p>
-    <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">${t`Apprendre et réviser`}</button>
+    <button class="main big" data-go="seance-ouverture-${id}">${t`Apprendre et réviser`}</button>
     <button class="wide" style="margin-top:8px" data-act="play">${t`La jouer contre l'ordinateur`}</button>
+    <p style="margin-top:16px">${esc(idea)}</p>
+    <p><strong>${t`Ensuite :`}</strong> ${esc(plan)}</p>
     ${personal ? `<h2>${t`Dans tes parties`}</h2><p>${personal.filter(Boolean).join(' ')}</p>` : ''}
     ${habit ? `<div class="card demo" style="margin-top:12px"><div class="bd" data-board></div><div><p>${esc(habit)}</p></div></div>` : ''}
     <h2>${t`Les variantes`}</h2>
@@ -282,6 +285,7 @@ export async function drawOpening(id) {
  * @param {object[]} [options.moves] variante connue
  * @param {string} [options.fen] position de départ
  * @param {'w'|'b'} options.side camp de l'utilisateur
+ * @param {string} [options.home] nom de cette variante, sur le bouton qui y ramène
  * @param {() => boolean} [options.isFlipped] vu du côté des noirs
  * @param {(line: object) => void} [options.onDraw] appelé après chaque dessin
  * @param {object} [options.setup] autres réglages de createExploration
@@ -290,6 +294,7 @@ export function lineViewer({
   moves = [],
   fen = START_FEN,
   side,
+  home = '',
   isFlipped = () => side === 'b',
   onDraw = () => {},
   setup = {},
@@ -303,11 +308,17 @@ export function lineViewer({
     input = createMoveInput(board, {
       position: () => positionIn(line),
       side: () => (why ? null : turnIn(line)),
+      own: () => (why ? null : ownIn(line)),
+      onWait: () => line.takeHand(),
       onMove: (move) => playIn(line, move),
       redraw: draw,
     });
     pauseOnTouch(board, () => line);
     initSteps(steps, walk, () => !why && togglePlayIn(line));
+    $('page').querySelector('.others').onclick = (event) => {
+      input.reset();
+      openFromPanel(line, event.target);
+    };
     tools.onclick = (event) => {
       input.reset();
       runTool(line, event.target.closest('button')?.dataset.act);
@@ -334,6 +345,7 @@ export function lineViewer({
       drawBoard({ element: board, fen: shown, last, arrows, flip: isFlipped() });
       page.querySelector('.mv').innerHTML =
         `${arrowLegend(arrows)}<strong>${esc(title)}</strong><br>${esc(text)}`;
+      page.querySelector('.others').innerHTML = page.querySelector('.more').innerHTML = '';
       drawSteps(steps, { noBack: why.isFirst, noForward: why.isLast, text });
       help.hidden = false;
       help.textContent = t`Fermer l’explication`;
@@ -348,8 +360,11 @@ export function lineViewer({
     drawExploration(line, { board, bar, flip: isFlipped() });
     input.decorate();
     drawSteps(steps, stepsIn(line));
-    drawTools(tools, line);
+    drawTools(tools, line, home && { act: 'home', text: home });
     page.querySelector('.mv').innerHTML = textOf(last, isTheirs);
+    page.querySelector('.others').innerHTML = triesHtml(line);
+    const { better } = describeExploration(line);
+    page.querySelector('.more').innerHTML = better && `<p>${esc(better)}</p>`;
     onDraw(line);
   }
 
@@ -365,7 +380,6 @@ export function lineViewer({
     const isBeyond = known && last?.by === 'line' && !last.isGiven;
     const parts = [
       isBeyond && `<span class="tag">${t`La suite, avec les meilleurs coups`}</span><br>`,
-      arrowLegend(arrowsIn(line)),
       `<strong>${esc(title)}</strong>`,
       mark && `<span class="${color}">${mark}</span>`,
       esc(text),
@@ -376,6 +390,7 @@ export function lineViewer({
         !isOver &&
         (autoReply ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
       last && (last.by !== 'line' || isOver || !autoReply) && note && `<strong>${esc(note)}</strong>`,
+      arrowLegend(arrowsIn(line)),
     ];
     return parts.filter(Boolean).join(' ');
   }
@@ -413,10 +428,12 @@ export function lineViewer({
         <div class="chances" role="img" aria-label="${t`Chances de gagner`}"></div>
         <div class="bd"></div>
         <div class="movebar" role="group" aria-label="${t`Parcourir les coups`}"></div>
-        <div class="tools two"></div>
+        <div class="tools"></div>
       </div>
       <div>
         <p class="mv"></p>
+        <div class="others"></div>
+        <div class="more"></div>
         <button class="wide" style="margin-top:12px" data-act="rival" hidden></button>
       </div>
     </div>`;
@@ -429,14 +446,14 @@ export function drawVariation(key) {
   const line = OPENINGS[id] && linesOf(id).find((candidate) => candidate.id === key);
   if (!line) return null;
   const { name, side, plan } = OPENINGS[id];
-  const viewer = lineViewer({ moves: line.moves, side });
+  const viewer = lineViewer({ moves: line.moves, side, home: t`La variante` });
   return {
     html: `
       <p>${esc(name)}</p>
       <div style="margin-top:12px">${viewer.html}</div>
-      <p style="margin-top:16px"><strong>${t`Le plan :`}</strong> ${esc(plan)}</p>
       <button class="main big" style="margin-top:16px" data-go="seance-ouverture-${id}">${t`Apprendre et réviser`}</button>
-      <button class="wide" style="margin-top:8px" data-act="play">${t`La jouer contre l'ordinateur`}</button>`,
+      <button class="wide" style="margin-top:8px" data-act="play">${t`La jouer contre l'ordinateur`}</button>
+      <p style="margin-top:16px"><strong>${t`Le plan :`}</strong> ${esc(plan)}</p>`,
     draw: viewer.draw,
     title: line.name,
     actions: {
@@ -449,19 +466,19 @@ export function drawVariation(key) {
 export async function drawLesson(id) {
   const { name, goal, method, demo, play, puzzles } = LESSONS[id];
   const moves = demo && parseLine(demo.moves, demo.fen);
-  const viewer = demo && lineViewer({ moves, fen: demo.fen, side: moves[0].color });
+  const viewer = demo && lineViewer({ moves, fen: demo.fen, side: moves[0].color, home: t`L'exemple` });
   const html = `
     <p>${esc(goal)}</p>
-    <h2>${t`Ce qu'il faut regarder`}</h2>
-    <ol>${method.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
-    ${viewer ? `<h2>${t`L'exemple`}</h2>${viewer.html}` : ''}
-    ${puzzles ? `<h2>${t`À toi`}</h2><button class="main big" data-go="seance-lecon-${id}">${t`Faire une série d'exercices`}</button>` : ''}
+    ${puzzles ? `<button class="main big" style="margin-top:12px" data-go="seance-lecon-${id}">${t`Faire une série d'exercices`}</button>` : ''}
     ${
       play
-        ? `<h2>${t`À toi`}</h2><p>${esc(play.goal)}</p>
-      <button class="main big" style="margin-top:12px" data-act="play">${t`La jouer contre l'ordinateur`}</button>`
+        ? `<button class="main big" style="margin-top:12px" data-act="play">${t`La jouer contre l'ordinateur`}</button>
+      <p class="hint" style="margin-top:8px">${esc(play.goal)}</p>`
         : ''
-    }`;
+    }
+    <h2>${t`Ce qu'il faut regarder`}</h2>
+    <ol>${method.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
+    ${viewer ? `<h2>${t`L'exemple`}</h2>${viewer.html}` : ''}`;
   return {
     html,
     draw: viewer?.draw,

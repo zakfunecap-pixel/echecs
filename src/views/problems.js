@@ -19,7 +19,7 @@ import { insights } from '../insights.js';
 import { t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
-import { createOverlay, playIn, positionIn, turnIn } from './explorer.js';
+import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 
 const START_DELAY = 600;
 const REPLY_DELAY = 650;
@@ -74,9 +74,10 @@ function tilesOf(list) {
 
 function drawMenu() {
   $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = $('qSteps').hidden = true;
-  $('qButtons').innerHTML = '';
+  $('qHead').innerHTML = $('qButtons').innerHTML = '';
+  $('qHead').hidden = $('qButtons').hidden = false;
   const { rating, best, bestStreak, count, solved, history, missed } = record;
-  $('qPanel').innerHTML = `
+  $('qText').innerHTML = `
     <div class="hero">
       <span class="tag">${t`Ton score`}</span>
       <h2 class="score">${rating}</h2>
@@ -157,7 +158,7 @@ async function startProblem(theme, isReplay = false) {
 }
 
 function say(text) {
-  $('qPanel').insertAdjacentHTML('afterbegin', `<p class="note">${esc(text)}</p>`);
+  $('qHead').insertAdjacentHTML('afterbegin', `<p class="note">${esc(text)}</p>`);
 }
 
 const playNext = () => run.chess.move(fromUci(run.problem.moves[run.step++]));
@@ -302,6 +303,8 @@ const input = createMoveInput($('qBoard'), {
     if (isAnswering()) return run.side;
     return canExplore() ? run.shown.split(' ')[1] : null;
   },
+  own: () => (free.isOpen ? ownIn(free.current) : null),
+  onWait: () => free.current.takeHand(),
   onMove: (move) => {
     if (free.isOpen) playIn(free.current, move);
     else if (isAnswering()) tryMove(move);
@@ -317,10 +320,10 @@ const canContinue = () => run.mode === 'done' && !run.chess.isGameOver();
 /** Tant que la réponse est attendue, l'échiquier ne sert qu'à répondre. Ensuite, on y essaie ce qu'on veut. */
 const canExplore = () => /done|retry/.test(run.mode);
 
-// Échiquier libre par-dessus le problème : « Revenir au problème » le retrouve tel quel.
+// Échiquier libre par-dessus le problème : « Le problème » le retrouve tel quel.
 const free = createOverlay(
-  { board: $('qBoard'), bar: $('qChances'), steps: $('qSteps'), panel: $('qPanel'), tools: $('qTools') },
-  { quit: t`Revenir au problème`, redraw: () => draw() },
+  { board: $('qBoard'), bar: $('qChances'), steps: $('qSteps'), panel: $('qText'), tools: $('qTools') },
+  { quit: t`Le problème`, redraw: () => draw() },
 );
 
 /** Ouvre l'échiquier libre sur la position affichée, avec les coups qui y mènent. */
@@ -387,13 +390,14 @@ function drawWhy() {
   drawChances($('qChances'), fen);
   drawBoard({ element: $('qBoard'), fen, last, arrows, flip: run.side === 'b' });
   input.decorate();
-  $('qPanel').innerHTML = `${arrowLegend(arrows)}<h2>${esc(title)}</h2><p>${esc(text)}</p>`;
+  $('qHead').innerHTML = `<h2>${esc(title)}</h2>`;
+  $('qText').innerHTML = `<p>${esc(text)}</p>${arrowLegend(arrows)}`;
   $('qButtons').innerHTML = buttonsFor(0);
 }
 
 function draw() {
   if (!run || state.view !== 'problems') return;
-  $('qButtons').hidden = free.isOpen;
+  $('qHead').hidden = $('qButtons').hidden = free.isOpen;
   if (free.isOpen) {
     free.draw();
     input.decorate();
@@ -430,11 +434,11 @@ function draw() {
   const names = problem.themes.map(nameOf).filter(Boolean);
   const tags =
     mode === 'done' ? `<p>${names.map((name) => `<span class="tag">${name}</span>`).join(' ')}</p>` : '';
-  $('qPanel').innerHTML = `
+  $('qHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>`;
+  $('qText').innerHTML = `
+    <p>${esc(text)}</p>
     ${arrowLegend(arrows)}
     <small>${t`Tu as les ${side === 'w' ? t`blancs` : t`noirs`}.${mode === 'done' ? t` Difficulté : ${problem.rating}.` : ''}`}</small>
-    <h2 class="${color}">${esc(title)}</h2>
-    <p>${esc(text)}</p>
     ${tags}`;
   $('qButtons').innerHTML = buttonsFor(history.length);
 }

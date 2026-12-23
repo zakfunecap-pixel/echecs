@@ -185,8 +185,8 @@ test('« Me défendre » part des parties jouées, et montre la suite de la rép
   await app.waitText('#xPanel', /Tu as eu cette position 10 fois/);
   await page.click('[data-act=solution]');
   await page.click('[data-act=follow]');
-  await page.click('#xSteps [data-n=next]:not([disabled])');
-  await app.waitText('#xPanel', /Sa réponse/);
+  await app.waitText('#xPanel', /Sa réponse/); // la suite se déroule toute seule
+  await page.click('#xTools [data-act=quit]');
   await page.click('#xButtons [data-act=next]');
   await app.waitText('#xPanel', /Séance terminée/);
   await page.click('#back');

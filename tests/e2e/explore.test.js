@@ -27,8 +27,7 @@ test('dans une ouverture, on joue ses coups et ceux de l’adversaire, puis on r
   await app.tap('.demo .bd', 'a7', 'a5'); // on joue autre chose à sa place
   await app.waitText('#page', /Pion a5/);
   await app.waitText('#page', /Pion a5 (Très bon|Bon|Imprécision|Erreur|Gaffe)/);
-  await page.waitForSelector('.demo [data-act=backToLine]:not([disabled])');
-  await page.click('.demo [data-act=backToLine]');
+  await page.click('.demo [data-act=home]:not([disabled])');
   await page.click('.demo [data-n=next]');
   await app.waitText('.demo .mv', /Pion d5/); // la variante est intacte
   assert.deepEqual(app.errors, []);
@@ -55,8 +54,8 @@ test('« Adversaire : moi » : l’ordinateur ne joue plus aucun coup de lui-mê
     assert.equal(await position(), before, 'un coup a été joué tout seul');
   };
 
-  await tool('auto');
-  await app.waitText('.demo .tools', /Meilleur coup[\s\S]*Adversaire : moi/);
+  await tool('me');
+  await page.waitForSelector('.demo [data-act=me][aria-pressed=true]');
   await app.tap('.demo .bd', 'd2', 'd4'); // le coup de la variante : l'adversaire ne la suit pas tout seul
   await app.waitText('.demo .mv', /Pion d4[\s\S]*Joue pour l'adversaire : les Noirs/);
   await isStill();
@@ -64,44 +63,117 @@ test('« Adversaire : moi » : l’ordinateur ne joue plus aucun coup de lui-mê
   await app.waitText('.demo .mv', /Pion a6 (Très bon|Bon|Impr|Err|Gaf)[\s\S]*À toi de jouer/);
   await isStill();
 
-  await tool('line'); // un seul coup, pour le camp dont c'est le tour
+  await tool('bestMove'); // un seul coup, pour le camp dont c'est le tour
   await app.waitText('.demo .mv', /^\s*2\.[\s\S]*Meilleur coup[\s\S]*Joue pour l'adversaire/);
-  await page.waitForSelector('.demo [data-n=next]:disabled'); // ▶ ne fait pas jouer l'ordinateur
   await isStill();
 
-  await page.click('.demo [data-n=play]'); // ⏯ revoit les coups joués, puis s'arrête au dernier
-  await app.waitText('.demo .mv', /^[\s\S]*1\. Pion d4/);
-  await app.waitText('.demo .mv', /^\s*2\.[\s\S]*Joue pour l'adversaire/);
-  await page.waitForSelector('.demo [data-n=play][aria-pressed=false]');
-
-  await tool('auto'); // l'ordinateur reprend les pièces adverses, et seulement elles
+  await tool('computer'); // l'ordinateur prend les pièces adverses, et seulement elles
   await app.waitText('.demo .mv', /L'ordinateur répond[\s\S]*À toi/);
   await isStill();
   assert.deepEqual(app.errors, []);
   await app.close();
 });
 
-test('passer à « moi » pendant que la suite se déroule l’arrête pour de bon', async () => {
+test('pause, « Moi », un coup, lecture : la suite repart de la position affichée', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await app.go('variante-gambit-dame/0');
+  const play = '.demo [data-n=play]';
+  const number = async () => +/(\d+)\. /.exec(await app.text('.demo .mv'))?.[1];
+  await page.click(play);
+  await app.waitText('.demo .mv', /^\s*2\. /);
+  await page.click(play);
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  await page.click('.demo [data-act=me]');
+  if (/^\s*2\. Pion c4/.test(await app.text('.demo .mv'))) await page.click('.demo [data-n=next]');
+  const paused = await number();
+  await app.tap('.demo .bd', 'a2', 'a3'); // hors de la variante
+  await app.waitText('.demo .mv', /Pion a3/);
+  const seen = [];
+  await page.click(play);
+  for (let count = 0; count < 30; count++) {
+    seen.push(await number());
+    await page.waitForTimeout(100);
+  }
+  assert.ok(Math.min(...seen) > paused, `coups vus : ${seen}`);
+  assert.ok(Math.max(...seen) > paused + 1, 'la suite avance');
+
+  // « L'ordi » pendant la lecture ne l'arrête pas ; « Moi » reprend la main sur la position affichée.
+  await page.click('.demo [data-act=computer]');
+  assert.ok(await page.locator(`${play}[aria-pressed=true]`).count());
+  await page.click('.demo [data-act=me]');
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  assert.ok((await number()) > paused);
+
+  // « La variante » ramène là où elle a été quittée, et ▶ la continue.
+  await page.click('.demo [data-act=home]');
+  assert.equal(await number(), paused);
+  assert.ok(await page.locator('.demo [data-act=home]').isDisabled());
+  await page.click('.demo [data-n=next]');
+  await app.waitText('.demo .mv', new RegExp(`${paused + 1}\\. (?!Pion a3)`));
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('« Moi », un coup, puis « L’ordi » : il répond à ce coup, sans revenir à la position de départ', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await app.go('variante-gambit-dame/0');
+  await page.click('.demo [data-n=play]');
+  await app.waitText('.demo .mv', /^\s*1\. Pion d5/);
+  await page.click('.demo [data-n=play]');
+  await page.click('.demo [data-act=me]');
+  await app.tap('.demo .bd', 'a2', 'a3');
+  await app.waitText('.demo .mv', /2\. Pion a3 (Très bon|Bon|Impr|Err|Gaf)/);
+  await page.click('.demo [data-act=computer]');
+  await app.waitText('.demo .mv', /2\. Pion a3[\s\S]*L'ordinateur répond[\s\S]*À toi/);
+  await page.waitForTimeout(1500);
+  await app.waitText('.demo .mv', /2\. Pion a3[\s\S]*L'ordinateur répond[\s\S]*À toi/);
+  await page.click('.demo [data-n=play]'); // et ⏯ le laisse continuer tout seul
+  await app.waitText('.demo .mv', /[45]\. /);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('pendant que l’ordinateur joue, toucher une de ses pièces rend la main, et le coup est jugé', async () => {
+  const app = await openApp({ months: { '2026/12': history }, stats });
+  const { page } = app;
+  await page.waitForSelector('#lastGame');
+  await app.go('variante-gambit-dame/0');
+  const play = '.demo [data-n=play]';
+  const tapPiece = async (after) => {
+    await page.click(play);
+    await app.waitText('.demo .mv', after);
+    await page.click('.demo .bd [data-s=a2]'); // un seul appui : arrête la suite et choisit le pion
+    await page.waitForSelector('.demo .bd [data-s=a3].dot');
+    await page.waitForSelector(`${play}[aria-pressed=false]`);
+    await page.click('.demo .bd [data-s=a3]');
+    await app.waitText('.demo .mv', /2\. Pion a3 (Très bon|Bon|Impr|Err|Gaf)/);
+    await app.waitText('.demo .mv', /L'ordinateur répond[\s\S]*À toi/); // sans rien d'autre à toucher
+    await app.waitText('.demo .tries', /Toi\s*2\. Pion a3\s*\d+ %/);
+  };
+  await tapPiece(/1\. Pion d5/); // c'était à lui de jouer
+  await page.click('.demo [data-act=home]');
+  await page.click('.demo [data-n=first]');
+  await tapPiece(/1\. Pion d4/); // c'était à l'adversaire : il joue d'abord
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('le choix « Moi » ou « L’ordi » est gardé sur l’échiquier libre', async () => {
   const app = await openApp();
   const { page } = app;
   await app.waitText('#info', /vérifié/);
   await app.go('libre');
-  await page.waitForSelector('.demo .bd [data-s=e2]');
-  await app.waitText('.demo .tools', /Adversaire : moi/);
+  await page.waitForSelector('.demo [data-act=me][aria-pressed=true]');
   await app.tap('.demo .bd', 'e2', 'e4');
   await app.waitText('.demo .mv', /Pion e4[\s\S]*Aux Noirs de jouer/);
-  await page.click('.demo [data-act=auto]'); // les pièces du haut répondent
+  await page.click('.demo [data-act=computer]'); // les pièces du haut répondent
   await app.waitText('.demo .mv', /^\s*1\.[\s\S]*L'ordinateur répond[\s\S]*À toi/);
-  await page.click('.demo [data-act=line]');
-  await app.waitText('.demo .mv', /^\s*3\. /);
-  await page.click('.demo [data-act=auto]');
-  await app.waitText('.demo .mv', /Aux (Blancs|Noirs) de jouer/);
-  assert.ok(await page.locator('.demo [data-n=next]').isDisabled(), 'plus aucun coup prévu');
-  assert.ok(await page.locator('.demo [data-n=play]').isEnabled(), 'on peut revoir ses coups');
-  await page.click('.demo [data-act=auto]');
-  await app.waitText('.demo .tools', /Adversaire : l'ordi/);
-  await page.reload(); // le réglage est gardé
-  await app.waitText('.demo .tools', /Adversaire : l'ordi/);
+  await page.reload();
+  await page.waitForSelector('.demo [data-act=computer][aria-pressed=true]');
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -138,15 +210,15 @@ test('échiquier libre : à deux sans aide, gardé après fermeture, puis contre
   await app.waitText('#page', /Pion e5[\s\S]*Aux Blancs de jouer/);
   await page.click('[data-act=alone]');
   await page.waitForSelector('.demo .chances:not([hidden])');
-  await page.click('.demo [data-act=auto]');
-  await page.click('.demo [data-act=line]'); // l'ordinateur joue les meilleurs coups des deux camps
-  await app.waitText('.demo [data-act=line]', /Pause/);
+  await page.click('.demo [data-act=computer]');
+  await page.click('.demo [data-n=play]'); // l'ordinateur joue les meilleurs coups des deux camps
+  await page.waitForSelector('.demo [data-n=play][aria-pressed=true]');
   await page.waitForFunction(
     () =>
       document.querySelectorAll('#page [data-line]').length > 3 ||
       /^\s*[4-9]/.test(document.querySelector('.demo .mv')?.innerText || ''),
   );
-  await page.click('.demo [data-act=line]');
+  await page.click('.demo [data-n=play]');
   await page.click('[data-act=play]');
   await app.waitText('#title', /Exercice/);
   await page.waitForSelector('#pBoard [data-s=e4]');

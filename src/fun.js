@@ -8,7 +8,9 @@ import { isOwner } from './data/player.js';
 import { $ } from './dom.js';
 import { isArabic, t } from './i18n.js';
 
-const SHOWN_FOR = 3600; // ms : le temps de lire et de sourire
+/** ms : le temps de lire et de sourire, un peu plus pour une longue réplique. */
+const shownFor = (text) => 2800 + 50 * text.length;
+const ANGRY = 3; // fautes d'affilée avant de se fâcher vraiment
 const VOLUME = 0.16;
 
 /**
@@ -28,6 +30,14 @@ export const LINES = {
     ['A l’bghel, fekker chwiya !', 'آ البغل، فكّر شوية!'], // espèce de mulet, réfléchis un peu !
     ['Khdem b 3eqlek, a l’mkellekh !', 'خدم بعقلك آ المكلّخ!'], // sers-toi de ta tête, abruti !
     ['Katl3eb b rejlik ?', 'كتلعب برجليك؟'], // tu joues avec tes pieds ?
+    ['A l’kanbou, fiq m3aya !', 'آ الكانبو، فيق معايا!'], // gros naïf, réveille-toi !
+    ['Rassek khawi bhal t’tbel !', 'راسك خاوي بحال الطبل!'], // ta tête est vide comme un tambour !
+    ['Hadi l3ba wla moussiba ?', 'هادي لعبة ولا مصيبة؟'], // c'est un coup, ou une catastrophe ?
+    ['Dmaghek f congé, a l’me3gaz ?', 'دماغك فالكونجي آ المعكاز؟'], // ton cerveau est en congé, feignasse ?
+    ['Hchemt f blasstek, a sahbi !', 'حشمت فبلاصتك آ صاحبي!'], // j'ai honte à ta place, mon pote !
+    ['Hadchi dial l’mkellkhin !', 'هادشي ديال المكلّخين!'], // ça, c'est un truc d'abrutis !
+    ['Khassek nddader, machi chetranj !', 'خاصك نضاضر، ماشي شطرنج!'], // il te faut des lunettes, pas des échecs !
+    ['Fqesstini, a l’bared !', 'فقصتيني آ البارد!'], // tu m'énerves, espèce de mollasson !
   ],
   blunder: [
     ['Nari nari nari !', 'ناري ناري ناري!'], // oh là là là là !
@@ -42,6 +52,25 @@ export const LINES = {
     ['Rak bghel b chhada !', 'راك بغل بالشهادة!'], // tu es un mulet diplômé !
     ['Jeddati katl3eb hsen mennek !', 'جداتي كتلعب حسن منك!'], // ma grand-mère joue mieux que toi !
     ['Safi, mchat lik !', 'صافي، مشات ليك!'], // c'est bon, elle est partie !
+    ['Nta soltan l’mkellkhin !', 'نتا سلطان المكلّخين!'], // tu es le sultan des abrutis !
+    ['Ga3 l’hmir kaydehkou 3lik !', 'كاع الحمير كيضحكو عليك!'], // tous les ânes se moquent de toi !
+    ['Zbel ! Rmi had l3ba f t’tarro !', 'زبل! رمي هاد اللعبة فالطارو!'], // ordure ! jette-moi ce coup à la poubelle !
+    ['3eqlek mcha w ma rje3ch !', 'عقلك مشا وما رجعش!'], // ton cerveau est parti, et il n'est pas revenu !
+    ['Ila bghiti tkhser, ghir goulha !', 'إلا بغيتي تخسر، غير قولها!'], // si tu veux perdre, dis-le !
+    ['Jme3 qchek w sir f halek !', 'جمع قشك وسير فحالك!'], // ramasse tes affaires et rentre chez toi !
+    ['Sir tl3eb l’parchi, a l’bghel !', 'سير تلعب البارتشي آ البغل!'], // va jouer aux petits chevaux, mulet !
+    ['Nod, khelli l’mech yl3eb f blasstek !', 'نوض، خلّي المش يلعب فبلاصتك!'], // lève-toi, laisse le chat jouer à ta place !
+    ['Hadi jarima, khassek l’hebs !', 'هادي جريمة، خاصك الحبس!'], // ça, c'est un crime, tu mérites la prison !
+    ['Tfou 3la l3ba, a l’hmar !', 'تفو على لعبة آ الحمار!'], // pouah, quel coup, espèce d'âne !
+  ],
+  // Trois fautes d'affilée
+  again: [
+    ['Tlata d l’ghaltat, a l’hmar l’kbir !', 'تلاتة د الغلطات آ الحمار الكبير!'], // trois fautes, espèce de gros âne !
+    ['Wach bl3ani, wla hadchi tabi3i ?', 'واش بالعاني، ولا هادشي طبيعي؟'], // tu le fais exprès, ou c'est naturel ?
+    ['L’hmir dayrin 3lik ijtima3 !', 'الحمير دايرين عليك اجتماع!'], // les ânes sont en réunion à ton sujet !
+    ['Ghadi n3eyyet l l’bompiya !', 'غادي نعيّط للبومبية!'], // j'appelle les pompiers !
+    ['Sedd l’appli w sir tn3ess !', 'سدّ التطبيق وسير تنعس!'], // ferme l'appli et va dormir !
+    ['Ana telfoun w kan3ref hsen mennek !', 'أنا تلفون وكنعرف حسن منك!'], // je suis un téléphone, et je joue mieux que toi !
   ],
   good: [
     ['Tbarkellah 3lik !', 'تبارك الله عليك!'], // bravo à toi !
@@ -53,36 +82,57 @@ export const LINES = {
     ['Nta ma3llem !', 'نتا معلّم!'], // tu es un maître !
     ['Hadi dial l’kbar !', 'هادي ديال الكبار!'], // ça, c'est un coup de grand !
     ['L’hmar wella 3abqari !', 'الحمار ولّى عبقري!'], // l'âne est devenu un génie !
+    ['Chwitih, a l’wahch !', 'شويتيه آ الوحش!'], // tu l'as grillé, le monstre !
+    ['Bl3ani, wla ghir zher ?', 'بالعاني، ولا غير زهر؟'], // c'était voulu, ou juste un coup de bol ?
+    ['Fin kenti mkhebbi hadchi ?', 'فين كنتي مخبّي هادشي؟'], // tu le cachais où, ce talent ?
+    ['L’mkellekh faq, ya salam !', 'المكلّخ فاق، يا سلام!'], // l'abruti s'est réveillé, magnifique !
   ],
   rival: [
     ['Daba howa l’hmar !', 'دابا هو الحمار!'], // maintenant, l'âne, c'est lui !
     ['Hta howa ma chaf walou !', 'حتى هو ما شاف والو!'], // lui non plus n'a rien vu !
     ['3taha lik fabor !', 'عطاها ليك فابور!'], // il te l'a donnée gratis !
     ['Howa bghel kter mennek !', 'هو بغل كتر منك!'], // il est encore plus mulet que toi !
+    ['Chouf had l’mkellekh, kolih !', 'شوف هاد المكلّخ، كولو!'], // regarde-moi cet abruti, mange-le !
+    ['Rah na3ess, hezz lih kolchi !', 'راه ناعس، هزّ ليه كلشي!'], // il dort, prends-lui tout !
+    ['Hdiya ! Ma tkounch hmar bhalou !', 'هدية! ما تكونش حمار بحالو!'], // un cadeau ! ne fais pas l'âne comme lui !
   ],
   help: [
     ['Wa l’ghechchach !', 'وا الغشّاش!'], // tricheur !
     ['Kanchoufek, kat ghech !', 'كنشوفك، كتغش!'], // je te vois, tu triches !
     ['3yiti deghya, a l’me3gaz !', 'عييتي دغيا آ المعكاز!'], // déjà fatigué, feignant !
+    ['Hak, a l’me3gaz, kolchi wajed !', 'هاك آ المعكاز، كلشي واجد!'], // tiens, feignant, tout est prêt !
+    ['Dmaghek sdda, a sahbi !', 'دماغك صدّا آ صاحبي!'], // ton cerveau a rouillé, mon pote !
   ],
   win: [
     ['Rbehti ! Tbarkellah 3lik !', 'ربحتي! تبارك الله عليك!'], // tu as gagné ! bravo à toi !
     ['L’ordi ghadi ybki !', 'البيسي غادي يبكي!'], // l'ordi va pleurer !
     ['Nta howa l’ma3llem !', 'نتا هو المعلّم!'], // c'est toi le patron !
     ['Klitih, a l’wahch !', 'كليتيه آ الوحش!'], // tu l'as mangé, le monstre !
+    ['Msehti bih l’ard !', 'مسحتي بيه الأرض!'], // tu as essuyé le sol avec lui !
+    ['Sifettih yn3ess !', 'صيفطتيه ينعس!'], // tu l'as envoyé au lit !
   ],
   loss: [
     ['Klak l’ordi, a meskin !', 'كلاك البيسي آ مسكين!'], // l'ordi t'a mangé, mon pauvre !
     ['Khserti… yallah, 3awed !', 'خسرتي… يالله عاود!'], // tu as perdu… allez, recommence !
     ['Sir tn3ess, ghedda n3awdou !', 'سير تنعس، غدا نعاودو!'], // va dormir, on recommence demain !
     ['L’ordi kaydhek 3lik !', 'البيسي كيضحك عليك!'], // l'ordi se moque de toi !
+    ['Mseh bik l’ard, a meskin !', 'مسح بيك الأرض آ مسكين!'], // il a essuyé le sol avec toi, mon pauvre !
+    ['Rje3 l l’parchi, hsen lik !', 'رجع للبارتشي، حسن ليك!'], // retourne aux petits chevaux, ça vaudra mieux !
+    ['Ha l’khasser ! Yallah, 3awed !', 'ها الخاسر! يالله عاود!'], // voilà le perdant ! allez, recommence !
   ],
-  draw: [['La rbeh la khsara !', 'لا ربح لا خسارة!']], // ni gain ni perte !
+  draw: [
+    ['La rbeh la khsara !', 'لا ربح لا خسارة!'], // ni gain ni perte !
+    ['Jouj d l’hmir, bhal bhal !', 'جوج د الحمير، بحال بحال!'], // deux ânes, aussi forts l'un que l'autre !
+  ],
   perfect: [
     ['Kamlin ! Nta wa3er !', 'كاملين! نتا واعر!'], // tous ! tu es trop fort !
     ['Hta ghalta ! Tbarkellah !', 'حتى غلطة! تبارك الله!'], // aucune faute ! bravo !
+    ['Ch3elti l’3afya, a l’wahch !', 'شعلتي العافية آ الوحش!'], // tu as mis le feu, le monstre !
   ],
-  record: [['Record ! Nta wahch !', 'رقم قياسي! نتا وحش!']], // record ! tu es un monstre !
+  record: [
+    ['Record ! Nta wahch !', 'رقم قياسي! نتا وحش!'], // record ! tu es un monstre !
+    ['Hta wahed ma yqedd 3lik !', 'حتى واحد ما يقدّ عليك!'], // personne ne peut te suivre !
+  ],
   on: [['Ana hna, a sahbi !', 'أنا هنا آ صاحبي!']], // je suis là, mon pote !
   off: [['Safi, ghadi nskout.', 'صافي، غادي نسكت.']], // d'accord, je me tais.
 };
@@ -114,6 +164,7 @@ const SOUNDS = {
     [0.18, 0.34, 247, 185, 'sawtooth'],
   ],
   blunder: HEE_HAW,
+  again: HEE_HAW,
   rival: HEE_HAW,
   help: [[0, 0.3, 500, 250, 'triangle']],
   win: FANFARE,
@@ -213,7 +264,7 @@ function say(kind) {
   void bubble.offsetWidth; // relance l'animation si une pique était déjà affichée
   bubble.hidden = false;
   clearTimeout(hiding);
-  hiding = setTimeout(() => (bubble.hidden = true), SHOWN_FOR);
+  hiding = setTimeout(() => (bubble.hidden = true), shownFor(line[0]));
 }
 
 /** Fait disparaître la pique affichée, et le son en cours. */
@@ -271,9 +322,13 @@ export function react(kind) {
   if (settings().sounds) play(kind);
 }
 
+let inARow = 0; // fautes d'affilée
+
 /** Réagit à la note d'un coup (voir gradeMove). Un coup correct ne dit rien. */
 export function reactToGrade(kind) {
-  if (kind === 'mistake' || kind === 'blunder') react(kind);
+  const isFault = kind === 'mistake' || kind === 'blunder';
+  inARow = isFault ? inARow + 1 : 0;
+  if (isFault) react(inARow % ANGRY ? kind : 'again');
   else if (kind === 'best') react('good');
 }
 

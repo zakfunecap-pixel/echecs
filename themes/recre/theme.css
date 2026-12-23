@@ -72,6 +72,7 @@ button {
 .two button,
 .movebar button,
 .jumps button,
+.tools > button,
 .stepper button,
 .shortcuts button,
 .switch,
@@ -94,6 +95,7 @@ button:active:not(:disabled) {
 .ico,
 .row,
 .seg button,
+.who button,
 #tabs button,
 #moves button,
 #missing {
