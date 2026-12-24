@@ -1776,7 +1776,14 @@ main > [hidden] .dock {
   font-size: 17px;
 }
 /* Beaucoup de choix : le bouton utile prend toute la largeur, au plus près du pouce */
-.dock:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) > .main:not(#pReview) {
+.dock:has(
+    > button:not([hidden])
+      ~ button:not([hidden])
+      ~ button:not([hidden])
+      ~ button:not([hidden])
+      ~ button:not([hidden])
+  )
+  > .main:not(#pReview) {
   order: 9;
   flex: 1 0 100%;
   flex-direction: row;
@@ -2166,4 +2173,25 @@ html[lang='ar']:not(.ready) body {
 }
 [dir='rtl'] h1 {
   letter-spacing: 0; /* les lettres arabes sont liées */
+}
+
+/* ---------- Petits téléphones ---------- */
+
+/* L'échiquier rétrécit pour que ◀ ▶ et les boutons restent visibles sans défiler. */
+@media (max-width: 819px) and (max-height: 700px) {
+  #pBoard,
+  #board {
+    width: min(100%, calc(100dvh - 298px));
+    margin-inline: auto;
+  }
+  #board {
+    width: min(100%, calc(100dvh - 330px));
+  }
+}
+
+/* « 3 / 10 » se lit dans le même sens dans les deux langues. */
+.program .count,
+#aBar strong {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

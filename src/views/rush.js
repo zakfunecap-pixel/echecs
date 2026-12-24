@@ -22,7 +22,13 @@ import { t } from '../i18n.js';
 const MODES = {
   trois: { name: t`3 minutes`, duration: 180_000, lives: 3, text: t`Trois minutes, trois erreurs` },
   cinq: { name: t`5 minutes`, duration: 300_000, lives: 3, text: t`Cinq minutes, trois erreurs` },
-  mats: { name: t`Mats`, duration: 180_000, lives: 3, text: t`Que des mats, en trois minutes`, themes: ['mateIn1', 'mateIn2'] },
+  mats: {
+    name: t`Mats`,
+    duration: 180_000,
+    lives: 3,
+    text: t`Que des mats, en trois minutes`,
+    themes: ['mateIn1', 'mateIn2'],
+  },
   survie: { name: t`Survie`, duration: 0, lives: 1, text: t`Sans pendule : une erreur et c’est fini` },
 };
 const FIRST_MODE = 'trois';
@@ -57,7 +63,9 @@ export function closeRush() {
 }
 
 const modeButtons = () => `
-  <div class="seg" role="group" aria-label="${t`Quelle série ?`}" style="margin-bottom:12px">${Object.entries(MODES)
+  <div class="seg" role="group" aria-label="${t`Quelle série ?`}" style="margin-bottom:12px">${Object.entries(
+    MODES,
+  )
     .map(([key, { name }]) => `<button data-mode="${key}" aria-pressed="${key === mode}">${name}</button>`)
     .join('')}</div>`;
 

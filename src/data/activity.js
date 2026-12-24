@@ -77,4 +77,5 @@ export function streakOf(activity, now) {
 export const currentStreak = (now = Date.now()) => streakOf(days, now);
 
 /** Plus longue série de jours d'affilée. */
-export const bestStreak = () => Math.max(0, ...Object.keys(days).map((day) => streakOf(days, new Date(`${day}T12:00`))));
+export const bestStreak = () =>
+  Math.max(0, ...Object.keys(days).map((day) => streakOf(days, new Date(`${day}T12:00`))));

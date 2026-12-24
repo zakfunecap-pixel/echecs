@@ -317,7 +317,8 @@ async function opponentTurn() {
   try {
     const pause = new Promise((resolve) => setTimeout(resolve, thinkingTime()));
     const move =
-      bookMove() || (await familiarMove()) || 
+      bookMove() ||
+      (await familiarMove()) ||
       fromUci(await opponentMove(chess.fen(), table.level, { style: CHARACTERS[table.rival]?.style }));
     await pause;
     if (my !== token) return;
@@ -424,7 +425,13 @@ async function showHint() {
 // ---------- Fin de partie ----------
 
 /** Fins gardées sous forme de code, à dire dans la langue de l'appli. */
-const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat`, temps: t`temps écoulé`, promotion: t`pion arrivé au bout` };
+const REASON = {
+  mat: t`mat`,
+  abandon: t`abandon`,
+  pat: t`pat`,
+  temps: t`temps écoulé`,
+  promotion: t`pion arrivé au bout`,
+};
 
 function drawReason(chess) {
   if (chess.isStalemate()) return 'pat';
@@ -602,7 +609,9 @@ function drawSetup() {
   const own = { name: t`À mon niveau`, face: '🎯', color: '#cfe6bd', text: t`Il s’adapte à toi` };
   $('sWho').innerHTML = Object.entries({ '': own, ...CHARACTERS })
     .map(([key, { name, face, color, text, level: strong }]) => {
-      const wins = [...trainingGames.values()].filter((game) => key && game.rival === key && game.outcome === 'win');
+      const wins = [...trainingGames.values()].filter(
+        (game) => key && game.rival === key && game.outcome === 'win',
+      );
       return `
         <button data-rival="${key}" aria-pressed="${key === rival}">
           <span class="face" style="background:${color}">${face}</span>
@@ -676,7 +685,12 @@ function draw() {
     fen,
     seconds: table.clock && table.clock[color] / 1000,
   });
-  $('pRival').innerHTML = seatHtml({ ...seat(computer), name: computerName(), isComputer: true, face: CHARACTERS[table.rival]?.face });
+  $('pRival').innerHTML = seatHtml({
+    ...seat(computer),
+    name: computerName(),
+    isComputer: true,
+    face: CHARACTERS[table.rival]?.face,
+  });
   $('pSelf').innerHTML = seatHtml({ ...seat(side), name: player() });
   drawClocks();
   drawBoard({

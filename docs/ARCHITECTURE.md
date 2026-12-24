@@ -11,9 +11,8 @@
 
 ```
 index.html            écrans et icônes
-style.css             mise en page et premier style, sommaire en tête de fichier
-themes/recre/         style « Récré » (bleu et jaune) : couleurs, police, image d'accueil
-themes/club/          style affiché, « Club » (clair et vert), posé par-dessus le précédent
+style.css             mise en page, sommaire en tête de fichier
+themes/v2/            couleurs (clair, sombre, trois échiquiers), police, image d'accueil
 src/
   app.js              point d'entrée : adresses, navigation, retour
   config.js           réglages
@@ -27,10 +26,11 @@ src/
   i18n/ar.js          la traduction arabe, chargée seulement si besoin
   staticText.js       traduit les textes écrits dans index.html
   moveInput.js        jouer un coup en touchant l'échiquier ou en glissant une pièce
-  skin.js             choix du style, sur l'accueil
+  skin.js             clair ou sombre, couleur de l'échiquier
   period.js, dom.js   filtre par date, petits outils d'affichage
   data/               chess.com, stockage, révisions
   chess/              règles, analyse, textes, contenu à apprendre (aucun affichage)
+  games/              un fichier par mini-jeu
   views/              un fichier par écran
 data/                 bilan précalculé et exercices
 vendor/               Stockfish, chess.js, pièces
@@ -45,13 +45,25 @@ tests/                unit (logique) et e2e (écrans)
 - Le français est écrit dans le code : t`Tu as ${count} parties`. Le même texte, avec `{0}` pour la première valeur, sert de clé dans `src/i18n/ar.js`. Un texte venu d'une liste (ouvertures, leçons) passe par `tr()`. **Tout texte affiché passe par l'un des deux.**
 - `node tools/i18n.mjs` liste ce qui n'est pas traduit, `--unused` ce qui ne sert plus. `tests/unit/i18n.test.js` échoue si l'un des deux n'est pas vide, `tests/e2e/arabic.test.js` si un écran arabe garde du français.
 - `{0 مباريات}` accorde le nom avec le nombre (`COUNTED`). Les phrases qui décrivent un coup sont des noms d'action (« أخذ الحصان ») : pas de verbe à accorder avec la pièce.
-- La langue se choisit au premier lancement ou à l'accueil (`views/language.js`), par appareil. En changer recharge la page. Le français reste la langue de départ.
+- La langue se choisit au premier lancement ou dans les réglages (`views/language.js`), par appareil. En changer recharge la page. Le français reste la langue de départ.
 - En arabe, la page est en `dir="rtl"`. Dans les styles, écrire `margin-inline-end`, `text-align: start`, jamais gauche ou droite. L'échiquier, la barre des chances, les courbes et les commandes de lecture restent de gauche à droite (fin de `style.css`).
 - Les valeurs comparées dans le code (« mat », « Blitz », « ouverture ») restent en français : elles ne sont traduites qu'à l'affichage.
 
-## Changer de style
+## Vivre à côté de la première version
 
-`style.css` porte la mise en page et le premier style (bordeaux). `themes/recre/` le recouvre : couleurs, boutons en relief, police et image d'accueil. Les pièces restent celles de `vendor/pieces.svg` (préférence de l'utilisateur). `themes/club/` se pose encore par-dessus : échiquier vert et crème, fond clair de jour comme de nuit. C'est le style de départ ; `src/skin.js` l'allume ou l'éteint selon le choix fait sur l'accueil (`localStorage.style`), et `index.html` le lit avant le premier affichage. Pour revenir au premier style : retirer les liens vers les deux `theme.css` et remettre les deux `theme-color` (`#f6f4f3`, `#141011`) dans `index.html`, puis `npm run release`. Tout nouvel élément se règle d'abord dans `style.css` avec les variables de couleur, pour marcher dans tous.
+Les deux versions peuvent être installées sur le même téléphone. La deuxième n'écrit jamais dans ce qui appartient à la première :
+
+- **Base** : `echecs2` (ou `echecs2-<pseudo>`). À sa création, `data/storage.js` y recopie les parties, analyses et progrès de la première, une seule fois, sans rien y changer. Ensuite, chacune avance de son côté.
+- **Petits réglages** (`data/local.js`) : clés `localStorage` préfixées par `v2.`. Tant qu'une clé manque, on lit celle de la première version.
+- **Hors ligne** (`sw.js`) : toutes les réserves commencent par `v2-`. Le ménage et la lecture ne regardent que celles-là.
+
+## Apparence
+
+`style.css` porte la mise en page, `themes/v2/theme.css` les couleurs, la police et les boutons en relief. `src/skin.js` pose `data-look` (`clair`, `sombre`, `auto`) et `data-board` (`vert`, `bois`, `bleu`) sur `<html>` ; `index.html` les lit avant le premier affichage pour éviter un éclair blanc. Tout nouvel élément se règle avec les variables de couleur, pour marcher partout. Les pièces restent celles de `vendor/pieces.svg` (préférence de l'utilisateur).
+
+**Le bas de l'écran.** Sur téléphone, les boutons d'un échiquier (`.dock`) sont fixés en bas, à la place des onglets : toujours sous le pouce, sans défiler. L'explication vient dans la page. Au-delà de 820 px, ils se rangent à droite de l'échiquier. Un élément fixé n'a pas d'`offsetParent` : pour savoir s'il est visible, utiliser `getClientRects().length`.
+
+**Cinq onglets** : Accueil, Jouer, Problèmes, Apprendre, Parties. Les écrans voisins (Mini-jeux sous Problèmes, Progrès et Adversaires sous Parties) ont une barre en haut (`views/subnav.js`, `UNDER` dans `app.js`). Ce qui se choisit une fois est dans « Réglages » (`views/settings.js`).
 
 ## Le trajet d'une partie
 
@@ -84,7 +96,7 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Barre des chances** (`bar.js`, `.chances`) : au-dessus de chaque échiquier où l'on suit des coups, sauf la série éclair (contre la montre, sans moteur). Blancs à gauche, Noirs à droite, quel que soit le camp de l'utilisateur. L'écran d'une partie donne ses avis déjà calculés ; ailleurs, la barre interroge le moteur, une position à la fois.
 - **Autour de l'échiquier** (`views/seats.js`) : pour chaque joueur, nom, classement, pièces prises, avance et temps restant. Contre l'ordinateur, la pendule (3, 5 ou 10 minutes, ou aucune) est dans `views/play.js` : reprendre un coup rend le temps, et les temps sont gardés dans la partie enregistrée (`%clk`). Le dernier coup noté porte un petit signe sur sa case (`badge` dans `chess/words.js`).
 - **Glisser une pièce** (`moveInput.js`) : mêmes règles que les deux appuis, qui marchent toujours. Sous le doigt, la pièce grossit ; la lâcher ailleurs la repose.
-- **Ambiance** (`fun.js`) : les écrans appellent `react('blunder')`, `react('win')`, etc. Le module affiche une réplique (`LINES`, en lettres latines ou arabes selon la langue, avec traduction) et joue un son fabriqué sur place (`SOUNDS`). Le bouton en haut à droite coupe ou remet tout ; l'accueil règle piques et sons séparément. Activé d'office pour le propriétaire et en arabe, coupé pour les autres joueurs, réglable dès le premier lancement. On s'y moque du coup et du joueur, jamais de la famille, de l'origine ou de la religion. Sans réglage actif, rien ne change dans l'appli.
+- **Ambiance** (`fun.js`) : les écrans appellent `react('blunder')`, `react('win')`, etc. Le module affiche une réplique (`LINES`, en lettres latines ou arabes selon la langue, avec traduction) et joue un son fabriqué sur place (`SOUNDS`). Le bouton en haut à droite coupe ou remet tout ; piques et sons se règlent séparément dans les réglages. Activé d'office pour le propriétaire et en arabe, coupé pour les autres joueurs, réglable dès le premier lancement. On s'y moque du coup et du joueur, jamais de la famille, de l'origine ou de la religion. Sans réglage actif, rien ne change dans l'appli.
 - **Fautes contre l'ordinateur** (`trainingErrors`, `chess/stats.js`) : analysées en arrière-plan comme les autres, elles deviennent des exercices, mais ne comptent pas dans le bilan.
 - **Exercices faits** (`data/progress.js`, `pickFresh`) : un exercice réussi n'est plus proposé, un exercice raté revient dans une autre séance. Les variantes d'ouverture, elles, se révisent (`sortForPractice`).
 - **« Et son coup ? »** (`chess/rival.js`) : valeur du coup adverse, comment en profiter, autres coups possibles. Les coups des variantes sont notés d'avance dans `data/repliques.json` : relancer `node tools/rate-replies.mjs` quand une variante change.
@@ -101,12 +113,21 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
   tranche de 100 points en paquets de 1000 chargés à la demande. Score de type Elo, rapide au début ; un indice
   annule le gain ; un raté va dans « à refaire », sans effet sur le score. En mélange, la moitié des problèmes
   vise le type d'erreur le plus fréquent. Pour refaire les fichiers : `tools/select-problems.mjs`.
+  Les 32 thèmes rares (mats célèbres, attraction, finales…) ont chacun leur paquet, dans `data/problemes/theme/` :
+  `tools/select-themes.mjs`. Le fichier de Lichess est un zst en plusieurs morceaux : le décompresseur de Node n'en
+  lit que le premier.
 - **Noms d'ouvertures** (`chess/book.js`) : affichés coup par coup dans une partie. `tools/select-openings.mjs`.
 - **Série éclair** (`views/rush.js`) : premiers coups de problèmes de plus en plus durs, tirés de la même base
   (à défaut, des exercices à solution unique), donc vérifiés sans moteur.
 - **Mon temps** (`chess/clock.js`) : les pendules sont lues dans le PGN. Une erreur est « trop vite » quand le coup a pris moins de 4 secondes alors qu'il restait plus d'un quart du temps.
 - **Finales et exercices contre l'ordinateur** (`views/play.js`) : l'objectif est `win` ou `draw`. Avec `hold`, la nulle est accordée si la position tient ce nombre de coups et que le moteur la juge encore défendable.
-- **Objectif du jour** (`data/activity.js`) : dix exercices. Chaque réponse enregistrée compte.
+- **Programme du jour** (`views/home.js`, `missions`) : la séance (dix exercices), cinq problèmes, un jeu ou une partie. `data/activity.js` compte par sorte.
+- **Niveau et trophées** (`data/level.js`, `data/trophies.js`) : chaque chose faite rapporte des points, jamais retirés. Les seize trophées se déduisent des records déjà gardés : rien de plus n'est enregistré.
+- **Personnages** (`chess/characters.js`) : un niveau de l'ordinateur et un goût (`tasteOf`, `chess/opponent.js`) : gourmand, attaquant, prudent, piégeur. Le goût ne pèse que quelques points de chances : il départage des coups voisins, il ne fait pas jouer une grosse faute.
+- **Sortes de parties** (`RULES`, même fichier) : normale, sans sa dame, mélangée, guerre des pions. Une règle donne une position de départ ; seule la guerre des pions change la fin (`views/play.js`).
+- **Mini-jeux** (`views/arcade.js`, `src/games/`) : un jeu est un objet `{ id, name, rule, start(ctx) }` ; `ctx` donne l'échiquier, la pendule, les boutons, le score et la fin. Pour en ajouter un : écrire son fichier, puis l'ajouter à `GAMES`. « Pièces en prise » et « Qui est mieux ? » se servent des parties de l'utilisateur, à défaut de positions de Lichess.
+- **Parties de légende** (`games/legendGames.js`) : onze parties célèbres. Un test rejoue chaque coup.
+- **Parcours et problème du jour** (`views/problems.js`) : 36 étapes de six problèmes, de plus en plus dures ; celles sous le score de l'utilisateur sont ouvertes d'office. Le problème du jour est choisi par la date, sans serveur.
 - **Me défendre** (`chess/defence.js`) : on regroupe les positions d'ouverture qui reviennent dans les 400 dernières parties. Celles qui coûtent le plus de points passent devant, une seule par branche. Les parties des adversaires suivis contre d'autres joueurs comptent aussi, tant que le camp de l'utilisateur y joue comme lui.
 - **Voir la suite** : après une variante, un exemple ou un exercice, l'échiquier libre déroule les meilleurs coups. Les suites des variantes sont calculées d'avance dans `data/suites.json` (`chess/suites.js`) ; au-delà, le moteur du téléphone cherche à la demande.
 - **Révisions** (`data/progress.js`) : 1, 3, 7, 16 puis 35 jours. C'est su après trois réussites espacées.
@@ -114,7 +135,7 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 
 ## Données sur l'appareil
 
-IndexedDB, base `echecs`. Les clés sont listées en tête de `src/data/storage.js`. **Ne pas les renommer** : elles contiennent l'historique et les analyses déjà enregistrés. Supprimer l'appli de l'écran d'accueil peut effacer ces données.
+IndexedDB, base `echecs2`. Les clés sont listées en tête de `src/data/storage.js`. **Ne pas les renommer** : elles contiennent l'historique et les analyses déjà enregistrés. Supprimer l'appli de l'écran d'accueil peut effacer ces données.
 
 On ne garde que l'utile (`data/compact.js`) : analyses sous forme courte, PGN sans les en-têtes inutiles. Peu après l'ouverture, les parties d'adversaires qui ne servent plus et les vieilles séances sont effacées. Les parties de l'utilisateur ne le sont jamais.
 
@@ -135,7 +156,7 @@ L'API publique est gratuite mais limitée. Une lecture trop rapide a déjà prov
 ## Plusieurs joueurs
 
 - `data/player.js` garde le pseudo dans `localStorage`. Au premier lancement, l'appli le demande et le vérifie sur chess.com (`findPlayer`). Changer de joueur recharge la page.
-- Une base IndexedDB par joueur (`echecs-<pseudo>`). Celle du propriétaire (`OWNER` dans `config.js`) s'appelle `echecs` : elle date d'avant ce choix. Un appareil qui la contient déjà, sans pseudo enregistré, est celui du propriétaire.
+- Une base IndexedDB par joueur (`echecs2-<pseudo>`). Celle du propriétaire (`OWNER` dans `config.js`) s'appelle `echecs2`. Un appareil qui la contient déjà, sans pseudo enregistré, est celui du propriétaire.
 - `data/decembre-2026.json` ne sert qu'au propriétaire. Chez les autres, l'analyse se fait entièrement sur l'appareil.
 - `chess/pace.js` : le bilan porte sur le blitz, ou sur la cadence la plus jouée s'il y a moins de 30 parties de blitz.
 - Dans Safari et dans l'appli installée, les données sont séparées : le pseudo est à entrer dans l'appli installée.
@@ -146,9 +167,9 @@ Les navigateurs gardent les fichiers. `npm run release` donne un nouveau `?v=` �
 
 ## Hors ligne
 
-- `sw.js` garde l'appli de la version en cours (réserve `appli-<version>`) et la sert d'abord depuis l'appareil. Seule la page vient du réseau quand il répond en moins de 3 secondes : une nouvelle version arrive donc à l'ouverture suivante.
-- `data/offline.js` remplit deux réserves gardées d'une version à l'autre : le moteur (7 Mo) et environ 34 000 problèmes (un paquet par tranche, cinq pour les quatre tranches les plus proches du score). **Changer leur nom, dans `sw.js` et `config.js`, si ces fichiers changent.**
-- Une réserve incomplète est reprise à chaque ouverture. L'accueil dit où on en est, et signale une nouvelle version déjà téléchargée.
+- `sw.js` garde l'appli de la version en cours (réserve `v2-appli-<version>`) et la sert d'abord depuis l'appareil. Seule la page vient du réseau quand il répond en moins de 3 secondes : une nouvelle version arrive donc à l'ouverture suivante.
+- `data/offline.js` remplit deux réserves gardées d'une version à l'autre : le moteur (7 Mo) et environ 34 000 problèmes (un paquet par tranche, cinq pour les quatre tranches les plus proches du score, plus les 32 paquets de thèmes, 4 Mo). **Changer leur nom, dans `sw.js` et `config.js`, si ces fichiers changent.**
+- Une réserve incomplète est reprise à chaque ouverture. Les réglages disent où on en est, et l'accueil signale une nouvelle version déjà téléchargée.
 - iOS : la règle des 7 jours sans usage ne vise pas les applis de l'écran d'accueil (webkit.org/blog/10218), mais le système peut effacer des données s'il manque de place. `navigator.storage.persist()` demande à l'éviter.
 - Les parties chess.com restent en ligne seulement. Le retour du réseau relance la recherche.
 

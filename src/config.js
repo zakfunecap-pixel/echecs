@@ -63,4 +63,3 @@ export const STATS = { window: 200, minimum: 30 };
 
 /** ms entre deux coups quand ils se déroulent tout seuls, à vitesse normale : voir data/speed.js. */
 export const PACE = 1400;
-

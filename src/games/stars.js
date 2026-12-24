@@ -27,7 +27,13 @@ const JUMPS = [
   [-1, -2],
   [-2, -1],
 ];
-const MOVES = { n: JUMPS, b: DIAGONAL, r: STRAIGHT, q: [...STRAIGHT, ...DIAGONAL], k: [...STRAIGHT, ...DIAGONAL] };
+const MOVES = {
+  n: JUMPS,
+  b: DIAGONAL,
+  r: STRAIGHT,
+  q: [...STRAIGHT, ...DIAGONAL],
+  k: [...STRAIGHT, ...DIAGONAL],
+};
 
 /** Cases atteintes par une pièce ; les autres pièces, noires, lui barrent la route. */
 export function reach(piece, from, blocked) {
@@ -130,12 +136,19 @@ export function buildStage(level) {
     }
     const danger = guarded(enemies);
     if (danger.has(start)) continue;
-    const reds = piece === 'b' ? free.filter((square) => ((square >> 3) + square) % 2 === ((start >> 3) + start) % 2) : free;
+    const reds =
+      piece === 'b'
+        ? free.filter((square) => ((square >> 3) + square) % 2 === ((start >> 3) + start) % 2)
+        : free;
     const safe = reds.filter((square) => !danger.has(square));
     if (safe.length < starCount) continue;
-    const stars = Array.from({ length: starCount }, () => safe.splice(Math.floor(random() * safe.length), 1)[0]);
+    const stars = Array.from(
+      { length: starCount },
+      () => safe.splice(Math.floor(random() * safe.length), 1)[0],
+    );
     const path = shortest(piece, start, stars, enemies);
-    if (path && path.length - 1 >= starCount + (level > 3 ? 1 : 0)) return { piece, start, stars, enemies, path };
+    if (path && path.length - 1 >= starCount + (level > 3 ? 1 : 0))
+      return { piece, start, stars, enemies, path };
   }
 }
 
@@ -180,7 +193,9 @@ export default {
       const { piece, enemies } = stage;
       const targets = isLocked ? [] : reach(piece, square, new Set(enemies.keys())).map(nameOf);
       ctx.draw({ fen: fenOf(piece, square, enemies), last, arrows, dots: targets, stars: left.map(nameOf) });
-      ctx.bar(`<strong>${t`Étape ${level}`}</strong><span>${t`${moves} coups, idéal : ${stage.path.length - 1}`}</span>`);
+      ctx.bar(
+        `<strong>${t`Étape ${level}`}</strong><span>${t`${moves} coups, idéal : ${stage.path.length - 1}`}</span>`,
+      );
     };
     const open = () => {
       stage ||= buildStage(level);
@@ -229,7 +244,13 @@ export default {
         draw();
         const isIdeal = moves <= path.length - 1;
         ctx.win(isIdeal ? 10 : 0);
-        ctx.say(isIdeal ? t`Parfait !` : t`Gagné !`, isIdeal ? t`Tu as trouvé le chemin le plus court.` : t`C’était possible en ${path.length - 1} coups.`, 'good');
+        ctx.say(
+          isIdeal ? t`Parfait !` : t`Gagné !`,
+          isIdeal
+            ? t`Tu as trouvé le chemin le plus court.`
+            : t`C’était possible en ${path.length - 1} coups.`,
+          'good',
+        );
         ctx.buttons([
           ['clear', t`Recommencer`],
           ['next', t`Étape suivante`, 'main'],
@@ -242,7 +263,16 @@ export default {
           const { path } = stage;
           open();
           isLocked = true;
-          draw(path.slice(1).map((to, i) => ({ from: nameOf(path[i]), to: nameOf(to), role: 'plan', label: t`Le plus court chemin` })));
+          draw(
+            path
+              .slice(1)
+              .map((to, i) => ({
+                from: nameOf(path[i]),
+                to: nameOf(to),
+                role: 'plan',
+                label: t`Le plus court chemin`,
+              })),
+          );
           ctx.say(t`Le plus court chemin`, t`Suis les flèches bleues, puis essaie à ton tour.`);
           ctx.buttons([['clear', t`À moi`, 'main']]);
         }

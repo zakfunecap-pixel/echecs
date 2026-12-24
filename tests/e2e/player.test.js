@@ -56,7 +56,16 @@ test('la version 2 reprend les données de la première, sans y toucher', async 
   const app = await openApp({ months: { '2026/12': makeHistory() } });
   const { page } = app;
   await app.waitText('#page', /Bruno/);
-  const first = { rating: 1234, best: 1234, count: 9, solved: 5, streak: 0, bestStreak: 3, history: [], themes: {} };
+  const first = {
+    rating: 1234,
+    best: 1234,
+    count: 9,
+    solved: 5,
+    streak: 0,
+    bestStreak: 3,
+    history: [],
+    themes: {},
+  };
   await page.goto(`${app.url}src/config.js`); // même origine, sans l'appli
   await page.evaluate(async (problemes) => {
     localStorage.clear();

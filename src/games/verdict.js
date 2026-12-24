@@ -85,8 +85,16 @@ export default {
         if (isRight) score++;
         ctx[isRight ? 'hit' : 'miss']();
         const white = Math.round(whiteChances(evaluation));
-        const truth = { white: t`Les Blancs sont mieux.`, black: t`Les Noirs sont mieux.`, even: t`La position est équilibrée.` }[answer];
-        ctx.say(isRight ? t`Bien vu !` : t`Non`, `${truth} ${t`Chances : Blancs ${white} %, Noirs ${100 - white} %.`}`, isRight ? 'good' : 'bad');
+        const truth = {
+          white: t`Les Blancs sont mieux.`,
+          black: t`Les Noirs sont mieux.`,
+          even: t`La position est équilibrée.`,
+        }[answer];
+        ctx.say(
+          isRight ? t`Bien vu !` : t`Non`,
+          `${truth} ${t`Chances : Blancs ${white} %, Noirs ${100 - white} %.`}`,
+          isRight ? 'good' : 'bad',
+        );
         ctx.buttons([['next', index + 1 < rounds.length ? t`Suivante` : t`Voir mon résultat`, 'main']]);
       },
     };

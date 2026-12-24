@@ -129,11 +129,12 @@ const tile = (go, symbol, title, text) => `
 function drawMenu() {
   hideBoard();
   const { rating, best, bestStreak, count, solved, history, missed, daily } = record;
-  const dailyText = !daily || !isToday(daily.time)
-    ? t`Le même toute la journée`
-    : daily.isSolved
-      ? t`Réussi, reviens demain`
-      : t`Raté, la solution t’attend`;
+  const dailyText =
+    !daily || !isToday(daily.time)
+      ? t`Le même toute la journée`
+      : daily.isSolved
+        ? t`Réussi, reviens demain`
+        : t`Raté, la solution t’attend`;
   const steps = Object.keys(record.path || {}).length;
   const openings = { name: t`Par ouverture`, icon: 'book', themes: Object.keys(OPENING_THEMES) };
   $('qText').innerHTML = `
@@ -186,7 +187,8 @@ function drawPath() {
   $('qText').innerHTML = `
     <p>${t`${STAGE_SIZE} problèmes par étape, de plus en plus durs. Sans faute : trois étoiles.`}</p>
     <div class="stages">${cells.join('')}</div>`;
-  $('qButtons').innerHTML = `<button class="main big" data-go="problemes-etape-${last}">${t`Jouer l’étape ${last}`}</button>`;
+  $('qButtons').innerHTML =
+    `<button class="main big" data-go="problemes-etape-${last}">${t`Jouer l’étape ${last}`}</button>`;
   $('qText').querySelector('.now')?.scrollIntoView({ block: 'center' });
 }
 
@@ -242,7 +244,8 @@ async function startProblem(theme, kind = '') {
     const seen = new Set([...record.seen, ...(await seenProblems())]);
     if (isDaily) problem = isReplay ? await findProblem(record.daily) : await dailyProblem(record.rating);
     else if (isReplay) problem = record.missed.length && (await findProblem(record.missed.at(-1)));
-    else if (kind === 'stage') problem = await pickProblem({ rating: ratingOf(stage.number) + 8 * stage.done, seen });
+    else if (kind === 'stage')
+      problem = await pickProblem({ rating: ratingOf(stage.number) + 8 * stage.done, seen });
     else {
       problem =
         (await unfinished(theme)) ||
@@ -508,9 +511,7 @@ function buttonsFor(length) {
   if (isBusy) return '';
   if (mode === 'done')
     return (
-      button('why', t`Pourquoi ?`) +
-      button('free', t`Essayer mes coups`) +
-      button('next', nextText(), 'main')
+      button('why', t`Pourquoi ?`) + button('free', t`Essayer mes coups`) + button('next', nextText(), 'main')
     );
   if (back) return button('now', t`Revenir à la position`, 'wide');
   const solution = button('solution', t`Voir la solution`);
@@ -530,8 +531,12 @@ function drawBar() {
       ? `<span class="${change > 0 ? 'good' : 'bad'}">${sign}${Math.abs(change)}</span>`
       : '';
   if (run.kind === 'stage') {
-    const dots = Array.from({ length: STAGE_SIZE }, (_, i) => `<i class="${i < stage.done ? 'on' : ''}"></i>`);
-    $('qBar').innerHTML = `<span class="levels steps6">${dots.join('')}</span>${starsHtml(starsOf(stage.wrong))}`;
+    const dots = Array.from(
+      { length: STAGE_SIZE },
+      (_, i) => `<i class="${i < stage.done ? 'on' : ''}"></i>`,
+    );
+    $('qBar').innerHTML =
+      `<span class="levels steps6">${dots.join('')}</span>${starsHtml(starsOf(stage.wrong))}`;
     return;
   }
   $('qBar').innerHTML = isReplay

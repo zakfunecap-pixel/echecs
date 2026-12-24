@@ -49,7 +49,16 @@ function clockText(seconds) {
  * @param {string} seat.fen position affichée
  * @param {number|null} [seat.seconds] temps restant, null sans pendule
  */
-export function seatHtml({ color, name, rating = '', isComputer = false, face = '', start, fen, seconds = null }) {
+export function seatHtml({
+  color,
+  name,
+  rating = '',
+  isComputer = false,
+  face = '',
+  start,
+  fen,
+  seconds = null,
+}) {
   const other = color === 'w' ? 'b' : 'w';
   const taken = lostBy(other, start, fen);
   const lead = leadOf(color, fen);

@@ -25,7 +25,9 @@ for (const band of readdirSync(PROBLEMS)) {
 const bands = (LAST_BAND - FIRST_BAND) / 100 + 1;
 /** Part de chaque tranche : le double entre 700 et 1500. */
 const shareOf = (band) => (band >= 700 && band < 1500 ? 2 : 1);
-const totalShare = Array.from({ length: bands }, (_, i) => shareOf(FIRST_BAND + i * 100)).reduce((a, b) => a + b);
+const totalShare = Array.from({ length: bands }, (_, i) => shareOf(FIRST_BAND + i * 100)).reduce(
+  (a, b) => a + b,
+);
 
 const found = new Map(Object.keys(EXTRA_THEMES).map((theme) => [theme, new Map()]));
 for await (const line of createInterface({ input: process.stdin })) {

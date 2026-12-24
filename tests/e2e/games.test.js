@@ -149,7 +149,9 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   // La suite se déroule toute seule, sans que les boutons quittent l'échiquier.
   await app.waitText('#verdict', /le dernier en premier/);
   const place = await page.evaluate(() => {
-    const [board, tools] = ['#board', '#tools'].map((id) => document.querySelector(id).getBoundingClientRect());
+    const [board, tools] = ['#board', '#tools'].map((id) =>
+      document.querySelector(id).getBoundingClientRect(),
+    );
     return { isBelow: tools.top >= board.bottom, isVisible: tools.height > 0 && tools.bottom <= innerHeight };
   });
   assert.deepEqual(place, { isBelow: true, isVisible: true }, 'boutons sous l’échiquier, sans défiler');

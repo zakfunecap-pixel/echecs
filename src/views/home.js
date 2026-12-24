@@ -46,9 +46,30 @@ function missions() {
   const problems = doneToday('probleme');
   const plays = doneToday('jeu') + doneToday('partie');
   return [
-    { go: 'seance-jour', icon: 'target', name: t`Ta séance du jour`, text: t`Tes propres fautes et tes ouvertures`, done: drills, goal: DAILY_GOAL },
-    { go: 'problemes-suite', icon: 'puzzle', name: t`${PROBLEMS_GOAL} problèmes`, text: t`Trouve le coup gagnant`, done: problems, goal: PROBLEMS_GOAL },
-    { go: 'jeux', icon: 'gamepad', name: t`Un jeu ou une partie`, text: t`Pour finir en s’amusant`, done: plays, goal: 1 },
+    {
+      go: 'seance-jour',
+      icon: 'target',
+      name: t`Ta séance du jour`,
+      text: t`Tes propres fautes et tes ouvertures`,
+      done: drills,
+      goal: DAILY_GOAL,
+    },
+    {
+      go: 'problemes-suite',
+      icon: 'puzzle',
+      name: t`${PROBLEMS_GOAL} problèmes`,
+      text: t`Trouve le coup gagnant`,
+      done: problems,
+      goal: PROBLEMS_GOAL,
+    },
+    {
+      go: 'jeux',
+      icon: 'gamepad',
+      name: t`Un jeu ou une partie`,
+      text: t`Pour finir en s’amusant`,
+      done: plays,
+      goal: 1,
+    },
   ];
 }
 

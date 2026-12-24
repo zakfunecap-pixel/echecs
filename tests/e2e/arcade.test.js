@@ -110,7 +110,10 @@ test('mémoire : les pièces disparaissent, et trois erreurs finissent la partie
   assert.deepEqual(await shown(page, '#aBoard'), {});
   for (let i = 0; i < 3; i++) {
     const asked = (await page.getAttribute('.asked use', 'href')).slice(1);
-    await app.tap('#aBoard', Object.keys(pieces).find((square) => pieces[square] === asked));
+    await app.tap(
+      '#aBoard',
+      Object.keys(pieces).find((square) => pieces[square] === asked),
+    );
     delete pieces[Object.keys(pieces).find((square) => pieces[square] === asked)];
   }
   await app.waitText('#aPanel', /Tout juste !/);

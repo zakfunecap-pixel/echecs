@@ -19,9 +19,13 @@ export default {
     let score = 0;
     const next = () => {
       const before = wanted;
-      while (wanted === before) wanted = FILES[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8));
+      while (wanted === before)
+        wanted = FILES[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8));
       ctx.draw({ fen: EMPTY, flip, isBlind: score >= 10 });
-      ctx.say(`<span class="wanted">${wanted}</span>`, flip ? t`Tu regardes du côté des noirs.` : t`Tu regardes du côté des blancs.`);
+      ctx.say(
+        `<span class="wanted">${wanted}</span>`,
+        flip ? t`Tu regardes du côté des noirs.` : t`Tu regardes du côté des blancs.`,
+      );
     };
     ctx.clock(SECONDS, () => ctx.finish(score));
     ctx.score(0);

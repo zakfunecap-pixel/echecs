@@ -77,7 +77,8 @@ export default {
     let isLocked = false;
     const extra = list.length > 4 ? [] : await ctx.somePositions();
 
-    const draw = (arrows = []) => ctx.draw({ fen: position.fen, flip: position.flip, arrows, marked: [...found] });
+    const draw = (arrows = []) =>
+      ctx.draw({ fen: position.fen, flip: position.flip, arrows, marked: [...found] });
     const next = () => {
       position = list.length > 4 ? pickPosition(list, used) : nextExtra();
       if (!position) return ctx.finish(score);
@@ -96,7 +97,10 @@ export default {
     };
     const ask = () => {
       const left = position.targets.length - found.size;
-      ctx.say(left > 1 ? t`Il y a ${left} pièces à prendre` : t`Il y a une pièce à prendre`, t`Touche-la, blanche ou noire.`);
+      ctx.say(
+        left > 1 ? t`Il y a ${left} pièces à prendre` : t`Il y a une pièce à prendre`,
+        t`Touche-la, blanche ou noire.`,
+      );
     };
     ctx.clock(SECONDS, () => ctx.finish(score));
     ctx.score(0);
@@ -110,7 +114,13 @@ export default {
           if (!chess.get(square)) return;
           ctx.addTime(-PENALTY);
           ctx.miss();
-          ctx.say(t`Non`, chess.get(square).type === 'p' ? t`Les pions ne comptent pas.` : t`Celle-là est à l’abri : personne ne l’attaque, ou elle est bien protégée.`, 'bad');
+          ctx.say(
+            t`Non`,
+            chess.get(square).type === 'p'
+              ? t`Les pions ne comptent pas.`
+              : t`Celle-là est à l’abri : personne ne l’attaque, ou elle est bien protégée.`,
+            'bad',
+          );
           ctx.shake(square);
           return;
         }

@@ -393,7 +393,8 @@ export function lineViewer({
         !isOver &&
         (computer ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
       (isWaiting || (last && (last.by !== 'line' || isOver || computer.length < 2))) &&
-        note && `<strong>${esc(note)}</strong>`,
+        note &&
+        `<strong>${esc(note)}</strong>`,
       arrowLegend(arrows),
     ];
     return parts.filter(Boolean).join(' ');

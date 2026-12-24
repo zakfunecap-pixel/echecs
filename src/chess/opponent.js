@@ -86,11 +86,18 @@ export function tasteOf(style, fen) {
     if (style === 'attack') return (isCheck ? 5 : 0) + (move.piece === 'k' ? 0 : Math.max(0, closer));
     if (style === 'cautious') {
       const isTrade = move.captured && VALUE[move.captured] >= VALUE[move.piece];
-      return (move.san.startsWith('O-O') ? 6 : 0) + (isTrade ? 3 : 0) + (isCheck ? -1 : 0) - Math.max(0, closer - 1);
+      return (
+        (move.san.startsWith('O-O') ? 6 : 0) +
+        (isTrade ? 3 : 0) +
+        (isCheck ? -1 : 0) -
+        Math.max(0, closer - 1)
+      );
     }
     // Piégeur : il laisse une pièce attaquer quelque chose plutôt que de prendre tout de suite.
     const after = new Chess(move.after.replace(` ${rival} `, ` ${me} `).replace(/ [a-h][36] /, ' - '));
-    const threats = after.moves({ verbose: true }).filter(({ from, captured }) => from === move.to && VALUE[captured] > 1);
+    const threats = after
+      .moves({ verbose: true })
+      .filter(({ from, captured }) => from === move.to && VALUE[captured] > 1);
     return Math.min(6, 3 * threats.length) + (move.captured ? -1 : 0);
   };
 }
@@ -114,7 +121,11 @@ export function pickMove(moves, hesitation, random = Math.random(), taste = () =
 const freshSearch = (fen, options) => engineSearch(fen, { ...options, isFresh: true });
 
 /** @returns {Promise<string>} coup choisi, comme « e2e4 » */
-export async function opponentMove(fen, level, { search = freshSearch, random = Math.random, style = '' } = {}) {
+export async function opponentMove(
+  fen,
+  level,
+  { search = freshSearch, random = Math.random, style = '' } = {},
+) {
   const { depth, blind, hesitation, haste } = settingsOf(level);
   let taste;
   try {

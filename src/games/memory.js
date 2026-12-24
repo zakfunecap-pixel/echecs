@@ -11,21 +11,26 @@ const PER_PIECE = 700;
 /** Pièces d'une position : { square, color, piece }. */
 function piecesIn(fen) {
   const list = [];
-  fen.split(' ')[0].split('/').forEach((row, y) => {
-    let x = 0;
-    for (const char of row) {
-      if (+char) x += +char;
-      else {
-        const isWhite = char === char.toUpperCase();
-        list.push({ square: FILES[x++] + (8 - y), color: isWhite ? 'w' : 'b', piece: char.toLowerCase() });
+  fen
+    .split(' ')[0]
+    .split('/')
+    .forEach((row, y) => {
+      let x = 0;
+      for (const char of row) {
+        if (+char) x += +char;
+        else {
+          const isWhite = char === char.toUpperCase();
+          list.push({ square: FILES[x++] + (8 - y), color: isWhite ? 'w' : 'b', piece: char.toLowerCase() });
+        }
       }
-    }
-  });
+    });
   return list;
 }
 
 function fenWith(list) {
-  const at = new Map(list.map((item) => [item.square, item.color === 'w' ? item.piece.toUpperCase() : item.piece]));
+  const at = new Map(
+    list.map((item) => [item.square, item.color === 'w' ? item.piece.toUpperCase() : item.piece]),
+  );
   const rows = Array.from({ length: 8 }, (_, y) => {
     const row = [...FILES].map((file) => at.get(file + (8 - y)) || '1').join('');
     return row.replace(/1+/g, (empty) => empty.length);
@@ -33,8 +38,15 @@ function fenWith(list) {
   return `${rows.join('/')} w - - 0 1`;
 }
 
-const shuffled = (list) => list.map((item) => [Math.random(), item]).sort((a, b) => a[0] - b[0]).map(([, item]) => item);
-const labelOf = ({ piece, color }) => (color === 'w' ? t`${pieceName(piece.toUpperCase())}, camp blanc` : t`${pieceName(piece.toUpperCase())}, camp noir`);
+const shuffled = (list) =>
+  list
+    .map((item) => [Math.random(), item])
+    .sort((a, b) => a[0] - b[0])
+    .map(([, item]) => item);
+const labelOf = ({ piece, color }) =>
+  color === 'w'
+    ? t`${pieceName(piece.toUpperCase())}, camp blanc`
+    : t`${pieceName(piece.toUpperCase())}, camp noir`;
 
 export default {
   id: 'memoire',
@@ -52,7 +64,9 @@ export default {
     let isHidden = false;
 
     const bar = () =>
-      ctx.bar(`<strong>${t`${level + 3} pièces`}</strong><span class="lives">${Array.from({ length: LIVES }, (_, i) => `<i class="${i < LIVES - lives ? 'lost' : ''}"></i>`).join('')}</span>`);
+      ctx.bar(
+        `<strong>${t`${level + 3} pièces`}</strong><span class="lives">${Array.from({ length: LIVES }, (_, i) => `<i class="${i < LIVES - lives ? 'lost' : ''}"></i>`).join('')}</span>`,
+      );
     const ask = () => {
       const wanted = pieces[placed.length];
       ctx.draw({ fen: fenWith(placed) });
@@ -86,7 +100,11 @@ export default {
         const wanted = pieces[placed.length];
         // Deux tours blanches se valent : l'une ou l'autre case est juste.
         const same = pieces.findIndex(
-          (item, i) => i >= placed.length && item.square === square && item.color === wanted.color && item.piece === wanted.piece,
+          (item, i) =>
+            i >= placed.length &&
+            item.square === square &&
+            item.color === wanted.color &&
+            item.piece === wanted.piece,
         );
         if (same < 0) {
           lives--;

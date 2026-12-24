@@ -13,7 +13,8 @@ if (!FACTOR[speed]) speed = 'normal';
 export const pace = () => PACE * FACTOR[speed];
 
 /** Le même temps, allongé quand un texte à lire accompagne le coup. */
-export const readingTime = (text) => Math.min(4500 * FACTOR[speed], Math.max(pace(), 40 * FACTOR[speed] * text.length));
+export const readingTime = (text) =>
+  Math.min(4500 * FACTOR[speed], Math.max(pace(), 40 * FACTOR[speed] * text.length));
 
 export const speedCard = () => `
   <h3>${t`Vitesse des coups`}</h3>

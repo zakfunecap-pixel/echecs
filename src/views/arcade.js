@@ -100,7 +100,8 @@ export async function openArcade(key) {
   stopBackground();
   closeArcade();
   const my = token;
-  const [id, option] = key.split('-').length > 1 ? [key.split('-')[0], key.slice(key.indexOf('-') + 1)] : [key];
+  const [id, option] =
+    key.split('-').length > 1 ? [key.split('-')[0], key.slice(key.indexOf('-') + 1)] : [key];
   const game = GAMES.find((candidate) => candidate.id === id);
   if (!game) return '';
   const saved = (await recordsOf())[id] || {};
@@ -241,10 +242,12 @@ function createContext(game, saved, my) {
           <h2${title ? '' : ' class="score"'}>${title || result}</h2>
           ${html}
         </div>`;
-      ctx.buttons(actions || [
-        ['menu', t`Autres jeux`],
-        ['again', t`Recommencer`, 'main'],
-      ]);
+      ctx.buttons(
+        actions || [
+          ['menu', t`Autres jeux`],
+          ['again', t`Recommencer`, 'main'],
+        ],
+      );
     },
     /** Positions de vraies parties, pour qui n'a pas encore les siennes. */
     somePositions: () => samplePositions(SAMPLE).catch(() => [START_FEN]),
@@ -281,4 +284,3 @@ export function initArcade() {
     else current.play?.act?.(act);
   };
 }
-
