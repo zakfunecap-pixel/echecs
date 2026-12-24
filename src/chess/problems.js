@@ -209,7 +209,8 @@ export function bandsAround(rating) {
 /** Paquets gardés pour jouer sans réseau : un par tranche, et davantage autour du score. */
 export async function reservePacks(rating) {
   packs ||= await read('index');
-  return bandsAround(rating).flatMap((band, i) => packsOf(band).slice(0, i < NEAR_BANDS ? NEAR_PACKS : 1));
+  const near = bandsAround(rating).flatMap((band, i) => packsOf(band).slice(0, i < NEAR_BANDS ? NEAR_PACKS : 1));
+  return [...near, ...Object.keys(EXTRA_THEMES).map((theme) => `theme/${theme}`)]; // 4 Mo pour les 32 thèmes
 }
 
 const NEAREST = 12; // parmi les plus proches du score, le choix se fait au hasard

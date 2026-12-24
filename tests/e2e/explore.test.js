@@ -281,13 +281,12 @@ test('un problème laissé sans réponse revient, un problème réussi non', asy
   const app = await openApp({ problems: PROBLEMS });
   const { page } = app;
   await page.click('[data-go=problemes]');
-  await page.click('.hero [data-theme]');
+  await page.click('.hero [data-go=problemes-suite]');
   await app.waitText('#qPanel', /À toi de jouer/);
   const kingOn = () =>
     page.evaluate(() => (/roi.e8/.test(document.querySelector('#qPanel').innerText) ? 'e8' : 'd8'));
   const first = await kingOn();
   await page.reload();
-  await page.click('.hero [data-theme]');
   await app.waitText('#qPanel', /À toi de jouer/);
   assert.equal(await kingOn(), first, 'le même problème');
   await app.tap('#qBoard', 'h5', 'h7');
@@ -295,7 +294,6 @@ test('un problème laissé sans réponse revient, un problème réussi non', asy
   await app.tap('#qBoard', 'a6', 'a8');
   await app.waitText('#qPanel', /Bravo/);
   await page.reload();
-  await page.click('.hero [data-theme]');
   await app.waitText('#qPanel', /À toi de jouer/);
   assert.notEqual(await kingOn(), first, 'un autre problème');
   assert.deepEqual(app.errors, []);
@@ -306,7 +304,7 @@ test('après un problème, on joue librement sur son échiquier puis on y revien
   const app = await openApp({ problems: PROBLEMS });
   const { page } = app;
   await page.click('[data-go=problemes]');
-  await page.click('.hero [data-theme]');
+  await page.click('.hero [data-go=problemes-suite]');
   await app.waitText('#qPanel', /À toi de jouer/);
   assert.ok(await page.locator('#qTools').isHidden(), 'pas d’aide avant la réponse');
   await app.tap('#qBoard', 'h5', 'h1');

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LINES } from '../../src/fun.js';
+import { LEGENDS } from '../../src/games/legendGames.js';
 import { makeGame, makeHistory, QUEEN_BLUNDER } from '../games.js';
 import { openApp } from './helpers.js';
 
@@ -10,7 +11,8 @@ const NAMES =
 
 /** Mots en lettres latines encore à l'écran, hors noms propres et cases. */
 const latinWords = async (page) => {
-  const text = await page.evaluate(() => document.body.innerText);
+  let text = await page.evaluate(() => document.body.innerText);
+  for (const { who } of LEGENDS) text = text.replaceAll(who, ''); // les noms des champions restent tels quels
   return [...new Set(text.replace(NAMES, '').match(/[A-Za-zÀ-ÖØ-öø-ÿ]{2,}/g) || [])];
 };
 
@@ -67,7 +69,7 @@ test('aucun écran ne garde de français', async () => {
   const { page } = app;
   await app.waitText('#page', /Alice|Bruno|Chloe|David/);
   const screens =
-    'parties adversaires adversaire-Alice erreurs erreurs-pieces apprendre apprendre-ouvertures apprendre-tactique apprendre-strategie apprendre-finales apprendre-exercices ouvertures ouverture-gambit-dame defense gagner lecon-fourchette problemes eclair profil progres temps jouer libre reglages trophees jeux jeu-prise jeu-etoiles jeu-cases jeu-memoire jeu-avis jeu-legende legende-opera problemes-parcours problemes-jour problemes-etape-1';
+    'parties adversaires adversaire-Alice erreurs erreurs-pieces apprendre apprendre-ouvertures apprendre-tactique apprendre-strategie apprendre-finales apprendre-exercices ouvertures ouverture-gambit-dame defense gagner lecon-fourchette problemes eclair profil progres temps jouer libre reglages trophees jeux jeu-prise jeu-etoiles jeu-cases jeu-memoire jeu-avis jeu-legende jeu-legende-opera problemes-parcours problemes-jour problemes-etape-1';
   const left = {};
   for (const screen of screens.split(' ')) {
     await app.go(screen);

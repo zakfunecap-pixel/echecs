@@ -40,7 +40,7 @@ export const registerTrial = (tools, leave) => trials.push({ tools, leave });
 
 /** Le « ‹ » du haut ferme d'abord l'essai, au lieu de quitter la partie ou l'exercice qui attend dessous. */
 export function leaveTrial() {
-  const open = trials.find(({ tools }) => tools.offsetParent);
+  const open = trials.find(({ tools }) => tools.getClientRects().length);
   open?.leave();
   return Boolean(open);
 }

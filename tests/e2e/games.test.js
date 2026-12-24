@@ -148,12 +148,11 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   await app.waitText('#verdict', /Et ensuite/);
   // La suite se déroule toute seule, sans que les boutons quittent l'échiquier.
   await app.waitText('#verdict', /le dernier en premier/);
-  const gap = await page.evaluate(
-    () =>
-      document.querySelector('#tools').getBoundingClientRect().top -
-      document.querySelector('#steps').getBoundingClientRect().bottom,
-  );
-  assert.ok(gap >= 0 && gap < 14, `boutons à ${gap}px`);
+  const place = await page.evaluate(() => {
+    const [board, tools] = ['#board', '#tools'].map((id) => document.querySelector(id).getBoundingClientRect());
+    return { isBelow: tools.top >= board.bottom, isVisible: tools.height > 0 && tools.bottom <= innerHeight };
+  });
+  assert.deepEqual(place, { isBelow: true, isVisible: true }, 'boutons sous l’échiquier, sans défiler');
   await step('play'); // pause
   await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
   await page.click('#tools [data-act=w-me]');

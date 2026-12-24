@@ -52,6 +52,7 @@ export default {
   rule: t`Dix positions. Qui a le plus de chances de gagner : les Blancs, les Noirs, ou personne ? Compte les pièces, puis regarde les rois.`,
 
   async start(ctx) {
+    ctx.say(t`Un instant…`);
     let rounds = ownRounds();
     if (rounds.length < ROUNDS) rounds = await otherRounds(ctx);
     let index = 0;

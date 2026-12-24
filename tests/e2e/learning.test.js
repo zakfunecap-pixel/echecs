@@ -20,7 +20,7 @@ test('chaque type d’erreur ouvre sa liste, et chaque erreur sa position', asyn
   const app = await openApp({ months: { '2026/12': history }, stats });
   const { page } = app;
   await page.waitForSelector('#lastGame');
-  await page.click('[data-tab=progres]');
+  await app.go('progres');
   await page.click('[data-go=erreurs]');
   await app.waitText('#page', /Pièces laissées en prise/);
   await page.click('[data-go=erreurs-mat].row');

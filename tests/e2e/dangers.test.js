@@ -10,7 +10,7 @@ const ON_BOARD = `libre-${FEN.replaceAll(' ', '_')}`;
 const arrows = (page, board) =>
   page.$$eval(`${board} [data-arrow=danger]`, (found) => found.map((arrow) => arrow.dataset.move));
 
-test('une menace cachée se montre toute seule, et l’alerte se coupe depuis l’accueil', async () => {
+test('une menace cachée se montre toute seule, et l’alerte se coupe dans les réglages', async () => {
   const app = await openApp();
   const { page } = app;
   await app.go(ON_BOARD);
@@ -24,7 +24,7 @@ test('une menace cachée se montre toute seule, et l’alerte se coupe depuis l�
   await page.click('.demo .danger');
   assert.equal((await arrows(page, '.demo')).length, 3);
 
-  await app.go('');
+  await app.go('reglages');
   await page.click('[data-radar]');
   assert.equal(await page.getAttribute('[data-radar]', 'aria-checked'), 'false');
   await app.go(ON_BOARD);

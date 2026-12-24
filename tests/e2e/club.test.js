@@ -57,7 +57,7 @@ test('la pendule descend, fait perdre au temps, et la revanche change de couleur
   await playAndWait(app, 'e2', 'e4');
   await page.clock.runFor(10_000);
   assert.match(await app.text('#pSelf'), /2:(4|5)\d/);
-  await page.click('[data-tab=accueil]');
+  await page.click('#back');
   await page.clock.runFor(60_000);
   await page.click('[data-tab=jouer]');
   await app.waitText('#pSelf', /2:(4|5)\d/); // arrêtée hors de la partie

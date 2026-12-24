@@ -12,7 +12,6 @@ const PROBLEMS = [
 test('trouve toute la suite, gagne des points, puis tout est vu', async () => {
   const app = await openApp({ problems: PROBLEMS });
   const { page } = app;
-  await app.waitText('#page', /Problèmes/);
   await page.click('[data-go=problemes]');
   await app.waitText('#qPanel', /900/);
   await page.click('.hero [data-go=problemes-suite]');

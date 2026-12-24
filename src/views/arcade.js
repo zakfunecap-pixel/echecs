@@ -5,6 +5,7 @@
 // start() rend { tap(case), act(bouton), position(), side(), move(coup) }, tous facultatifs. `ctx` : voir createContext.
 //
 // Records gardés sous la clé « jeux » : { <jeu>: { best, count, … } }.
+import { Chess } from '../../vendor/chess.js';
 import { stopBackground } from '../background.js';
 import { drawBoard } from '../board.js';
 import { START_FEN } from '../chess/analysis.js';
@@ -258,8 +259,10 @@ function createContext(game, saved, my) {
 }
 
 /** Pour les jeux où l'on joue un coup ; les autres reçoivent la case touchée. */
+const nothing = new Chess();
+nothing.clear();
 const input = createMoveInput($('aBoard'), {
-  position: () => current.play.position(),
+  position: () => current?.play?.position?.() ?? nothing,
   side: () => current?.play?.side?.() ?? null,
   onMove: (move) => current.play.move(move),
   redraw: () => current?.ctx.redraw(),
