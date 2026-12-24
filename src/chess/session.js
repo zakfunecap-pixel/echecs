@@ -383,14 +383,17 @@ const RUSH_LENGTH = 60;
 const RUSH_START = 550; // le début doit aller vite
 
 /** Tactiques de la série éclair, du plus facile au plus difficile : problèmes de Lichess, sinon les exercices. */
-export async function rushPuzzles() {
-  const problems = await risingProblems(RUSH_START, RUSH_LENGTH, await seenProblems()).catch(() => []);
-  return problems.length === RUSH_LENGTH ? problems : ownRushPuzzles();
+/** @param {{themes?: string[], start?: number}} [mode] thèmes voulus, du plus simple au plus dur */
+export async function rushPuzzles({ themes, start = RUSH_START } = {}) {
+  const problems = await risingProblems(start, RUSH_LENGTH, await seenProblems(), { themes }).catch(() => []);
+  return problems.length === RUSH_LENGTH ? problems : ownRushPuzzles(Boolean(themes));
 }
 
-async function ownRushPuzzles() {
+async function ownRushPuzzles(onlyMates) {
   // Dans ces thèmes, plusieurs défenses se valent : la réponse ne peut pas être jugée sans moteur.
-  const list = (await loadPuzzles()).filter(({ theme }) => theme !== 'piece-en-danger');
+  const list = (await loadPuzzles()).filter(
+    ({ theme }) => theme !== 'piece-en-danger' && (!onlyMates || theme.startsWith('mat-')),
+  );
   const byTheme = Map.groupBy(list, (puzzle) => puzzle.theme);
   const difficulty = (puzzle) => {
     const group = byTheme.get(puzzle.theme);

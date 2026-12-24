@@ -12,6 +12,18 @@ export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${
 /** Icône du jeu dessiné dans index.html. */
 export const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
+/** Icône de chaque action, pour les boutons du bas de l'écran. */
+const ACT_ICON = {
+  next: 'next', again: 'refresh', redo: 'refresh', skipped: 'next', skip: 'next', problems: 'puzzle', leave: 'check',
+  hint: 'bulb', solution: 'eye', retry: 'undo', why: 'help', whyNot: 'help', whyClose: 'close', now: 'last',
+  free: 'pawn', follow: 'play', game: 'list', rival: 'shield', play: 'robot', safe: 'check', blunder: 'bolt',
+  threat: 'eye', start: 'play', quit: 'close', done: 'check', story: 'play', punish: 'bolt', best: 'bulb', explore: 'pawn', path: 'path', stageAgain: 'refresh', stageNext: 'next', menu: 'gamepad', begin: 'play', watch: 'eye', ready: 'check', white: 'pawn', even: 'help', black: 'pawn', show: 'eye', giveUp: 'eye', clear: 'refresh', train: 'robot',
+};
+
+/** Bouton du bas de l'écran : une icône, et un mot dessous. */
+export const dockButton = (act, text, className = '') =>
+  `<button data-act="${act}" class="${className}">${icon(ACT_ICON[act] || 'next')}<span>${text}</span></button>`;
+
 export const plural = (count) => (count > 1 ? 's' : '');
 
 export const OUTCOME = { win: t`Gagné`, loss: t`Perdu`, draw: t`Nulle` };

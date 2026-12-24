@@ -5,6 +5,7 @@
 //     sans voir la réponse. C'est l'erreur typique d'un joueur amateur ;
 //   - sinon, il hésite entre plusieurs coups presque aussi bons, d'autant plus que le niveau est bas.
 // Les réglages ont été mesurés avec tools/measure-levels.mjs.
+import { Chess } from '../../vendor/chess.js';
 import { whiteChances } from './analysis.js';
 import { search as engineSearch } from './engine.js';
 
@@ -61,12 +62,47 @@ function costOf(move, best) {
   return chances + Math.min(600, valueOf(best) - valueOf(move)) / 60;
 }
 
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const distance = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1]));
+
+/**
+ * Goût d'un personnage : points de chances qu'il est prêt à perdre pour jouer le coup qui lui ressemble.
+ * @param {'greedy'|'attack'|'cautious'|'tricky'|''} style
+ * @returns {(uci: string) => number}
+ */
+export function tasteOf(style, fen) {
+  if (!style) return () => 0;
+  const chess = new Chess(fen);
+  const me = chess.turn();
+  const rival = me === 'w' ? 'b' : 'w';
+  const [king] = chess.findPiece({ type: 'k', color: rival });
+  const moves = new Map(chess.moves({ verbose: true }).map((move) => [move.lan, move]));
+  return (uci) => {
+    const move = moves.get(uci);
+    if (!move) return 0;
+    const isCheck = /[+#]/.test(move.san);
+    const closer = distance(move.from, king) - distance(move.to, king);
+    if (style === 'greedy') return move.captured ? 2 + VALUE[move.captured] : 0;
+    if (style === 'attack') return (isCheck ? 5 : 0) + (move.piece === 'k' ? 0 : Math.max(0, closer));
+    if (style === 'cautious') {
+      const isTrade = move.captured && VALUE[move.captured] >= VALUE[move.piece];
+      return (move.san.startsWith('O-O') ? 6 : 0) + (isTrade ? 3 : 0) + (isCheck ? -1 : 0) - Math.max(0, closer - 1);
+    }
+    // Piégeur : il laisse une pièce attaquer quelque chose plutôt que de prendre tout de suite.
+    const after = new Chess(move.after.replace(` ${rival} `, ` ${me} `).replace(/ [a-h][36] /, ' - '));
+    const threats = after.moves({ verbose: true }).filter(({ from, captured }) => from === move.to && VALUE[captured] > 1);
+    return Math.min(6, 3 * threats.length) + (move.captured ? -1 : 0);
+  };
+}
+
 /**
  * Tire un coup au sort : plus il est mauvais, moins il a de chances d'être joué.
  * @param {{move: string, cp?: number, mate?: number}[]} moves du meilleur au moins bon
  */
-export function pickMove(moves, hesitation, random = Math.random()) {
-  const weights = moves.map((move) => Math.exp(-costOf(move, moves[0]) / hesitation));
+export function pickMove(moves, hesitation, random = Math.random(), taste = () => 0) {
+  const costs = moves.map((move) => costOf(move, moves[0]) - taste(move.move));
+  const lowest = Math.min(...costs);
+  const weights = costs.map((cost) => Math.exp(-(cost - lowest) / hesitation));
   let left = random * weights.reduce((sum, weight) => sum + weight, 0);
   for (const [i, weight] of weights.entries()) {
     left -= weight;
@@ -78,10 +114,23 @@ export function pickMove(moves, hesitation, random = Math.random()) {
 const freshSearch = (fen, options) => engineSearch(fen, { ...options, isFresh: true });
 
 /** @returns {Promise<string>} coup choisi, comme « e2e4 » */
-export async function opponentMove(fen, level, { search = freshSearch, random = Math.random } = {}) {
+export async function opponentMove(fen, level, { search = freshSearch, random = Math.random, style = '' } = {}) {
   const { depth, blind, hesitation, haste } = settingsOf(level);
-  if (random() < blind) return pickMove(await search(fen, GLANCE), haste, random());
-  return pickMove(await search(fen, { depth, movetime: 1200, lines: LINES }), hesitation, random());
+  let taste;
+  try {
+    taste = tasteOf(style, fen);
+  } catch {
+    taste = undefined; // position que l'autre camp ne peut pas regarder (roi en échec) : pas de goût cette fois
+  }
+  const like = (uci) => {
+    try {
+      return taste ? taste(uci) : 0;
+    } catch {
+      return 0;
+    }
+  };
+  if (random() < blind) return pickMove(await search(fen, GLANCE), haste, random(), like);
+  return pickMove(await search(fen, { depth, movetime: 1200, lines: LINES }), hesitation, random(), like);
 }
 
 export const hintMove = async (fen) =>

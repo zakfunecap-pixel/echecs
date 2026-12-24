@@ -1,62 +1,77 @@
-// Accueil : quoi travailler aujourd'hui, la dernière partie, et où en est l'utilisateur.
-import { paceName, paceText } from '../chess/pace.js';
+// Accueil, court : où en est l'utilisateur, son programme du jour, sa dernière partie, sa faille n° 1.
+import { paceText } from '../chess/pace.js';
 import { drawBoard } from '../board.js';
 import { plies, review } from '../chess/analysis.js';
 import { conversionSoon } from '../chess/conversion.js';
 import { GROUP_HELP } from '../chess/mistakes.js';
-import { ratings } from '../chess/trends.js';
-import { currentStreak, DAILY_GOAL, doneToday } from '../data/activity.js';
+import { currentStreak, DAILY_GOAL, doneToday, experience } from '../data/activity.js';
 import { player } from '../data/player.js';
 import { skillLevel, SKILL_NAME, starsHtml } from '../data/skills.js';
 import { isSyncing } from '../data/sync.js';
-import { askPlayer, shareApp } from './player.js';
 import { offline } from '../data/offline.js';
-import { $, esc, formatDate, formatTime, icon, plural, recordOf, recordText, resultTag } from '../dom.js';
-import { funCard } from '../fun.js';
-import { skinCard } from '../skin.js';
-import { radarSwitch } from '../radar.js';
+import { $, esc, formatDate, formatTime, icon, plural, resultTag } from '../dom.js';
 import { insightsSoon, recentGames } from '../insights.js';
 import { analyses, games, newestGame, state } from '../state.js';
 import { rankedGroups, TREND_GAMES, trendOf } from './errors.js';
-import { languageCard } from './language.js';
 import { link, weekDots } from './progress.js';
-import { percent, t } from '../i18n.js';
+import { levelRing } from './trophies.js';
+import { t } from '../i18n.js';
 
-const WEEK = 7 * 24 * 3600_000;
 const SKILL_ICON = { pieces: 'shield', tactique: 'bolt', mat: 'flag', occasion: 'trophy', menaces: 'eye' };
-const RING = 2 * Math.PI * 26;
+const PROBLEMS_GOAL = 5;
 
-function ring(done) {
-  const share = Math.min(1, done / DAILY_GOAL);
+/** Niveau, série de jours, et la semaine. Un appui ouvre les trophées. */
+function welcomeCard() {
+  const { level, left, grade } = experience();
+  const streak = currentStreak();
   return `
-    <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${t`${done} exercices sur ${DAILY_GOAL}`}">
-      <circle cx="32" cy="32" r="26"/>
-      <circle class="on" cx="32" cy="32" r="26" stroke-dasharray="${(RING * share).toFixed(1)} ${RING.toFixed(1)}"/>
-      <text x="32" y="38">${share === 1 ? '✓' : done}</text>
-    </svg>`;
+    <button class="card welcome" data-go="trophees">
+      <span class="levelcard">
+        ${levelRing()}
+        <span>
+          <strong class="clip">${t`Salut ${esc(player())} !`}</strong>
+          <span>${t`Niveau ${level}`} · ${grade.name}</span>
+          <small>${streak ? t`${streak} jour${plural(streak)} d'affilée` : t`Fais un exercice aujourd’hui pour commencer une série.`}</small>
+        </span>
+        ${icon('next')}
+      </span>
+      ${weekDots()}
+      <small class="hint">${t`Encore ${left} points avant le niveau ${level + 1}.`}</small>
+    </button>`;
 }
 
-function heroCard() {
-  const done = doneToday();
-  const streak = currentStreak();
-  const text =
-    done >= DAILY_GOAL
-      ? t`Objectif du jour atteint. Tu peux continuer, ou revenir demain.`
-      : done
-        ? t`Encore ${DAILY_GOAL - done} exercice${plural(DAILY_GOAL - done)} pour remplir ta journée.`
-        : t`Tes propres fautes, tes ouvertures et ce que jouent tes adversaires : environ 10 minutes.`;
+/** Trois choses à faire dans la journée, dans l'ordre. */
+function missions() {
+  const drills = doneToday('exercice');
+  const problems = doneToday('probleme');
+  const plays = doneToday('jeu') + doneToday('partie');
+  return [
+    { go: 'seance-jour', icon: 'target', name: t`Ta séance du jour`, text: t`Tes propres fautes et tes ouvertures`, done: drills, goal: DAILY_GOAL },
+    { go: 'problemes-suite', icon: 'puzzle', name: t`${PROBLEMS_GOAL} problèmes`, text: t`Trouve le coup gagnant`, done: problems, goal: PROBLEMS_GOAL },
+    { go: 'jeux', icon: 'gamepad', name: t`Un jeu ou une partie`, text: t`Pour finir en s’amusant`, done: plays, goal: 1 },
+  ];
+}
+
+function programCard() {
+  const list = missions();
+  const next = list.find(({ done, goal }) => done < goal);
+  const hasStarted = list.some(({ done }) => done);
+  const rows = list.map(({ go, icon: symbol, name, text, done, goal }) => {
+    const isDone = done >= goal;
+    return `
+      <button class="row${isDone ? ' done' : ''}${next?.go === go ? ' now' : ''}" data-go="${go}">
+        <span class="badge">${icon(isDone ? 'check' : symbol)}</span>
+        <span><strong>${name}</strong><small>${text}</small></span>
+        <span class="count">${isDone ? t`Fait` : `${done} / ${goal}`}</span>
+      </button>`;
+  });
   return `
-    <div class="hero">
-      <div class="top">
-        <div>
-          <span class="tag">${streak ? t`${streak} jour${plural(streak)} d'affilée` : t`Aujourd'hui`}</span>
-          <h2>${t`Ta séance du jour`}</h2>
-          <p>${text}</p>
-        </div>
-        ${ring(done)}
-      </div>
-      ${weekDots()}
-      <button class="big" data-go="seance-jour">${done ? t`Continuer` : t`Commencer`}</button>
+    <h2>${t`Ton programme du jour`}</h2>
+    <div class="group program">
+      ${rows.join('')}
+      <div class="go"><button class="main big" data-go="${next ? next.go : 'jeux'}">${
+        next ? (hasStarted ? t`Continuer` : t`C’est parti`) : t`Programme fini : un jeu pour le plaisir`
+      }</button></div>
     </div>`;
 }
 
@@ -118,7 +133,7 @@ export function trainingTiles() {
       ${tile('eclair', 'bolt', t`Série éclair`, t`Trois minutes de tactique`)}
       ${tile('gagner', 'trophy', t`Gagner mes parties gagnées`, missed ? t`${missed} parties à rejouer` : t`Finir quand tu es devant`)}
       ${tile('libre', 'pawn', t`Échiquier libre`, t`Joue les deux camps, avec l’avis du moteur`)}
-      ${tile('defense', 'flag', t`Me défendre`, t`Contre ce que jouent tes adversaires`)}
+      ${tile('jeux', 'gamepad', t`Mini-jeux`, t`Une à trois minutes chacun`)}
     </div>`;
 }
 
@@ -138,8 +153,27 @@ function trendNote(trend) {
     : `<p>${t`Attention, ça remonte : ${now} dans tes ${TREND_GAMES} dernières parties, contre ${before} dans les ${TREND_GAMES} d'avant.`}</p>`;
 }
 
-/** Les failles de l'utilisateur, la plus coûteuse en premier. Chacune s'entraîne d'un appui. */
-function flawsCard(stats) {
+/** Sur l'accueil : la faille n° 1 seulement. */
+function flawCard(stats) {
+  if (!stats?.advice) return '';
+  const { advice, counts, analysed } = stats;
+  const { stars, share } = skillLevel(advice);
+  return `
+    <h2>${t`Ta faille n° 1`}</h2>
+    <div class="card">
+      <h3>${esc(SKILL_NAME[advice])} ${starsHtml(stars)}</h3>
+      <p>${t`${counts[advice]} fois dans tes ${analysed} dernières parties ${paceText()}`}.</p>
+      ${trendNote(trendOf(advice, stats))}
+      <span class="meter" style="display:block;margin:12px 0 0"><i style="width:${100 * share}%"></i></span>
+      <div class="two">
+        <button data-go="progres">${t`Toutes mes failles`}</button>
+        <button class="main" data-go="seance-erreurs-${advice}">${t`M'entraîner`}</button>
+      </div>
+    </div>`;
+}
+
+/** Dans « Progrès » : toutes les failles, la plus coûteuse en premier. Chacune s'entraîne d'un appui. */
+export function flawsCard(stats) {
   if (!stats?.advice) return '';
   const { advice, counts, analysed } = stats;
   const others = rankedGroups(counts).filter((group) => SKILL_NAME[group] && group !== advice);
@@ -178,54 +212,11 @@ function flawsCard(stats) {
     </div>`;
 }
 
-function levelCard() {
-  const all = [...games.values()];
-  const week = all.filter((game) => game.end > Date.now() - WEEK);
-  const curves = ratings(all).slice(0, 2);
-  if (!curves.length && !week.length) return '';
-  const conversion = conversionSoon(recentGames());
-  const cells = curves.map(
-    ({ pace, current, change }) => `
-      <div><b>${current}</b><span>${esc(paceName({ tc: pace }))}${change ? ` <em class="${change > 0 ? 'good' : 'bad'}">${change > 0 ? '+' : ''}${change}</em>` : ''}</span></div>`,
-  );
-  if (conversion?.total) {
-    cells.push(
-      `<div><b>${percent(conversion.won / conversion.total)}</b><span>${t`avantages gagnés`}</span></div>`,
-    );
-  }
-  return `
-    <h2>${t`Où tu en es`}</h2>
-    <button class="card" data-go="progres">
-      <div class="nums" style="margin-top:0">${cells.join('')}</div>
-      <p class="hint" style="margin-top:12px">${t`${
-        week.length
-          ? t`Cette semaine : ${week.length} partie${plural(week.length)}, ${recordText(recordOf(week))}.`
-          : t`Aucune partie cette semaine.`
-      } Voir mes progrès`}</p>
-    </button>`;
-}
-
 /** Nouvelle version déjà téléchargée : iOS garde l'appli ouverte longtemps, autant le dire. */
 const updateCard = () =>
   offline.hasUpdate
     ? `<button class="wide main" style="margin-bottom:12px" data-act="update">${t`Nouvelle version prête : l’ouvrir`}</button>`
     : '';
-
-function offlineCard() {
-  const { status, percent: done, size } = offline;
-  const text = {
-    loading: t`Je prépare l’appli pour fonctionner sans Internet : ${done} %. Garde-la ouverte.`,
-    ready: t`Prêt : tu peux tout utiliser sans Internet.${size ? t` Place prise : ${Math.round(size / 1e6)} Mo.` : ''}`,
-    missing: t`Pas encore prêt. Rouvre l’appli avec Internet pour finir le téléchargement.`,
-  }[status];
-  if (!text) return '';
-  return `
-    <h2>${t`Hors ligne`}</h2>
-    <div class="card">
-      <p style="margin:0">${text}</p>
-      ${status === 'loading' ? `<span class="meter" style="display:block;margin-top:10px"><i style="width:${done}%"></i></span>` : ''}
-    </div>`;
-}
 
 /** Nouveau joueur, ou compte sans partie récente. */
 const emptyCard = () => `
@@ -239,46 +230,30 @@ const emptyCard = () => `
     }</p>
   </div>`;
 
-const playerCard = () => `
-  <h2>${t`Joueur`}</h2>
-  <div class="card">
-    <p style="margin:0"><strong>${esc(player())}</strong>${t`. Chaque joueur a ses propres parties, analyses et progrès.`}</p>
-    <div class="two">
-      <button data-act="change">${t`Changer de joueur`}</button>
-      <button data-act="share">${t`Partager l’appli`}</button>
-    </div>
+/** De quoi s'amuser tout de suite. */
+const playTiles = () => `
+  <h2>${t`Jouer`}</h2>
+  <div class="tiles four">
+    ${tile('jouer', 'robot', t`Contre l’ordi`, t`Huit caractères, tous les niveaux`)}
+    ${tile('jeux', 'gamepad', t`Mini-jeux`, t`Une à trois minutes chacun`)}
+    ${tile('problemes-jour', 'calendar', t`Problème du jour`, t`Le même toute la journée`)}
+    ${tile('libre', 'pawn', t`Échiquier libre`, t`Joue les deux camps, avec l’avis du moteur`)}
   </div>`;
 
 export function drawHome() {
   const game = newestGame();
   const latest = game && latestCard(game);
-  const stats = insightsSoon();
   return {
     title: t`Échecs`,
     html: `
       ${updateCard()}
-      ${heroCard()}
+      ${welcomeCard()}
+      ${programCard()}
       ${games.size ? '' : emptyCard()}
       ${latest ? `<h2>${t`Ta dernière partie`}</h2>${latest.html}` : ''}
-      ${flawsCard(stats)}
-      <h2>${t`S'entraîner`}</h2>
-      ${trainingTiles()}
-      ${levelCard()}
-      ${skinCard()}
-      ${languageCard()}
-      ${funCard()}
-      ${radarSwitch()}
-      ${playerCard()}
-      ${offlineCard()}`,
-    actions: {
-      update: () => location.reload(),
-      change: askPlayer,
-      share: async () => {
-        const isCopied = await shareApp();
-        const button = $('page').querySelector('[data-act=share]');
-        if (isCopied && button) button.textContent = t`Adresse copiée`;
-      },
-    },
+      ${playTiles()}
+      ${flawCard(insightsSoon())}`,
+    actions: { update: () => location.reload() },
     draw: latest?.draw,
   };
 }

@@ -1,6 +1,6 @@
 // Les boutons ⏮ ◀ ⏯ ▶ ⏭, les mêmes sous chaque échiquier : un coup à la fois, défilement au doigt
 // ou lecture automatique.
-import { readingTime } from './config.js';
+import { readingTime } from './data/speed.js';
 import { $, icon } from './dom.js';
 import { t } from './i18n.js';
 

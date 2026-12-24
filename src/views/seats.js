@@ -44,11 +44,12 @@ function clockText(seconds) {
  * @param {string} seat.name
  * @param {string|number} [seat.rating]
  * @param {boolean} [seat.isComputer]
+ * @param {string} [seat.face] dessin d'un personnage, à la place de l'icône
  * @param {string} seat.start position de départ, pour savoir ce qui a été pris
  * @param {string} seat.fen position affichée
  * @param {number|null} [seat.seconds] temps restant, null sans pendule
  */
-export function seatHtml({ color, name, rating = '', isComputer = false, start, fen, seconds = null }) {
+export function seatHtml({ color, name, rating = '', isComputer = false, face = '', start, fen, seconds = null }) {
   const other = color === 'w' ? 'b' : 'w';
   const taken = lostBy(other, start, fen);
   const lead = leadOf(color, fen);
@@ -57,7 +58,7 @@ export function seatHtml({ color, name, rating = '', isComputer = false, start, 
     return `<svg viewBox="0 0 40 40"${isNew ? ' class="gap"' : ''}><use href="#${other}${piece}"/></svg>`;
   });
   return `
-    <span class="face ${color}">${icon(isComputer ? 'robot' : 'person')}</span>
+    <span class="face ${color}">${face || icon(isComputer ? 'robot' : 'person')}</span>
     <span class="id"><b>${esc(name)}</b> <small>${esc(rating)}</small></span>
     <span class="taken" role="img" aria-label="${t`Pièces prises : ${taken.length}`}">${pieces.join('')}${lead > 0 ? `<em>+${lead}</em>` : ''}</span>
     ${seconds == null ? '' : `<time class="${timeClass(seconds)}">${clockText(seconds)}</time>`}`;

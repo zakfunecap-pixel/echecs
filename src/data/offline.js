@@ -33,11 +33,12 @@ export async function startOffline() {
   if (!navigator.serviceWorker || !globalThis.caches) return;
   navigator.serviceWorker.addEventListener('controllerchange', async () => {
     // La page ouverte peut déjà être la nouvelle : on compare les numéros.
-    const kept = (await caches.keys()).map((name) => +name.match(/^appli-(\d+)$/)?.[1] || 0);
+    const kept = (await caches.keys()).map((name) => +name.match(/^v2-appli-(\d+)$/)?.[1] || 0);
     set({ hasUpdate: Math.max(...kept) > VERSION });
   });
   const registration = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   if (!registration) return; // refusé par le navigateur
+  navigator.serviceWorker.ready.then(({ active }) => active?.postMessage('verifier')).catch(() => {});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     registration.update().catch(() => {});

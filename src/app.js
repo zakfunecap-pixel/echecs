@@ -11,11 +11,15 @@
 //   #defense                 ce que jouent les adversaires, et comment répondre
 //   #lecon-<leçon>           leçon de tactique ou de stratégie
 //   #gagner                  parties gagnantes à rejouer
-//   #problemes               problèmes à la suite, avec un score personnel
+//   #problemes               menu des problèmes, puis #problemes-suite, -jour, -rates, -parcours ou -<thème>
 //   #eclair                  série de tactiques en temps limité
 //   #profil                  fautes qui se répètent, et quand l'utilisateur joue moins bien
 //   #progres                 évolution, puis #temps (gestion de la pendule)
 //   #seance-<source>         entraînement, voir chess/session.js
+//   #jeux                    mini-jeux, puis #jeu-<jeu>
+//   #legende-<partie>        partie célèbre coup par coup
+//   #trophees                récompenses
+//   #reglages                joueur, langue, apparence, ambiance, hors ligne
 //   #jouer                   partie contre l'ordinateur
 //   #libre                   échiquier libre, puis #libre-<position>
 import { restartBackground, runBackground, stopBackground } from './background.js';
@@ -60,6 +64,9 @@ import { askPlayer, initPlayerDialog } from './views/player.js';
 import { drawProfile } from './views/profile.js';
 import { closeProblems, initProblemsView, openProblems } from './views/problems.js';
 import { closeRush, initRushView, openRush } from './views/rush.js';
+import { closeArcade, drawGames, drawLegend, initArcade, openArcade } from './views/arcade.js';
+import { drawSettings } from './views/settings.js';
+import { drawTrophies } from './views/trophies.js';
 import { drawWinning } from './views/winning.js';
 import { closePractice, initPracticeView, openPractice } from './views/practice.js';
 import { t } from './i18n.js';
@@ -85,6 +92,10 @@ const PAGES = {
   lecon: (id) => LESSONS[id] && drawLesson(id),
   libre: drawFree,
   adversaires: drawOpponents,
+  jeux: drawGames,
+  legende: drawLegend,
+  trophees: drawTrophies,
+  reglages: drawSettings,
   adversaire: (name) => drawOpponent(decodeURIComponent(name)),
 };
 const TITLES = {
@@ -96,9 +107,15 @@ const TITLES = {
   ouvertures: t`Mes ouvertures`,
   defense: t`Me défendre`,
   libre: t`Échiquier libre`,
+  jeux: t`Mini-jeux`,
+  trophees: t`Mes trophées`,
+  reglages: t`Réglages`,
 };
-const TABS = ['', 'parties', 'apprendre', 'progres', 'jouer'];
-const SECTIONS = ['list', 'page', 'practice', 'rush', 'problems', 'play', 'game'];
+const TABS = ['', 'jouer', 'problemes', 'apprendre', 'parties'];
+/** Écrans rangés sous un onglet, à côté de son premier écran : voir views/subnav.js. */
+const UNDER = { jeux: 'problemes', progres: 'parties', adversaires: 'parties' };
+const isTop = (hash) => TABS.includes(hash) || Boolean(UNDER[hash]);
+const SECTIONS = ['list', 'page', 'practice', 'rush', 'problems', 'arcade', 'play', 'game'];
 
 let trail = ['']; // écrans traversés depuis l'onglet, pour le bouton retour
 const scrolls = new Map(); // position de défilement par écran
@@ -119,7 +136,7 @@ const isLearning = (hash) => hash.startsWith('apprendre-');
 
 /** Tient à jour le chemin de retour. @returns {boolean} true si on revient en arrière */
 function updateTrail(hash) {
-  if (TABS.includes(hash)) {
+  if (isTop(hash)) {
     const isBack = trail.at(-2) === hash;
     trail = [hash];
     return isBack;
@@ -144,7 +161,9 @@ function showSection(view, { title, tab = null }) {
     else button.removeAttribute('aria-current');
   }
   $('back').hidden = tab !== null;
-  $('user').hidden = $('check').hidden = $('add').hidden = $('sync').hidden = tab !== '' && view !== 'list';
+  $('check').hidden = $('sync').hidden = tab !== '' && view !== 'list';
+  $('add').hidden = view !== 'list';
+  $('settings').hidden = tab === null || view === 'list';
   $('toast').hidden = true;
 }
 
@@ -165,6 +184,7 @@ function route() {
   if (name !== 'seance' && name !== 'g') closePractice();
   if (name !== 'eclair') closeRush();
   if (name !== 'problemes') closeProblems();
+  if (name !== 'jeu') closeArcade();
   if (name !== 'adversaire') state.rival = '';
 
   const game = name === 'g' && findGame(key);
@@ -181,15 +201,25 @@ function route() {
     return;
   }
   if (name === 'eclair') {
-    showSection('rush', { title: t`Série éclair` });
+    showSection('rush', { title: key === 'survie' ? t`Survie` : t`Série éclair` });
     scrollTo(0, 0);
-    openRush();
+    openRush(key);
     return;
   }
   if (name === 'problemes') {
-    showSection('problems', { title: t`Problèmes` });
+    showSection('problems', { title: t`Problèmes`, tab: key ? null : 'problemes' });
+    scrollTo(0, scroll);
+    openProblems(key).then((title) => title && currentHash === hash && ($('title').textContent = title));
+    return;
+  }
+  if (name === 'jeu') {
+    showSection('arcade', { title: t`Mini-jeux` });
     scrollTo(0, 0);
-    openProblems();
+    openArcade(key).then((title) => {
+      if (currentHash !== hash) return;
+      if (title) $('title').textContent = title;
+      else go('jeux');
+    });
     return;
   }
   if (name === 'jouer') {
@@ -202,7 +232,7 @@ function route() {
   if (name !== 'parties') {
     // Une adresse vide ou inconnue mène à l'accueil.
     const isHome = !PAGES[name] || name === 'accueil';
-    const tab = isHome ? '' : TABS.includes(hash) ? hash : null;
+    const tab = isHome ? '' : TABS.includes(hash) ? hash : (UNDER[hash] ?? null);
     showSection('page', { title: TITLES[name] || '', tab });
     $('page').innerHTML = `<p class="empty">${t`Un instant…`}</p>`;
     page = { hash, name: isHome ? 'accueil' : name, key };
@@ -238,7 +268,7 @@ async function drawPage(scroll) {
 let refreshTimer = 0;
 function refreshPage() {
   // Une leçon ou une ouverture garde sa place dans l'exemple : rien n'y change en direct.
-  const isFixed = ['lecon', 'ouverture', 'variante', 'gagner', 'libre'].includes(page?.name);
+  const isFixed = ['lecon', 'ouverture', 'variante', 'gagner', 'libre', 'legende'].includes(page?.name);
   if (!page || (isFixed && !page.isWaiting)) return;
   const target = page;
   clearTimeout(refreshTimer);
@@ -285,10 +315,17 @@ function initPage() {
 /** Prévient qu'une partie est arrivée pendant qu'on regarde autre chose. */
 function announce(game) {
   if (state.view === 'list' || page?.name === 'accueil') return;
-  $('toast').textContent =
-    t`Nouvelle partie : ${OUTCOME[game.outcome].toLowerCase()} contre ${game.opp}. Voir l'analyse`;
+  showToast(
+    t`Nouvelle partie : ${OUTCOME[game.outcome].toLowerCase()} contre ${game.opp}. Voir l'analyse`,
+    `g-${game.id}`,
+  );
+}
+
+/** Bandeau en haut de l'écran : un appui mène à `hash`. */
+function showToast(text, hash) {
+  $('toast').textContent = text;
   $('toast').hidden = false;
-  $('toast').onclick = () => go(`g-${game.id}`);
+  $('toast').onclick = () => go(hash);
 }
 
 async function start() {
@@ -314,6 +351,7 @@ async function start() {
   initPracticeView(openAt);
   initRushView();
   initProblemsView();
+  initArcade();
   initCharts($('page'));
   initCharts($('qPanel'));
   $('back').onclick = () => leaveTrial() || go(trail.at(-2) ?? '');
@@ -331,8 +369,9 @@ async function start() {
     if (page?.name === 'accueil' && id === newestGame()?.id && done % 8 === 0) refreshPage();
   });
   on('newGame', announce);
+  on('levelUp', ({ level }) => showToast(t`Niveau ${level} ! Continue comme ça.`, 'trophees'));
   document.addEventListener('visibilitychange', () => !document.hidden && runBackground());
-  on('offline', () => page?.name === 'accueil' && refreshPage());
+  on('offline', () => /accueil|reglages/.test(page?.name) && refreshPage());
   route();
   startSync();
   startOffline().catch(() => {});

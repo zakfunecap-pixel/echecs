@@ -1,9 +1,9 @@
 // Mode hors ligne : garde l'appli sur l'appareil et la sert sans réseau.
 //
 // Trois réserves :
-//   appli-<version>  page, modules, styles, leçons et exercices ; refaite à chaque version
-//   moteur-…         Stockfish, gardé d'une version à l'autre (7 Mo) ; remplie par src/data/offline.js
-//   problemes-…      paquets de problèmes, gardés aussi ; remplie par src/data/offline.js
+//   v2-appli-<version>  page, modules, styles, leçons et exercices ; refaite à chaque version
+//   v2-moteur-…         Stockfish, gardé d'une version à l'autre (7 Mo) ; remplie par src/data/offline.js
+//   v2-problemes-…      paquets de problèmes, gardés aussi ; remplie par src/data/offline.js
 // Changer le nom des deux dernières (ici et dans src/config.js) si leurs fichiers changent.
 //
 // La page vient du réseau dès qu'il répond : une nouvelle version arrive donc à l'ouverture suivante.
@@ -15,11 +15,9 @@ const FILES = [
   './style.css?v=37',
   './icon.png',
   './vendor/pieces.svg',
-  './themes/club/hero.svg',
-  './themes/club/theme.css?v=37',
-  './themes/recre/hero.svg',
-  './themes/recre/nunito.woff2',
-  './themes/recre/theme.css?v=37',
+  './themes/v2/hero.svg',
+  './themes/v2/nunito.woff2',
+  './themes/v2/theme.css?v=37',
   './vendor/stockfish/stockfish.js',
   './data/decembre-2026.json',
   './data/exercices.json',
@@ -33,6 +31,7 @@ const FILES = [
   './src/chart.js?v=37',
   './src/chess/analysis.js?v=37',
   './src/chess/book.js?v=37',
+  './src/chess/characters.js?v=37',
   './src/chess/clock.js?v=37',
   './src/chess/conversion.js?v=37',
   './src/chess/dangers.js?v=37',
@@ -63,16 +62,27 @@ const FILES = [
   './src/data/collection.js?v=37',
   './src/data/compact.js?v=37',
   './src/data/history.js?v=37',
+  './src/data/level.js?v=37',
+  './src/data/local.js?v=37',
   './src/data/offline.js?v=37',
   './src/data/player.js?v=37',
   './src/data/problemRecord.js?v=37',
   './src/data/progress.js?v=37',
   './src/data/savedSession.js?v=37',
   './src/data/skills.js?v=37',
+  './src/data/speed.js?v=37',
   './src/data/storage.js?v=37',
   './src/data/sync.js?v=37',
+  './src/data/trophies.js?v=37',
   './src/dom.js?v=37',
   './src/fun.js?v=37',
+  './src/games/hanging.js?v=37',
+  './src/games/legend.js?v=37',
+  './src/games/legendGames.js?v=37',
+  './src/games/memory.js?v=37',
+  './src/games/squares.js?v=37',
+  './src/games/stars.js?v=37',
+  './src/games/verdict.js?v=37',
   './src/i18n.js?v=37',
   './src/i18n/ar.js?v=37',
   './src/insights.js?v=37',
@@ -83,6 +93,7 @@ const FILES = [
   './src/state.js?v=37',
   './src/staticText.js?v=37',
   './src/steps.js?v=37',
+  './src/views/arcade.js?v=37',
   './src/views/defence.js?v=37',
   './src/views/errors.js?v=37',
   './src/views/explorer.js?v=37',
@@ -102,13 +113,19 @@ const FILES = [
   './src/views/progress.js?v=37',
   './src/views/rush.js?v=37',
   './src/views/seats.js?v=37',
+  './src/views/settings.js?v=37',
+  './src/views/subnav.js?v=37',
+  './src/views/trophies.js?v=37',
   './src/views/winning.js?v=37',
   './vendor/chess.js?v=37',
 ];
 /* versions:end */
 
-const KEPT = ['moteur-18', 'problemes-1'];
-const CURRENT = `appli-${VERSION}`;
+// Toutes les réserves de cette version commencent par « v2- » : celles de la première, qui peut vivre à côté,
+// ne sont jamais touchées.
+const PREFIX = 'v2-';
+const KEPT = ['v2-moteur-18', 'v2-problemes-2'];
+const CURRENT = `${PREFIX}appli-${VERSION}`;
 const PAGE_TIMEOUT = 3000; // au-delà, un réseau trop lent passe derrière la page gardée
 
 self.addEventListener('install', (event) => {
@@ -132,8 +149,28 @@ self.addEventListener('activate', (event) => {
 
 async function clean() {
   const names = await caches.keys();
-  const old = names.filter((name) => name !== CURRENT && !KEPT.includes(name));
+  const old = names.filter((name) => name.startsWith(PREFIX) && name !== CURRENT && !KEPT.includes(name));
   await Promise.all(old.map((name) => caches.delete(name)));
+}
+
+/** La page le demande à chaque ouverture : une réserve effacée (place manquante, autre version) est refaite. */
+self.addEventListener('message', (event) => {
+  if (event.data !== 'verifier') return;
+  event.waitUntil(
+    caches
+      .has(CURRENT)
+      .then((isThere) => isThere || store())
+      .catch(() => {}),
+  );
+});
+
+/** Cherche seulement dans nos réserves : la première version a aussi les siennes à cette adresse. */
+async function kept(request) {
+  for (const name of [CURRENT, ...KEPT]) {
+    const found = (await caches.has(name)) && (await (await caches.open(name)).match(request));
+    if (found) return found;
+  }
+  return undefined;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -142,15 +179,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(request.mode === 'navigate' ? openPage(request) : openFile(request));
 });
 
-const openFile = async (request) => (await caches.match(request)) || fetch(request);
+const openFile = async (request) => (await kept(request)) || fetch(request);
 
 async function openPage(request) {
-  const kept = await caches.match('./');
-  if (!kept) return fetch(request);
-  const late = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT, kept));
+  const page = await kept('./');
+  if (!page) return fetch(request);
+  const late = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT, page));
   const fresh = fetch(request).then(
-    (response) => (response.ok ? response : kept),
-    () => kept,
+    (response) => (response.ok ? response : page),
+    () => page,
   );
   return Promise.race([fresh, late]);
 }

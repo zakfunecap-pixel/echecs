@@ -165,11 +165,6 @@ button:disabled {
   gap: 8px;
   margin-top: 12px;
 }
-/* L'explication commence juste sous les boutons. */
-#xButtons:not(:empty) + div,
-#qButtons:not(:empty) + div {
-  margin-top: 14px;
-}
 .two > .wide,
 .two > :only-child {
   grid-column: 1 / -1;
@@ -1720,6 +1715,364 @@ p + .steps {
   margin-top: 8px;
 }
 
+/* ---------- Boutons du bas de l'écran ----------
+   Toujours sous le pouce, au même endroit sur chaque écran : une icône, un mot dessous, le bouton utile en vert. */
+.dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px calc(8px + var(--bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+.dock[hidden],
+.dock:empty,
+.dock:not(:has(button:not([hidden]))),
+main > [hidden] .dock {
+  display: none;
+}
+/* Au-dessus des onglets, quand l'écran les garde */
+.dock.above {
+  bottom: calc(69px + var(--bottom));
+  padding-bottom: 8px;
+}
+.dock > button {
+  display: flex;
+  flex: 1 1 21%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 5px 3px;
+  background: none;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+}
+.dock > button.main {
+  background: var(--brand);
+  color: #fff;
+  flex-grow: 1.3;
+}
+.dock > button:only-child,
+.dock > button.big {
+  flex-direction: row;
+  gap: 8px;
+  min-height: 52px;
+  font-size: 17px;
+}
+/* Beaucoup de choix : le bouton utile prend toute la largeur, au plus près du pouce */
+.dock:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) > .main:not(#pReview) {
+  order: 9;
+  flex: 1 0 100%;
+  flex-direction: row;
+  gap: 8px;
+  min-height: 50px;
+  font-size: 17px;
+}
+#game .dock > button {
+  min-height: 56px;
+  padding: 4px 3px;
+}
+.right:has(.dock),
+.left:has(.dock) + .right {
+  padding-bottom: calc(170px + var(--bottom));
+}
+#problems:has(.hero) .right,
+#arcade:has(.hero) .right {
+  padding-bottom: calc(110px + var(--bottom));
+}
+#setup {
+  padding-bottom: calc(170px + var(--bottom));
+}
+
+/* Écrans voisins */
+.subnav {
+  margin-bottom: 16px;
+}
+.subnav button {
+  font-weight: 800;
+}
+
+/* ---------- Accueil : niveau, programme du jour ---------- */
+.levelcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.levelcard .i {
+  width: 18px;
+  height: 18px;
+  color: var(--mut);
+}
+.level {
+  flex: none;
+}
+.welcome .levelcard strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.welcome .levelcard small {
+  display: block;
+}
+.welcome .week {
+  margin: 14px 0 8px;
+}
+.program .row.done strong {
+  color: var(--mut);
+}
+.program .count {
+  font-size: 15px;
+  color: var(--mut);
+}
+.program .done .count {
+  color: var(--good);
+}
+.program .go {
+  padding: 4px 14px 16px;
+}
+#sync:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#sync p {
+  font-size: 13px;
+  line-height: 1.3;
+}
+#missing {
+  flex: none;
+  margin: 0;
+}
+
+/* ---------- Problèmes : familles, parcours ---------- */
+.family {
+  margin-top: 8px;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.family summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.family summary::-webkit-details-marker {
+  display: none;
+}
+.family .badge {
+  margin: 0;
+}
+.family .tiles {
+  padding: 2px 12px 14px;
+}
+.family .tile {
+  background: var(--soft);
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.stage {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 74px;
+  padding: 6px 2px;
+}
+.stage b {
+  font-size: 22px;
+  line-height: 1;
+}
+.stage .stars {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.stage.done {
+  background: var(--brand-soft);
+}
+.stage.now {
+  background: var(--brand);
+  color: #fff;
+}
+.stage.now small {
+  color: #eef7e4;
+}
+.levels.wide i {
+  width: 26px;
+  height: 10px;
+}
+
+/* ---------- Mini-jeux ---------- */
+#aBar {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px var(--gap);
+}
+#aBar strong {
+  font-size: 24px;
+  line-height: 1.1;
+}
+#aBar time {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#aPanel {
+  text-align: center;
+}
+#aPanel .group {
+  text-align: start;
+}
+.hero.plain {
+  text-align: center;
+}
+.badge.big {
+  width: 72px;
+  height: 72px;
+  min-height: 0;
+  margin: 0 auto 12px;
+  border-radius: 22px;
+}
+.badge.big .i {
+  width: 42px;
+  height: 42px;
+}
+.badge b {
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+}
+.tile .best {
+  margin-top: 4px;
+  color: var(--brand-ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+.wanted {
+  font-size: 72px;
+  line-height: 1;
+}
+.asked {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: var(--square-dark);
+}
+.bd .prize {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: #ffc21a;
+  font-size: min(9vw, 40px);
+  font-style: normal;
+  line-height: 1;
+  -webkit-text-stroke: 1.5px #7a4d00;
+  pointer-events: none;
+}
+.bd.blind em {
+  display: none;
+}
+.bd .no {
+  animation: no 0.35s;
+}
+.bd .no::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ff3b30;
+  opacity: 0.6;
+}
+@keyframes no {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* ---------- Choix de l'adversaire ---------- */
+.rivals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rivals button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 4px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.rivals small {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.rivals .face {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  font-size: 28px;
+}
+.rivals [aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+.trophy.m0 .badge {
+  background: var(--soft);
+}
+.trophy.m0 .badge .i {
+  color: var(--mut);
+}
+.trophy.m1 .badge {
+  background: #a9693a;
+}
+.trophy.m2 .badge {
+  background: #75808c;
+}
+.trophy.m3 .badge {
+  background: #b98500;
+}
+.swatch {
+  grid-template: 1fr / repeat(8, 1fr);
+  aspect-ratio: 8;
+  overflow: hidden;
+  border-radius: 8px;
+}
+#page .card > h3:not(:first-child) {
+  margin: 16px 0 8px;
+}
+
 /* ---------- 10. Grands écrans ---------- */
 @media (min-width: 820px) {
   .split:not([hidden]) {
@@ -1733,6 +2086,19 @@ p + .steps {
     position: sticky;
     top: 76px;
     align-self: start;
+  }
+  .dock:not(.above) {
+    position: static;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+  }
+  .dock:not(.above) > button {
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .dock:not(.above) > .main {
+    background: var(--brand);
   }
   .bottom {
     justify-content: center;

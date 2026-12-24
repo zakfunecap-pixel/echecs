@@ -2,7 +2,7 @@
 // meilleure suite. Les deux se passent la main à tout moment, toujours à partir de la position affichée, dans une
 // seule ligne de coups. Une ligne quittée pour une autre est gardée : on peut comparer ses essais.
 import { Chess } from '../../vendor/chess.js';
-import { PACE, readingTime } from '../config.js';
+import { pace as currentPace, readingTime } from '../data/speed.js';
 import { finalEvaluation, fromUci, gradeMove } from './analysis.js';
 import { analysisOf } from './evaluations.js';
 import { positionKey } from './openings.js';
@@ -232,11 +232,11 @@ export function createExploration(
     onChange();
     try {
       for (let count = 0; count < MAX_AUTO && my === token && canPlay(); count++) {
-        const pace = wait(PACE);
+        const pace = wait(currentPace());
         await playEngine(my, 'line', { isLong: computer.length === 2 });
         await pace;
         const { note = '', isGiven } = steps[index - 1] || {};
-        if (isGiven && note && my === token) await wait(readingTime(note) - PACE);
+        if (isGiven && note && my === token) await wait(readingTime(note) - currentPace());
       }
       end(my);
     } catch (reason) {

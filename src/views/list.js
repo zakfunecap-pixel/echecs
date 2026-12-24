@@ -5,6 +5,7 @@ import { $, gameRows, openRow, plural, recordOf, recordText } from '../dom.js';
 import { isInPeriod, periodSelect } from '../period.js';
 import { byDate, games, on, state } from '../state.js';
 import { openImportDialog } from './importDialog.js';
+import { subnav } from './subnav.js';
 import { t } from '../i18n.js';
 
 const PAGE = 60;
@@ -14,6 +15,7 @@ const filters = { outcome: 'all', period: '' };
 let shown = PAGE;
 
 export function drawList() {
+  $('listNav').innerHTML = subnav('parties', 'parties');
   const all = [...games.values()].filter((game) => isInPeriod(game, filters.period));
   const list = all
     .filter((game) => filters.outcome === 'all' || game.outcome === filters.outcome)
@@ -67,7 +69,6 @@ async function pasteGame() {
 
 export function initListView() {
   $('rows').onclick = openRow;
-  $('clip').onclick = pasteGame;
   $('check').onclick = () => {
     if (checkedRecently()) {
       setSyncMessage(t`Déjà vérifié il y a moins d'une minute. Nouvel essai automatique`);

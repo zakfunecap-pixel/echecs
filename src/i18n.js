@@ -4,18 +4,14 @@
 // première valeur, sert de clé dans i18n/ar.js. Un texte sans traduction reste en français, et
 // tests/unit/i18n.test.js signale ce qui manque.
 //
-// Gardé dans localStorage : langue  'fr' ou 'ar'. Changer de langue recharge la page.
+// Gardé sous la clé « langue » (data/local.js) : 'fr' ou 'ar'. Changer de langue recharge la page.
+import { readLocal, writeLocal } from './data/local.js';
 
 export const LANGUAGES = { fr: 'Français', ar: 'العربية' };
 
 function savedLanguage() {
-  try {
-    const saved = localStorage.getItem('langue');
-    if (LANGUAGES[saved]) return saved;
-  } catch {
-    // pas de stockage : tests, ou navigation privée
-  }
-  return 'fr';
+  const saved = readLocal('langue');
+  return LANGUAGES[saved] ? saved : 'fr';
 }
 
 export const language = savedLanguage();
@@ -53,10 +49,5 @@ export const percent = (share) => `${Math.round(100 * share)}${isArabic ? '%' : 
 /** Enregistre la langue puis recharge l'appli. */
 export function chooseLanguage(id) {
   if (!LANGUAGES[id] || id === language) return;
-  try {
-    localStorage.setItem('langue', id);
-  } catch {
-    return; // stockage refusé : la langue ne tiendrait pas
-  }
-  location.reload();
+  if (writeLocal('langue', id)) location.reload(); // stockage refusé : la langue ne tiendrait pas
 }

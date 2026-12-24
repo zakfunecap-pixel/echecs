@@ -1,29 +1,23 @@
 // Joueur dont on lit les parties. Chacun a sa propre base sur l'appareil (voir storage.js) : rien ne se mélange.
 //
-// Gardé dans localStorage :
+// Gardé dans local.js :
 //   joueur    pseudo choisi
 //   joueurs   { <pseudo en minuscules> : { name, since } } joueurs déjà ouverts sur cet appareil ;
 //             `since` : inscription sur chess.com, pour savoir jusqu'où remonter
 import { FIRST_MONTH, OWNER, SYNC } from '../config.js';
+import { readLocal, writeLocal } from './local.js';
 
-const memory = globalThis.localStorage;
 const read = (key, fallback) => {
   try {
-    return JSON.parse(memory.getItem(key)) ?? fallback;
+    return JSON.parse(readLocal(key)) ?? fallback;
   } catch {
-    return fallback; // stockage refusé, ou valeur abîmée
+    return fallback; // valeur abîmée
   }
 };
-const write = (key, value) => {
-  try {
-    memory.setItem(key, JSON.stringify(value));
-  } catch {
-    // stockage refusé : le pseudo sera redemandé
-  }
-};
+const write = (key, value) => writeLocal(key, JSON.stringify(value));
 
 /** Pseudo du joueur, ou '' tant qu'il n'est pas choisi. Ne change qu'en rechargeant la page. */
-let name = memory ? read('joueur', '') : OWNER;
+let name = globalThis.localStorage ? read('joueur', '') : OWNER;
 export const player = () => name;
 
 export const isOwner = () => name.toLowerCase() === OWNER.toLowerCase();

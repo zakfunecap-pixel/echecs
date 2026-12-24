@@ -11,7 +11,7 @@ import { createSession } from '../chess/session.js';
 import { forgetSession, resumeSession, saveSession } from '../data/savedSession.js';
 import { isDone, recordReview, reviewOf } from '../data/progress.js';
 import { addPoint, SKILL_NAME, starsHtml } from '../data/skills.js';
-import { $, esc, plural } from '../dom.js';
+import { $, dockButton, esc, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
@@ -792,8 +792,7 @@ function explore(rest = []) {
 
 const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openingId].side : side);
 
-const button = (action, text, className = '', isDisabled = false) =>
-  `<button data-act="${action}" class="${className}"${isDisabled ? ' disabled' : ''}>${text}</button>`;
+const button = dockButton;
 
 /** État de ⏮ ◀ ⏯ ▶ ⏭ à chaque étape de l'exercice. */
 function stepsState() {

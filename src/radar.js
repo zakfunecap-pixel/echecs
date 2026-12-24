@@ -2,8 +2,9 @@
 // l'adversaire prépare quelque chose, des flèches violettes le montrent, avec une phrase sous l'échiquier.
 // Si l'échiquier porte déjà d'autres flèches, celles de la menace attendent un appui sur la phrase.
 //
-// Gardé dans localStorage : menaces  'non' pour ne plus les voir
+// Gardé dans data/local.js : menaces  'non' pour ne plus les voir
 import { dangerArrows, dangersFor, describeDanger } from './chess/dangers.js';
+import { readLocal, writeLocal } from './data/local.js';
 import { esc, icon } from './dom.js';
 import { t } from './i18n.js';
 
@@ -15,12 +16,7 @@ let redraw = () => {};
 
 function isWatching() {
   if (isOn === null) {
-    isOn = true;
-    try {
-      isOn = localStorage.getItem('menaces') !== 'non';
-    } catch {
-      // stockage refusé : l'alerte reste allumée
-    }
+    isOn = readLocal('menaces') !== 'non';
   }
   return isOn;
 }
@@ -88,10 +84,6 @@ export function initRadar() {
     if (!button) return;
     isOn = !isWatching();
     button.setAttribute('aria-checked', isOn);
-    try {
-      localStorage.setItem('menaces', isOn ? 'oui' : 'non');
-    } catch {
-      // stockage refusé : le réglage tient jusqu'à la fermeture
-    }
+    writeLocal('menaces', isOn ? 'oui' : 'non');
   });
 }

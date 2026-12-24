@@ -3,7 +3,8 @@
 // Une pique s'affiche quelques secondes par-dessus le titre : elle ne cache ni l'échiquier ni l'explication.
 // Les sons sont fabriqués par le téléphone : aucun fichier à télécharger, ils marchent hors ligne.
 //
-// Gardé dans localStorage : ambiance  { jokes, sounds }
+// Gardé dans data/local.js : ambiance  { jokes, sounds }
+import { readLocal, writeLocal } from './data/local.js';
 import { isOwner } from './data/player.js';
 import { $ } from './dom.js';
 import { isArabic, t } from './i18n.js';
@@ -202,7 +203,7 @@ function settings() {
   const byDefault = isOwner() || isArabic;
   let saved = null;
   try {
-    saved = JSON.parse(localStorage.getItem('ambiance'));
+    saved = JSON.parse(readLocal('ambiance'));
   } catch {
     // stockage refusé, ou valeur abîmée
   }
@@ -218,11 +219,7 @@ function toggle(what) {
   const { jokes, sounds } = settings();
   if (what === 'all') choice = { jokes: !isFun(), sounds: !(jokes || sounds) };
   else choice = { jokes, sounds, [what]: !settings()[what] };
-  try {
-    localStorage.setItem('ambiance', JSON.stringify(choice));
-  } catch {
-    // stockage refusé : le réglage tient jusqu'à la fermeture
-  }
+  writeLocal('ambiance', JSON.stringify(choice));
   showSettings();
   if (!isFun()) {
     hush();

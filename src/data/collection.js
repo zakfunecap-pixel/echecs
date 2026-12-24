@@ -2,6 +2,7 @@
 import { player } from './player.js';
 import { parseGame, readPaste } from '../chess/analysis.js';
 import { analyses, emit, games, trainingGames } from '../state.js';
+import { recordActivity } from './activity.js';
 import { packAnalysis, unpackAnalysis } from './compact.js';
 import { storage } from './storage.js';
 
@@ -57,6 +58,7 @@ export function saveAnalysis(id, analysis) {
 }
 
 export function saveTrainingGame(game) {
+  if (game.reason !== 'abandon') recordActivity('partie', game.outcome === 'win' ? 20 : 0);
   trainingGames.set(game.id, game);
   storage.set(`ordi/${game.id}`, game);
 }

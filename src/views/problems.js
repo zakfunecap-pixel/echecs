@@ -6,19 +6,29 @@ import { arrowLegend, drawBoard } from '../board.js';
 import { lineChart } from '../chart.js';
 import { fromUci } from '../chess/analysis.js';
 import { analysisOf } from '../chess/evaluations.js';
-import { findProblem, OPENING_THEMES, pickProblem, THEMES } from '../chess/problems.js';
+import {
+  dailyProblem,
+  EXTRA_THEMES,
+  findProblem,
+  OPENING_THEMES,
+  pickProblem,
+  THEME_FAMILIES,
+  THEMES,
+} from '../chess/problems.js';
 import { seenProblems } from '../chess/session.js';
 import { mainRating } from '../chess/pace.js';
 import { createWhy, explainTried, sentence } from '../chess/why.js';
 import { capital, spoken } from '../chess/words.js';
-import { keepCurrent, loadRecord, recordProblem } from '../data/problemRecord.js';
-import { $, esc, plural } from '../dom.js';
+import { keepCurrent, loadRecord, recordDaily, recordProblem, recordStage } from '../data/problemRecord.js';
+import { starsHtml } from '../data/skills.js';
+import { $, dockButton, esc, icon, plural } from '../dom.js';
 import { react } from '../fun.js';
 import { drawSteps, initSteps, startAutoplay, stepTo } from '../steps.js';
 import { insights } from '../insights.js';
 import { t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
+import { subnav } from './subnav.js';
 import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 
 const START_DELAY = 600;
@@ -43,54 +53,172 @@ const pause = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 export function closeProblems() {
   token++;
   free.close();
-  run = null;
+  run = stage = null;
 }
 
-export async function openProblems() {
+/**
+ * @param {string} key '' pour le menu, sinon « suite », « jour », « rates », « parcours », « etape-<n> » ou un thème
+ * @returns {Promise<string>} titre de l'écran
+ */
+export async function openProblems(key = '') {
   stopBackground();
   closeProblems();
   const my = token;
+  if (key) $('qHead').innerHTML = $('qButtons').innerHTML = $('qText').innerHTML = '';
   const rating = mainRating();
   record = await loadRecord(rating ? rating + START_BONUS : DEFAULT_RATING);
-  if (my === token) drawMenu();
+  if (my !== token) return '';
+  const stage = key.match(/^etape-(\d+)$/)?.[1];
+  if (stage && +stage <= openStages()) {
+    startStage(+stage);
+    return t`Étape ${stage}`;
+  }
+  if (key === 'parcours') {
+    drawPath();
+    return t`Le parcours`;
+  }
+  if (key === 'jour') {
+    startProblem('', 'daily');
+    return t`Problème du jour`;
+  }
+  if (key === 'rates' && record.missed.length) {
+    startProblem('', 'replay');
+    return t`À refaire`;
+  }
+  if (key === 'suite' || nameOf(key)) {
+    startProblem(key === 'suite' ? '' : key);
+    return nameOf(key) || t`Problèmes`;
+  }
+  drawMenu();
+  return t`Problèmes`;
 }
 
-// ---------- Accueil de la rubrique ----------
+// ---------- Menu ----------
 
-const nameOf = (theme) => (THEMES[theme] || OPENING_THEMES[theme])?.name;
+const nameOf = (theme) => (THEMES[theme] || EXTRA_THEMES[theme] || OPENING_THEMES[theme])?.name;
+const ideaOf = (themes) => themes.map((theme) => (THEMES[theme] || EXTRA_THEMES[theme])?.idea).find(Boolean);
 
-function tilesOf(list) {
-  return Object.entries(list)
-    .map(([key, { name }]) => {
-      const [good, tried] = record.themes[key] || [0, 0];
-      return `
-        <button class="tile" data-theme="${key}">
-          <strong>${name}</strong>
-          <small>${tried ? t`${good} réussi${plural(good)} sur ${tried}` : t`À découvrir`}</small>
-        </button>`;
-    })
-    .join('');
+function themeTile(key) {
+  const [good, tried] = record.themes[key] || [0, 0];
+  return `
+    <button class="tile" data-go="problemes-${key}" data-theme="${key}">
+      <strong>${nameOf(key)}</strong>
+      <small>${tried ? t`${good} réussi${plural(good)} sur ${tried}` : t`À découvrir`}</small>
+    </button>`;
 }
 
-function drawMenu() {
+const familyHtml = ({ name, icon: symbol, themes }, i) => `
+  <details class="family"${i ? '' : ' open'}>
+    <summary><span class="badge">${icon(symbol)}</span><strong>${name}</strong><small>${t`${themes.length} thèmes`}</small></summary>
+    <div class="tiles">${themes.map(themeTile).join('')}</div>
+  </details>`;
+
+function hideBoard() {
   $('qChances').hidden = $('qBoard').hidden = $('qBar').hidden = $('qSteps').hidden = true;
   $('qHead').innerHTML = $('qButtons').innerHTML = '';
   $('qHead').hidden = $('qButtons').hidden = false;
-  const { rating, best, bestStreak, count, solved, history, missed } = record;
+}
+
+const isToday = (time) => new Date(time).toDateString() === new Date().toDateString();
+
+const tile = (go, symbol, title, text) => `
+  <button class="tile" data-go="${go}">
+    <span class="badge">${icon(symbol)}</span><strong>${title}</strong><small>${esc(text)}</small>
+  </button>`;
+
+function drawMenu() {
+  hideBoard();
+  const { rating, best, bestStreak, count, solved, history, missed, daily } = record;
+  const dailyText = !daily || !isToday(daily.time)
+    ? t`Le même toute la journée`
+    : daily.isSolved
+      ? t`Réussi, reviens demain`
+      : t`Raté, la solution t’attend`;
+  const steps = Object.keys(record.path || {}).length;
+  const openings = { name: t`Par ouverture`, icon: 'book', themes: Object.keys(OPENING_THEMES) };
   $('qText').innerHTML = `
-    <div class="hero">
+    ${subnav('problemes', 'problemes')}
+    <div class="hero plain">
       <span class="tag">${t`Ton score`}</span>
       <h2 class="score">${rating}</h2>
       <p>${count ? t`${solved} réussi${plural(solved)} sur ${count}. Record : ${best}. Meilleure série : ${bestStreak}.` : t`Il s’ajuste vite : après une quinzaine de problèmes, ils seront à ton niveau.`}</p>
-      <button class="big" data-theme="">${count ? t`Continuer` : t`Commencer`}</button>
+      <button class="big" data-go="problemes-suite">${count ? t`Continuer` : t`Commencer`}</button>
     </div>
-    ${missed.length ? `<button class="wide" style="margin-top:10px" data-replay>${t`Refaire mes problèmes ratés (${missed.length})`}</button>` : ''}
+    <div class="tiles four" style="margin-top:12px">
+      ${tile('problemes-jour', 'calendar', t`Problème du jour`, dailyText)}
+      ${tile('problemes-parcours', 'path', t`Le parcours`, t`${steps} étape${plural(steps)} sur ${STAGES}`)}
+      ${tile('eclair', 'bolt', t`Série éclair`, t`Trois minutes de tactique`)}
+      ${tile('eclair-survie', 'heart', t`Survie`, t`Sans pendule, une seule vie`)}
+    </div>
+    ${missed.length ? `<button class="wide" style="margin-top:10px" data-go="problemes-rates" data-replay>${t`Refaire mes problèmes ratés (${missed.length})`}</button>` : ''}
     <h2>${t`Choisir un thème`}</h2>
-    <div class="tiles">${tilesOf(THEMES)}</div>
-    <h2>${t`Par ouverture`}</h2>
-    <div class="tiles">${tilesOf(OPENING_THEMES)}</div>
+    ${[...THEME_FAMILIES, openings].map(familyHtml).join('')}
     ${history.length > 1 ? `<h2>${t`Ton évolution`}</h2>${lineChart(history, { label: t`Score aux problèmes`, id: 'problemes' })}` : ''}
     <p class="fine">${t`Problèmes : base publique de Lichess (CC0), tirés de vraies parties.`}</p>`;
+}
+
+// ---------- Le parcours : des étapes de plus en plus dures ----------
+
+const STAGES = 36;
+const STAGE_SIZE = 6;
+const ratingOf = (stage) => 450 + (stage - 1) * 45;
+
+/** Dernière étape ouverte : celles sous le score de l'utilisateur le sont d'office, inutile de refaire les bases. */
+function openStages() {
+  const done = Math.max(0, ...Object.keys(record.path || {}).map(Number));
+  const own = Math.floor((record.rating - 200 - ratingOf(1)) / 45) + 1;
+  return Math.min(STAGES, Math.max(1, done + 1, own));
+}
+
+function drawPath() {
+  hideBoard();
+  const { path = {} } = record;
+  const last = openStages();
+  const cells = Array.from({ length: STAGES }, (_, i) => {
+    const stage = i + 1;
+    const stars = path[stage];
+    const state = stars ? ' done' : stage === last ? ' now' : '';
+    return `
+      <button class="stage${state}" data-go="problemes-etape-${stage}"${stage > last ? ' disabled' : ''} aria-label="${t`Étape ${stage}`}">
+        <b>${stage}</b>${stars ? starsHtml(stars) : `<small>${ratingOf(stage)}</small>`}
+      </button>`;
+  });
+  $('qText').innerHTML = `
+    <p>${t`${STAGE_SIZE} problèmes par étape, de plus en plus durs. Sans faute : trois étoiles.`}</p>
+    <div class="stages">${cells.join('')}</div>`;
+  $('qButtons').innerHTML = `<button class="main big" data-go="problemes-etape-${last}">${t`Jouer l’étape ${last}`}</button>`;
+  $('qText').querySelector('.now')?.scrollIntoView({ block: 'center' });
+}
+
+let stage = null; // { number, done, wrong }
+
+function startStage(number) {
+  stage = { number, done: 0, wrong: 0 };
+  startProblem('', 'stage');
+}
+
+const starsOf = (wrong) => (wrong > 2 ? 1 : 3 - Math.min(2, wrong));
+
+function endStage() {
+  const { number, wrong } = stage;
+  const stars = starsOf(wrong);
+  recordStage(number, stars);
+  stage = null;
+  token++;
+  run = null;
+  hideBoard();
+  react(stars === 3 ? 'perfect' : 'good');
+  $('qText').innerHTML = `
+    <div class="hero plain" style="text-align:center">
+      <span class="tag">${t`Étape ${number}`}</span>
+      <h2 style="font-size:44px">${starsHtml(stars)}</h2>
+      <p>${stars === 3 ? t`Sans faute : trois étoiles !` : t`${wrong} faute${plural(wrong)}. Refais-la quand tu veux pour les trois étoiles.`}</p>
+    </div>`;
+  $('qButtons').innerHTML =
+    dockButton('path', t`Le parcours`) +
+    dockButton('stageAgain', t`Recommencer`) +
+    (number < STAGES ? dockButton('stageNext', t`Étape suivante`, 'main') : '');
+  $('qButtons').dataset.stage = number;
 }
 
 // ---------- Déroulement ----------
@@ -102,20 +230,24 @@ async function unfinished(theme) {
   return findProblem(current).catch(() => null);
 }
 
-async function startProblem(theme, isReplay = false) {
+/** @param {''|'replay'|'daily'|'stage'} [kind] problème raté à refaire, problème du jour, ou étape du parcours */
+async function startProblem(theme, kind = '') {
   const my = ++token;
+  const isDaily = kind === 'daily';
+  // Déjà fait aujourd'hui : on peut le revoir, sans que le score bouge.
+  const isReplay = kind === 'replay' || (isDaily && Boolean(record.daily && isToday(record.daily.time)));
   let problem;
   try {
     const { advice } = await insights();
-    problem = isReplay
-      ? record.missed.length && (await findProblem(record.missed.at(-1)))
-      : (await unfinished(theme)) ||
-        (await pickProblem({
-          rating: record.rating,
-          seen: new Set([...record.seen, ...(await seenProblems())]),
-          theme,
-          weakness: advice,
-        }));
+    const seen = new Set([...record.seen, ...(await seenProblems())]);
+    if (isDaily) problem = isReplay ? await findProblem(record.daily) : await dailyProblem(record.rating);
+    else if (isReplay) problem = record.missed.length && (await findProblem(record.missed.at(-1)));
+    else if (kind === 'stage') problem = await pickProblem({ rating: ratingOf(stage.number) + 8 * stage.done, seen });
+    else {
+      problem =
+        (await unfinished(theme)) ||
+        (await pickProblem({ rating: record.rating, seen, theme, weakness: advice }));
+    }
   } catch {
     if (my === token) say(t`Il me faut Internet pour charger d’autres problèmes de ce type.`);
     return;
@@ -123,16 +255,17 @@ async function startProblem(theme, isReplay = false) {
   if (my !== token) return;
   if (!problem) {
     drawMenu();
-    if (!isReplay) say(t`Tu as fait tous les problèmes de ce thème !`);
+    if (!kind) say(t`Tu as fait tous les problèmes de ce thème !`);
     return;
   }
   free.close();
   input.reset();
-  if (!isReplay) keepCurrent(problem, theme);
+  if (!kind) keepCurrent(problem, theme);
   const chess = new Chess(problem.fen);
   run = {
     problem,
     theme,
+    kind,
     isReplay,
     chess,
     side: chess.turn() === 'w' ? 'b' : 'w',
@@ -173,6 +306,11 @@ function settle(isSolved) {
   run.isSettled = true;
   const { problem, isHelped, isReplay } = run;
   run.change = recordProblem(problem, { isSolved, isHelped, isReplay });
+  if (run.kind === 'daily' && !isReplay) recordDaily(problem, isSolved);
+  if (run.kind === 'stage') {
+    stage.done++;
+    stage.wrong += Number(!isSolved || isHelped);
+  }
 }
 
 async function tryMove(move) {
@@ -257,7 +395,7 @@ function openWhy() {
     fen: chess.fen(),
     moves: problem.moves.slice(1),
     tried,
-    idea: problem.themes.map((theme) => THEMES[theme]?.idea).find(Boolean),
+    idea: ideaOf(problem.themes),
     analyse: analysisOf,
     onChange: () => run === my && draw(),
   });
@@ -335,15 +473,28 @@ function explore() {
   return free.open({ fen: problem.fen, side, moves, index });
 }
 
-const button = (action, text, className = '') =>
-  `<button data-act="${action}" class="${className}">${text}</button>`;
+const button = dockButton;
+
+const nextText = () =>
+  run.kind === 'stage' && stage.done >= STAGE_SIZE
+    ? t`Voir mes étoiles`
+    : run.kind === 'daily'
+      ? t`D’autres problèmes`
+      : t`Problème suivant`;
+
+function goNext() {
+  const { kind, theme } = run;
+  if (kind === 'stage' && stage.done >= STAGE_SIZE) endStage();
+  else if (kind === 'daily') location.hash = 'problemes-suite';
+  else startProblem(theme, kind);
+}
 
 function buttonsFor(length) {
   const { mode, back, why } = run;
   if (why) {
     drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast, text: why.step.text });
     return mode === 'done'
-      ? button('whyClose', t`Fermer`) + button('next', t`Problème suivant`, 'main')
+      ? button('whyClose', t`Fermer`) + button('next', nextText(), 'main')
       : button('whyClose', t`Fermer l’explication`, 'wide');
   }
   const isBusy = mode === 'wait';
@@ -359,7 +510,7 @@ function buttonsFor(length) {
     return (
       button('why', t`Pourquoi ?`) +
       button('free', t`Essayer mes coups`) +
-      button('next', t`Problème suivant`, 'main wide')
+      button('next', nextText(), 'main')
     );
   if (back) return button('now', t`Revenir à la position`, 'wide');
   const solution = button('solution', t`Voir la solution`);
@@ -378,8 +529,13 @@ function drawBar() {
     isSettled && change
       ? `<span class="${change > 0 ? 'good' : 'bad'}">${sign}${Math.abs(change)}</span>`
       : '';
+  if (run.kind === 'stage') {
+    const dots = Array.from({ length: STAGE_SIZE }, (_, i) => `<i class="${i < stage.done ? 'on' : ''}"></i>`);
+    $('qBar').innerHTML = `<span class="levels wide">${dots.join('')}</span>${starsHtml(starsOf(stage.wrong))}`;
+    return;
+  }
   $('qBar').innerHTML = isReplay
-    ? `<strong>${t`À refaire`}</strong>`
+    ? `<strong>${run.kind === 'daily' ? t`Problème du jour` : t`À refaire`}</strong>`
     : `<strong>${record.rating} ${points}</strong><span>${t`Série : ${record.streak}`}</span>`;
 }
 
@@ -443,11 +599,6 @@ function draw() {
 }
 
 export function initProblemsView() {
-  $('qPanel').onclick = (event) => {
-    const { theme, replay } = event.target.closest('button')?.dataset || {};
-    if (theme !== undefined) startProblem(theme);
-    else if (replay !== undefined) startProblem('', true);
-  };
   const actions = {
     hint,
     retry,
@@ -456,7 +607,10 @@ export function initProblemsView() {
     why: openWhy,
     whyClose: closeWhy,
     whyNot: openWhyNot,
-    next: () => startProblem(run.theme, run.isReplay),
+    next: goNext,
+    path: () => (location.hash = 'problemes-parcours'),
+    stageAgain: () => startStage(+$('qButtons').dataset.stage),
+    stageNext: () => (location.hash = `problemes-etape-${+$('qButtons').dataset.stage + 1}`),
     free: () => {
       explore();
       draw();

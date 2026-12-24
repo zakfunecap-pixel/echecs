@@ -19,8 +19,8 @@ export const PUZZLES_URL = 'data/exercices.json';
 export const PROBLEMS_URL = 'data/problemes/';
 
 /** Réserves du mode hors ligne : mêmes noms dans sw.js. En changer quand les fichiers changent. */
-export const PROBLEMS_CACHE = 'problemes-1';
-export const ENGINE_CACHE = 'moteur-18';
+export const PROBLEMS_CACHE = 'v2-problemes-2';
+export const ENGINE_CACHE = 'v2-moteur-18';
 export const ENGINE_FILE = 'vendor/stockfish/stockfish.wasm';
 
 /** Nom des ouvertures, position par position. */
@@ -61,8 +61,6 @@ export const RIVALS = { count: 4, minimumGames: 3, keptGames: 60, analysedDuels:
 /** Bilan des erreurs : nombre de parties de blitz prises en compte, et minimum pour donner un conseil. */
 export const STATS = { window: 200, minimum: 30 };
 
-/** ms entre deux coups quand ils se déroulent tout seuls : le temps de suivre des yeux. */
+/** ms entre deux coups quand ils se déroulent tout seuls, à vitesse normale : voir data/speed.js. */
 export const PACE = 1400;
 
-/** Le même temps, allongé quand un texte à lire accompagne le coup. */
-export const readingTime = (text) => Math.min(4500, Math.max(PACE, 40 * text.length));

@@ -11,6 +11,8 @@ const KEPT_MISSED = 60;
  *   themes: { <thème>: [réussis, tentés] }
  *   missed: [{ id, pack }]       à refaire, les plus récents d'abord
  *   seen: [identifiants]
+ *   daily: { id, pack, isSolved, time }   dernier problème du jour
+ *   path: { <étape>: étoiles }   parcours
  *   current: { id, pack, theme } problème commencé, pas encore répondu }
  */
 let record = null;
@@ -31,6 +33,18 @@ export async function loadRecord(startRating) {
   return record;
 }
 
+/** Problème du jour, une fois répondu. */
+export function recordDaily({ id, pack }, isSolved, now = Date.now()) {
+  record.daily = { id, pack, isSolved, time: now };
+  save();
+}
+
+/** Étape du parcours finie : le meilleur résultat reste. */
+export function recordStage(number, stars) {
+  record.path = { ...record.path, [number]: Math.max(stars, record.path?.[number] || 0) };
+  save();
+}
+
 const save = () => storage.set('problemes', record);
 const isSameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
@@ -47,7 +61,7 @@ export function keepCurrent({ id, pack }, theme) {
  * @returns {number} points gagnés ou perdus
  */
 export function recordProblem(problem, { isSolved, isHelped, isReplay }, now = Date.now()) {
-  recordActivity(now);
+  recordActivity('probleme', isSolved && !isHelped ? 5 : 0, now);
   const { id, pack, rating: difficulty, themes } = problem;
   record.missed = record.missed.filter((item) => item.id !== id);
   if (record.current?.id === id) record.current = null;

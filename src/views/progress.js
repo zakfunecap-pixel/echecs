@@ -11,6 +11,9 @@ import { bestScore } from './rush.js';
 import { esc, formatDate, icon, plural } from '../dom.js';
 import { insights, recentGames } from '../insights.js';
 import { games } from '../state.js';
+import { flawsCard } from './home.js';
+import { subnav } from './subnav.js';
+import { levelRing } from './trophies.js';
 import { percentOf } from './winning.js';
 import { locale, percent, t } from '../i18n.js';
 
@@ -72,6 +75,7 @@ export async function drawProgress() {
       : '';
   const tile = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`;
   return `
+    ${subnav('parties', 'progres')}
     <h2>${t`Ton entraînement`}</h2>
     <div class="card">
       ${weekDots()}
@@ -86,12 +90,17 @@ export async function drawProgress() {
         ${tile(best, t`record éclair`)}
       </div>
     </div>
+    <button class="card levelcard" style="margin-top:10px" data-go="trophees">
+      ${levelRing(60)}
+      <span><strong>${t`Mes trophées`}</strong><br><small>${t`Ton niveau et tes médailles`}</small></span>
+      ${icon('next')}
+    </button>
+    ${flawsCard(stats)}
     <h2>${t`Ton classement`}</h2>
     ${curves.map(ratingBlock).join('') || `<p class="empty">${t`Il me faut des parties classées sur plusieurs jours.`}</p>`}
     <h2>${t`Tes erreurs`}</h2>
     ${errorsCard}
     <div class="group" style="margin-top:10px">
-      ${link('profil', 'person', t`Mon profil`, t`Les fautes qui se répètent, et quand tu joues mal`)}
       ${link('erreurs', 'target', t`Mes erreurs par type`, stats.advice ? `N° 1 : ${GROUP_NAME[stats.advice].toLowerCase()}` : t`Bilan en préparation`)}
       ${link('gagner', 'trophy', t`Gagner mes parties gagnées`, conversion?.total ? t`${percentOf(conversion)} % de tes avantages sont gagnés` : t`Les parties où tu étais devant`)}
       ${link('temps', 'clock', t`Mon temps`, t`Ce que ta pendule dit de tes erreurs`)}
@@ -99,7 +108,6 @@ export async function drawProgress() {
     <h2>${t`Ton jeu`}</h2>
     <div class="group">
       ${link('ouvertures', 'book', t`Mes ouvertures`, t`Tes résultats, ouverture par ouverture`)}
-      ${link('adversaires', 'people', t`Mes adversaires`, t`Leurs habitudes, et comment les battre`)}
     </div>`;
 }
 

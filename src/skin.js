@@ -1,52 +1,51 @@
-// Style de l'appli : « club » (échiquier vert et crème, fond clair) ou « recre » (bleu et jaune).
-// Le premier se pose par-dessus le second : il suffit de l'allumer ou de l'éteindre.
+// Apparence : clair, sombre ou comme le téléphone, et couleur de l'échiquier.
 //
-// Gardé dans localStorage : style  'club' ou 'recre'. index.html le lit aussi, avant le premier affichage.
-import { $ } from './dom.js';
+// Gardé dans data/local.js : look  'clair', 'sombre' ou 'auto' ; board  'vert', 'bois' ou 'bleu'.
+// index.html les lit aussi, avant le premier affichage. Les couleurs sont dans themes/v2/theme.css.
+import { readLocal, writeLocal } from './data/local.js';
 import { t } from './i18n.js';
 
-const SKINS = {
-  club: { name: t`Club (vert)`, bar: '#4a8233' },
-  recre: { name: t`Récré (bleu)`, bar: '#1273d6' },
+const CHOICES = {
+  look: { clair: t`Clair`, sombre: t`Sombre`, auto: t`Automatique` },
+  board: { vert: t`Vert`, bois: t`Bois`, bleu: t`Bleu` },
 };
+const NAME = { look: t`Fond`, board: t`Échiquier` };
 
-function savedSkin() {
-  try {
-    if (localStorage.getItem('style') === 'recre') return 'recre';
-  } catch {
-    // stockage refusé : style de départ
-  }
-  return 'club';
-}
-
-let skin = savedSkin();
+const saved = (what) => {
+  const value = readLocal(what);
+  return CHOICES[what][value] ? value : Object.keys(CHOICES[what])[0];
+};
+const chosen = { look: saved('look'), board: saved('board') };
 
 function apply() {
-  $('skin').media = skin === 'club' ? 'all' : 'not all';
-  for (const meta of document.querySelectorAll('[name=theme-color]')) meta.content = SKINS[skin].bar;
+  Object.assign(document.documentElement.dataset, chosen);
   for (const button of document.querySelectorAll('[data-skin]'))
-    button.setAttribute('aria-pressed', button.dataset.skin === skin);
+    button.setAttribute('aria-pressed', chosen[button.dataset.skin] === button.dataset.value);
 }
 
-/** Le réglage, pour l'accueil. */
-export const skinCard = () => `
-  <h2>${t`Style`}</h2>
-  <div class="seg" role="group" aria-label="${t`Style`}">${Object.entries(SKINS)
-    .map(([id, { name }]) => `<button data-skin="${id}" aria-pressed="${id === skin}">${name}</button>`)
-    .join('')}
-  </div>`;
+/** Les réglages, pour l'écran « Réglages ». */
+export const skinCard = () =>
+  Object.entries(CHOICES)
+    .map(
+      ([what, values]) => `
+        <h3>${NAME[what]}</h3>
+        <div class="seg" role="group" aria-label="${NAME[what]}">${Object.entries(values)
+          .map(
+            ([value, name]) =>
+              `<button data-skin="${what}" data-value="${value}" aria-pressed="${value === chosen[what]}">${name}</button>`,
+          )
+          .join('')}
+        </div>`,
+    )
+    .join('');
 
 export function initSkin() {
   apply();
   document.addEventListener('click', (event) => {
-    const wanted = event.target.closest('[data-skin]')?.dataset.skin;
-    if (!SKINS[wanted]) return;
-    skin = wanted;
-    try {
-      localStorage.setItem('style', skin);
-    } catch {
-      // stockage refusé : le choix tient jusqu'à la fermeture
-    }
+    const { skin, value } = event.target.closest('[data-skin]')?.dataset || {};
+    if (!CHOICES[skin]?.[value]) return;
+    chosen[skin] = value;
+    writeLocal(skin, value);
     apply();
   });
 }

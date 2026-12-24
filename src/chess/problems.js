@@ -77,6 +77,85 @@ export const THEMES = {
   endgame: { name: t`Finale`, groups: ['finale'] },
 };
 
+/**
+ * Thèmes trop rares pour les paquets par tranche : chacun a le sien, data/problemes/theme/<clé>.json, du plus
+ * facile au plus difficile, préparé par tools/select-themes.mjs. Mêmes clés que chez Lichess.
+ */
+export const EXTRA_THEMES = {
+  attraction: { name: t`Attirer le roi`, idea: t`C’est une attraction : tu forces une pièce à venir sur une mauvaise case.` },
+  clearance: { name: t`Faire de la place`, idea: t`Ta pièce s’écarte pour laisser passer une autre, plus dangereuse.` },
+  interference: { name: t`Couper la ligne`, idea: t`Ta pièce se met entre deux pièces adverses : elles ne se protègent plus.` },
+  intermezzo: { name: t`Coup intermédiaire`, idea: t`Avant de reprendre, un coup plus urgent change tout.` },
+  quietMove: { name: t`Coup calme`, idea: t`Ni prise ni échec : un coup calme, mais une menace imparable.` },
+  xRayAttack: { name: t`Rayon X`, idea: t`Ta pièce agit à travers une pièce adverse.` },
+  doubleCheck: { name: t`Double échec`, idea: t`Deux échecs à la fois : seul le roi peut bouger.` },
+  capturingDefender: { name: t`Prendre le gardien`, idea: t`Tu prends la pièce qui protégeait tout, et le reste tombe.` },
+  exposedKing: { name: t`Roi à découvert`, idea: t`Le roi n’a plus de pions devant lui : chaque échec compte.` },
+  attackingF2F7: { name: t`Attaque sur f2 et f7`, idea: t`La case à côté du roi n’est gardée que par lui : c’est le point faible du début.` },
+  queensideAttack: { name: t`Attaque côté dame` },
+  smotheredMate: { name: t`Mat étouffé`, idea: t`Le roi est enfermé par ses propres pièces : le cavalier suffit.` },
+  anastasiaMate: { name: t`Mat d’Anastasie`, idea: t`Le cavalier enferme le roi au bord, la tour donne le mat.` },
+  arabianMate: { name: t`Mat arabe`, idea: t`La tour et le cavalier, côte à côte, coincent le roi dans l’angle.` },
+  hookMate: { name: t`Mat en crochet`, idea: t`Tour, cavalier et pion se protègent en chaîne autour du roi.` },
+  bodenMate: { name: t`Mat de Boden`, idea: t`Les deux fous se croisent sur le roi.` },
+  operaMate: { name: t`Mat de l’opéra`, idea: t`La tour donne le mat au fond, protégée par le fou.` },
+  epauletteMate: { name: t`Mat des épaulettes`, idea: t`Les deux tours du roi lui bouchent ses propres sorties.` },
+  dovetailMate: { name: t`Mat en queue d’aronde`, idea: t`La dame colle au roi, et ses propres pièces bloquent les deux dernières cases.` },
+  mateIn4: { name: t`Mat en 4` },
+  underPromotion: { name: t`Promotion surprise`, idea: t`Une dame ne suffisait pas : il fallait une autre pièce.` },
+  advancedPawn: { name: t`Pion presque arrivé`, idea: t`Un pion à une ou deux cases du bout vaut souvent une pièce.` },
+  enPassant: { name: t`Prise en passant`, idea: t`Le pion adverse vient d’avancer de deux cases : tu peux le prendre au passage.` },
+  castling: { name: t`Le roque qui gagne`, idea: t`Le roque met le roi à l’abri et sort la tour : ici, il gagne.` },
+  zugzwang: { name: t`Obligé de jouer`, idea: t`Il voudrait passer son tour, mais chaque coup abîme sa position.` },
+  pawnEndgame: { name: t`Finale de pions` },
+  rookEndgame: { name: t`Finale de tours` },
+  queenEndgame: { name: t`Finale de dames` },
+  bishopEndgame: { name: t`Finale de fous` },
+  knightEndgame: { name: t`Finale de cavaliers` },
+  superGM: { name: t`Parties de champions` },
+  equality: { name: t`Sauver la partie`, idea: t`Tu étais moins bien : ce coup remet tout à égalité.` },
+};
+
+/** Tous les thèmes, par famille, pour le menu. */
+export const THEME_FAMILIES = [
+  {
+    key: 'tactique',
+    name: t`Gagner une pièce`,
+    icon: 'bolt',
+    themes: ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'trappedPiece', 'capturingDefender', 'xRayAttack'],
+  },
+  {
+    key: 'mat',
+    name: t`Faire mat`,
+    icon: 'crown',
+    themes: ['mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'backRankMate', 'smotheredMate', 'arabianMate', 'anastasiaMate', 'hookMate', 'bodenMate', 'operaMate', 'epauletteMate', 'dovetailMate'],
+  },
+  {
+    key: 'attaque',
+    name: t`Attaquer le roi`,
+    icon: 'target',
+    themes: ['kingsideAttack', 'queensideAttack', 'exposedKing', 'attackingF2F7', 'attraction', 'doubleCheck', 'sacrifice'],
+  },
+  {
+    key: 'malin',
+    name: t`Les coups malins`,
+    icon: 'bulb',
+    themes: ['quietMove', 'intermezzo', 'deflection', 'clearance', 'interference', 'enPassant', 'castling', 'underPromotion', 'superGM'],
+  },
+  {
+    key: 'defense',
+    name: t`Se défendre`,
+    icon: 'shield',
+    themes: ['defensiveMove', 'equality'],
+  },
+  {
+    key: 'finale',
+    name: t`Finales`,
+    icon: 'flag',
+    themes: ['endgame', 'pawnEndgame', 'rookEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'promotion', 'advancedPawn', 'zugzwang'],
+  },
+];
+
 /** Problèmes nés d'une ouverture. `tag` : nom chez Lichess ; `side` : camp de celui qui l'apprend. */
 export const OPENING_THEMES = {
   sicilienne: { name: t`Sicilienne`, tag: 'Sicilian_Defense', side: 'b' },
@@ -133,6 +212,15 @@ export async function reservePacks(rating) {
   return bandsAround(rating).flatMap((band, i) => packsOf(band).slice(0, i < NEAR_BANDS ? NEAR_PACKS : 1));
 }
 
+const NEAREST = 12; // parmi les plus proches du score, le choix se fait au hasard
+
+/** Problème d'un thème rare : le paquet du thème, au plus près du score. */
+async function pickExtra(theme, rating, seen, random) {
+  const left = (await loadPack(`theme/${theme}`)).filter(({ id }) => !seen.has(id));
+  left.sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating));
+  return left[Math.floor(random() * Math.min(NEAREST, left.length))] || null;
+}
+
 const isStored = async (pack) => Boolean(await globalThis.caches?.match(`${PROBLEMS_URL}${pack}.json`));
 
 /**
@@ -140,6 +228,7 @@ const isStored = async (pack) => Boolean(await globalThis.caches?.match(`${PROBL
  * @param {{rating: number, seen: Set<string>, theme?: string, weakness?: string}} options
  */
 export async function pickProblem({ rating, seen, theme = '', weakness = '' }, random = Math.random) {
+  if (EXTRA_THEMES[theme]) return pickExtra(theme, rating, seen, random);
   const wantsWeak = !theme && weakness && random() < WEAK_SHARE;
   const weakThemes = Object.keys(THEMES).filter((key) => THEMES[key].groups.includes(weakness));
   const fits = ({ id, themes }) =>
@@ -163,6 +252,23 @@ export async function pickProblem({ rating, seen, theme = '', weakness = '' }, r
   return null;
 }
 
+/** Problème du jour : le même toute la journée, un peu plus dur que le score, sans rien demander à un serveur. */
+export async function dailyProblem(rating, now = Date.now()) {
+  const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
+  packs ||= await read('index');
+  const band = bandsAround(rating + 100).find((candidate) => packs[candidate]);
+  const rows = await loadPack(`${band}/0`);
+  return rows[(day * 7919) % rows.length];
+}
+
+/** Positions de vraies parties, une par problème, du début du premier paquet des tranches faciles. */
+export async function samplePositions(count, random = Math.random) {
+  packs ||= await read('index');
+  const band = bandsAround(900).find((candidate) => packs[candidate]);
+  const rows = [...(await loadPack(`${band}/0`))];
+  return Array.from({ length: Math.min(count, rows.length) }, () => rows.splice(Math.floor(random() * rows.length), 1)[0].fen);
+}
+
 export async function findProblem({ id, pack }) {
   return (await loadPack(pack)).find((problem) => problem.id === id);
 }
@@ -175,10 +281,13 @@ export function toExercise({ id, fen, moves }) {
 }
 
 /** Problèmes de plus en plus durs, pour la série éclair, sans ceux déjà vus (`seen`). */
-export async function risingProblems(rating, count, seen = new Set(), random = Math.random) {
+export async function risingProblems(rating, count, seen = new Set(), { random = Math.random, themes = [''] } = {}) {
   const list = [];
   for (let i = 0; i < count; i++) {
-    const problem = await pickProblem({ rating: rating + i * 20, seen }, random);
+    const problem = await pickProblem(
+      { rating: rating + i * 20, seen, theme: themes[Math.floor((i * themes.length) / count)] },
+      random,
+    );
     if (!problem) break;
     seen.add(problem.id);
     list.push(problem);

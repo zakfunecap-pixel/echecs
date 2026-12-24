@@ -8,7 +8,7 @@ import { loadBook, openingAt } from '../chess/book.js';
 import { analyse } from '../chess/engine.js';
 import { describeMove, ideaOf, summarize } from '../chess/lines.js';
 import { saveAnalysis } from '../data/collection.js';
-import { $, esc, moveChip, OUTCOME, plural } from '../dom.js';
+import { $, dockButton, esc, moveChip, OUTCOME, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { percent, t } from '../i18n.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
@@ -338,7 +338,7 @@ function drawMode() {
 /** Boutons sous l'échiquier, au-dessus de l'explication. Le premier est mis en avant. */
 function drawActions(names) {
   $('acts').innerHTML = Object.entries(names)
-    .map(([act, name], i) => `<button data-act="${act}"${i ? '' : ' class="main"'}>${name}</button>`)
+    .map(([act, name], i) => dockButton(act, name, i ? '' : 'main'))
     .join('');
 }
 

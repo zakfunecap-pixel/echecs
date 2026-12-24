@@ -10,6 +10,7 @@ import { $, esc, gameRows, icon, plural, recordBar, recordOf, recordText } from 
 import { isInPeriod, periodSelect } from '../period.js';
 import { analyses, byDate, games, rivalGames, state } from '../state.js';
 import { capital, moveLabel } from '../chess/words.js';
+import { subnav } from './subnav.js';
 import { t } from '../i18n.js';
 
 const PAGE = 40;
@@ -46,6 +47,7 @@ export async function drawOpponents() {
   return {
     title: t`Mes adversaires`,
     html: `
+      ${subnav('parties', 'adversaires')}
       <div class="filters">
         ${periodSelect(all, filters.period)}
         <input id="search" type="search" placeholder="${t`Chercher un pseudo`}" aria-label="${t`Chercher un pseudo`}" value="${esc(filters.name)}" autocomplete="off" autocapitalize="off">

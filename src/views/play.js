@@ -10,6 +10,7 @@ import { search } from '../chess/engine.js';
 import { analysisOf } from '../chess/evaluations.js';
 import { positionKey } from '../chess/openings.js';
 import { adjust, EXERCISE_LEVEL, hintMove, levelFor, MAX_LEVEL, opponentMove } from '../chess/opponent.js';
+import { CHARACTERS, RULES } from '../chess/characters.js';
 import { mainRating } from '../chess/pace.js';
 import { saveTrainingGame } from '../data/collection.js';
 import { recordReview } from '../data/progress.js';
@@ -42,6 +43,7 @@ const FAMILIAR = 0.85; // part des premiers coups repris des vrais adversaires
  *   isHelped  un coup a été annulé ou un indice demandé
  *   previous  réglage d'avant la fin de partie, pour revenir en arrière si l'on annule le dernier coup
  *   saved     partie enregistrée, prête à être analysée
+ *   rival     personnage choisi, voir chess/characters.js, ou '' ; rule : sorte de partie, voir RULES
  *   clock     { base, w, b } : temps de départ et temps restants, en ms ; null sans pendule
  *   times     avec une pendule, temps restant (en secondes) de celui qui vient de jouer, coup par coup
  */
@@ -53,6 +55,8 @@ let arrow = null;
 let back = 0; // coups remontés avec ◀
 let revealed = ''; // position dont la menace a été demandée
 let minutes = 0; // pendule choisie pour la prochaine partie
+let rival = ''; // personnage choisi pour la prochaine partie, '' pour « À mon niveau »
+let rule = 'normale';
 let aside = null; // partie laissée en plan pour en commencer une autre, voir setAside
 
 /** Niveau équivalent au classement de l'utilisateur, ou null s'il est inconnu. */
@@ -82,6 +86,8 @@ function createTable({
   name = '',
   exercise = null,
   isHelped = false,
+  rival: character = '',
+  rule: kind = 'normale',
   clock = null,
   times = [],
   ucis = [],
@@ -92,7 +98,9 @@ function createTable({
     chess,
     start: fen,
     side,
-    level: chosen ?? (exercise ? EXERCISE_LEVEL : currentStrength().level),
+    level: chosen ?? CHARACTERS[character]?.level ?? (exercise ? EXERCISE_LEVEL : currentStrength().level),
+    rival: CHARACTERS[character] ? character : '',
+    rule: RULES[kind] ? kind : 'normale',
     book,
     name,
     exercise,
@@ -106,8 +114,8 @@ function createTable({
 }
 
 /** La partie en cours est-elle partie de cette même position, avec au moins un coup joué ? */
-async function isUnderWay({ fen, side }) {
-  const game = fen && (table ? unfinished() : await storage.get('jeu'));
+async function isUnderWay({ fen, side, rule: kind }) {
+  const game = fen && !kind && (table ? unfinished() : await storage.get('jeu'));
   return Boolean(game && game.fen === fen && game.side === side && game.ucis?.length);
 }
 
@@ -124,7 +132,7 @@ export async function startTraining(options) {
   clearHints();
   save();
   // Depuis une leçon ou une partie, le bouton retour doit y ramener.
-  location.hash = options.fen || options.book ? 'jouer-position' : 'jouer';
+  location.hash = (options.fen && !options.rule) || options.book ? 'jouer-position' : 'jouer';
   show();
   opponentTurn();
 }
@@ -153,6 +161,8 @@ function unfinished() {
   if (!table || table.result) return null;
   const { chess, start, side, level, book, name, exercise, isHelped, clock, times } = table;
   return {
+    rival: table.rival,
+    rule: table.rule,
     clock,
     times,
     fen: start,
@@ -166,7 +176,7 @@ function unfinished() {
   };
 }
 
-const computerName = () => t`Ordinateur (niveau ${table.level})`;
+const computerName = () => CHARACTERS[table.rival]?.name || t`Ordinateur (niveau ${table.level})`;
 
 const save = () => storage.set('jeu', unfinished());
 
@@ -307,7 +317,8 @@ async function opponentTurn() {
   try {
     const pause = new Promise((resolve) => setTimeout(resolve, thinkingTime()));
     const move =
-      bookMove() || (await familiarMove()) || fromUci(await opponentMove(chess.fen(), table.level));
+      bookMove() || (await familiarMove()) || 
+      fromUci(await opponentMove(chess.fen(), table.level, { style: CHARACTERS[table.rival]?.style }));
     await pause;
     if (my !== token) return;
     chess.move(move);
@@ -413,7 +424,7 @@ async function showHint() {
 // ---------- Fin de partie ----------
 
 /** Fins gardées sous forme de code, à dire dans la langue de l'appli. */
-const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat`, temps: t`temps écoulé` };
+const REASON = { mat: t`mat`, abandon: t`abandon`, pat: t`pat`, temps: t`temps écoulé`, promotion: t`pion arrivé au bout` };
 
 function drawReason(chess) {
   if (chess.isStalemate()) return 'pat';
@@ -425,7 +436,9 @@ function drawReason(chess) {
 function checkEnd() {
   const { chess, side, result } = table;
   if (result) return true;
-  if (chess.isCheckmate()) finish(chess.turn() === side ? 'loss' : 'win', 'mat');
+  const last = chess.history({ verbose: true }).at(-1);
+  if (table.rule === 'pions' && last?.promotion) finish(last.color === side ? 'win' : 'loss', 'promotion');
+  else if (chess.isCheckmate()) finish(chess.turn() === side ? 'loss' : 'win', 'mat');
   else if (chess.isGameOver()) finish('draw', drawReason(chess));
   return Boolean(table.result);
 }
@@ -455,7 +468,7 @@ function adjustLevel(outcome, reason) {
   const before = { ...currentStrength(), level: table.level };
   const counts =
     start === START_FEN && (['mat', 'temps'].includes(reason) || chess.history().length >= COUNTED_PLIES);
-  if (!before.auto || !counts) return '';
+  if (!before.auto || !counts || table.rival) return '';
   const after = adjust(before, outcome, isHelped);
   table.previous = before;
   setStrength(after);
@@ -490,6 +503,7 @@ function toGame(outcome, reason) {
   return {
     id: `ordi-${Date.now()}`,
     pgn: chess.pgn(),
+    rival: table.rival,
     url: '',
     end: Date.now(),
     side,
@@ -553,6 +567,11 @@ function show() {
   $('setup').hidden = Boolean(table);
   $('table').hidden = !table;
   $('sResume').hidden = $('pResume').hidden = !aside;
+  // Pendant une partie, le bas de l'écran est aux boutons du jeu ; « ‹ » ramène à l'accueil, la partie attend.
+  const isTab = location.hash === '#jouer';
+  $('tabs').hidden = Boolean(table) || !isTab;
+  $('back').hidden = !table && isTab;
+  $('settings').hidden = Boolean(table) || !isTab;
   if (!table) {
     drawHistory();
     drawSetup();
@@ -580,6 +599,23 @@ const stepper = (level) => `
 
 function drawSetup() {
   const { level, auto } = currentStrength();
+  const own = { name: t`À mon niveau`, face: '🎯', color: '#cfe6bd', text: t`Il s’adapte à toi` };
+  $('sWho').innerHTML = Object.entries({ '': own, ...CHARACTERS })
+    .map(([key, { name, face, color, text, level: strong }]) => {
+      const wins = [...trainingGames.values()].filter((game) => key && game.rival === key && game.outcome === 'win');
+      return `
+        <button data-rival="${key}" aria-pressed="${key === rival}">
+          <span class="face" style="background:${color}">${face}</span>
+          <strong>${name}</strong>
+          <small>${strong ? t`Niveau ${strong}` : text}${wins.length ? ' · ✓' : ''}</small>
+        </button>`;
+    })
+    .join('');
+  $('sMine').hidden = Boolean(rival);
+  $('sRule').innerHTML = Object.entries(RULES)
+    .map(([key, { name }]) => `<button data-rule="${key}" aria-pressed="${key === rule}">${name}</button>`)
+    .join('');
+  $('sRuleText').textContent = [rival && CHARACTERS[rival].text, RULES[rule].text].filter(Boolean).join(' ');
   $('sLevel').innerHTML = stepper(level);
   $('sAuto').setAttribute('aria-checked', auto);
   $('sClock').innerHTML = CLOCKS.map(
@@ -640,7 +676,7 @@ function draw() {
     fen,
     seconds: table.clock && table.clock[color] / 1000,
   });
-  $('pRival').innerHTML = seatHtml({ ...seat(computer), name: computerName(), isComputer: true });
+  $('pRival').innerHTML = seatHtml({ ...seat(computer), name: computerName(), isComputer: true, face: CHARACTERS[table.rival]?.face });
   $('pSelf').innerHTML = seatHtml({ ...seat(side), name: player() });
   drawClocks();
   drawBoard({
@@ -678,7 +714,7 @@ function draw() {
   $('pTry').disabled = !result && !isMyTurn();
   $('pAgain').hidden = !result || !table.exercise;
   $('pRematch').hidden = !result || Boolean(table.exercise);
-  $('pLevel').hidden = Boolean(table.exercise);
+  $('pLevel').hidden = Boolean(table.exercise || table.rival);
   $('pLevel').innerHTML = stepper(table.level);
 }
 
@@ -693,7 +729,7 @@ function resign() {
   const button = $('pResign');
   const reset = () => {
     delete button.dataset.sure;
-    button.textContent = t`Abandonner`;
+    button.lastElementChild.textContent = t`Abandonner`;
   };
   if (button.dataset.sure) {
     reset();
@@ -701,8 +737,14 @@ function resign() {
     return;
   }
   button.dataset.sure = 'oui';
-  button.textContent = t`Confirmer l'abandon`;
+  button.lastElementChild.textContent = t`Confirmer l'abandon`;
   setTimeout(reset, 4000);
+}
+
+/** Ce qu'une sorte de partie change au départ. */
+function startOf(kind, side) {
+  const { start, name } = RULES[kind];
+  return start ? { fen: start(side), rule: kind, name } : {};
 }
 
 export async function initPlayView() {
@@ -722,7 +764,17 @@ export async function initPlayView() {
     const side = ['w', 'b', Math.random() < 0.5 ? 'w' : 'b'][
       +$('sSide').querySelector('[aria-pressed=true]').dataset.i
     ];
-    startTraining({ side, clock: freshClock(minutes * 60_000) });
+    startTraining({ side, rival, ...startOf(rule, side), clock: freshClock(minutes * 60_000) });
+  };
+  $('sWho').onclick = $('sRule').onclick = (event) => {
+    const { rival: chosen, rule: kind } = event.target.closest('button')?.dataset || {};
+    if (chosen === undefined && !kind) return;
+    rival = chosen ?? rival;
+    rule = kind || rule;
+    storage.set('adversaire', { rival, rule });
+    const { scrollLeft } = $('sWho');
+    drawSetup();
+    $('sWho').scrollLeft = scrollLeft;
   };
   $('sClock').onclick = (event) => {
     const { minutes: chosen } = event.target.closest('button')?.dataset || {};
@@ -767,12 +819,15 @@ export async function initPlayView() {
   // Une revanche se joue avec l'autre couleur, sauf si l'on travaille une ouverture ou une position.
   $('pRematch').onclick = () => {
     const { start, side, name, book, clock } = table;
-    const isPlain = start === START_FEN && !book;
+    const { rival: character, rule: kind } = table;
+    const isPlain = (start === START_FEN && !book) || kind !== 'normale';
+    const next = side === 'w' ? 'b' : 'w';
     startTraining({
-      ...(start !== START_FEN && { fen: start }),
+      rival: character,
+      ...(kind === 'normale' ? start !== START_FEN && { fen: start } : startOf(kind, next)),
       ...(book && { book }),
-      side: isPlain ? (side === 'w' ? 'b' : 'w') : side,
-      name,
+      side: isPlain ? next : side,
+      ...(kind === 'normale' && { name }),
       clock: freshClock(clock?.base),
     });
   };
@@ -787,6 +842,9 @@ export async function initPlayView() {
   };
 
   minutes = (await storage.get('pendule')) || 0;
+  const chosen = (await storage.get('adversaire')) || {};
+  if (CHARACTERS[chosen.rival]) rival = chosen.rival;
+  if (RULES[chosen.rule]) rule = chosen.rule;
   strength = (await storage.get('force')) || null;
   drawSetup();
 }

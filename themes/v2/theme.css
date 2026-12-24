@@ -1,0 +1,405 @@
+/* Apparence de la version 2 : clair et vert, ou sombre. style.css porte la mise en page, ce fichier les couleurs,
+   la police et le relief des boutons.
+   Choix de l'utilisateur, posés sur <html> par src/skin.js : data-look (clair, sombre, ou celui du téléphone) et
+   data-board (vert, bois, bleu). */
+@font-face {
+  font-family: Nunito;
+  src: url(nunito.woff2) format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+/* ---------- Couleurs ---------- */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f1f1ee, #211f1c);
+  --card: light-dark(#fff, #2d2a27);
+  --ink: light-dark(#2b2926, #f3f1ec);
+  --mut: light-dark(#66625b, #b9b4aa);
+  --line: light-dark(#dcdad4, #45413c);
+  --soft: light-dark(#e4e2dc, #3a3632);
+  --brand: light-dark(#4a8233, #578f3e);
+  --brand-ink: light-dark(#3b6d27, #a3d583);
+  --brand-soft: light-dark(#e0eed6, #33432a);
+  --deep: light-dark(#35611f, #365c25);
+  --good: light-dark(#2f7a2a, #8fd17c);
+  --mid: light-dark(#935700, #f1b35c);
+  --bad: light-dark(#c5352b, #ff938a);
+  --danger: light-dark(#6d28d9, #c9a5ff);
+  --danger-soft: light-dark(#efe5ff, #3b2a57);
+  --track-line: light-dark(#2b2926, #8f897f);
+  --star: light-dark(#d98c00, #ffc92e);
+  --sun: #f1c75b;
+  --sun-ink: #262421;
+  --radius: 14px;
+  --shade: 0 1px 2px light-dark(#0000001f, #0006);
+}
+:root[data-look='clair'] {
+  color-scheme: light;
+}
+:root[data-look='sombre'] {
+  color-scheme: dark;
+}
+:root,
+[data-board='vert'] {
+  --square-light: #ebebd3;
+  --square-dark: #769656;
+  --on-light: #5f7d42;
+  --on-dark: #ebebd3;
+  --mark: #f3ec5a;
+}
+[data-board='bois'] {
+  --square-light: #f0d9b5;
+  --square-dark: #b58863;
+  --on-light: #8a5f3c;
+  --on-dark: #f6e4c8;
+  --mark: #f2d94e;
+}
+[data-board='bleu'] {
+  --square-light: #e6edf5;
+  --square-dark: #6f94bd;
+  --on-light: #4d709a;
+  --on-dark: #f1f6fb;
+  --mark: #ffe15a;
+}
+
+/* ---------- Police ---------- */
+body {
+  font-family:
+    Nunito,
+    ui-rounded,
+    -apple-system,
+    system-ui,
+    sans-serif;
+  font-weight: 600;
+}
+h1,
+h2,
+h3,
+strong,
+b {
+  font-weight: 900;
+}
+.row strong {
+  font-weight: 800;
+}
+h2 {
+  font-size: 21px;
+}
+
+/* ---------- Haut et bas de l'écran ---------- */
+#top {
+  background: var(--brand);
+  border: 0;
+  color: #fff;
+}
+#top .ico {
+  color: #fff;
+}
+#top .ico:active {
+  background: var(--deep);
+}
+.bottom {
+  border-top: 1px solid var(--line);
+}
+#tabs button {
+  font-weight: 800;
+}
+#tabs svg {
+  width: 48px;
+  height: 30px;
+  padding: 3px 0;
+  border-radius: 15px;
+}
+#tabs [aria-current='page'] {
+  color: var(--ink);
+}
+#tabs [aria-current='page'] svg {
+  background: var(--brand);
+  color: #fff;
+}
+#joke {
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+
+/* ---------- Boutons : ils s'enfoncent quand on appuie ---------- */
+button {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-weight: 800;
+}
+.main,
+.big,
+.wide,
+.two button,
+.movebar button,
+.jumps button,
+.tools > button,
+.stepper button,
+.shortcuts button {
+  box-shadow: 0 3px 0 var(--line);
+}
+button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line);
+}
+.main,
+.main:active:not(:disabled) {
+  border-color: transparent;
+  box-shadow: 0 3px 0 var(--deep);
+}
+.main:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--deep);
+}
+.ico,
+.row,
+.seg button,
+.who button,
+#tabs button,
+.dock button,
+#moves button,
+#missing {
+  box-shadow: none;
+  border-width: 0;
+}
+.seg,
+.note {
+  border-radius: 12px;
+}
+.seg button {
+  border-radius: 10px;
+}
+.seg [aria-pressed='true'],
+.seg [aria-pressed='true']:active,
+.seg [aria-current='page'] {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: none;
+}
+select,
+input,
+textarea {
+  border-radius: 12px;
+  font-weight: 700;
+}
+.stepper button {
+  font-size: 28px;
+  color: var(--brand-ink);
+}
+
+/* ---------- Cartes ---------- */
+.card,
+.group,
+.tile,
+.switch {
+  border-color: transparent;
+  box-shadow: var(--shade);
+}
+.hero {
+  overflow: hidden;
+  padding-top: 0;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shade);
+  color: var(--ink);
+}
+.hero::before {
+  content: '';
+  display: block;
+  height: 118px;
+  margin: 0 calc(-1 * var(--gap)) 16px;
+  background: url(hero.svg) center bottom / cover;
+}
+.hero p {
+  color: var(--mut);
+}
+.hero .tag,
+.cta .tag {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.hero button,
+.hero button:active:not(:disabled) {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--deep);
+}
+.cta {
+  background: light-dark(#e9efd9, #323d29);
+}
+.ring circle {
+  stroke: var(--soft);
+  stroke-width: 9;
+}
+.ring .on {
+  stroke: #8cc45c;
+  stroke-linecap: round;
+}
+.ring text {
+  fill: var(--ink);
+  font-weight: 900;
+}
+.week .on,
+.hero .week .on {
+  background: #8cc45c;
+  color: #1f2a14;
+}
+.hero .week span:not(.on) {
+  background: var(--soft);
+  color: var(--mut);
+}
+
+/* Chaque rubrique a sa couleur */
+.badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--c, #4a8233);
+}
+.badge .i,
+.row .badge .i {
+  width: 27px;
+  height: 27px;
+  stroke-width: 2.3;
+  color: #fff;
+}
+.tile:nth-child(5n + 1),
+.row:nth-child(5n + 1) {
+  --c: #4a8233;
+}
+.tile:nth-child(5n + 2),
+.row:nth-child(5n + 2) {
+  --c: #d0452d;
+}
+.tile:nth-child(5n + 3),
+.row:nth-child(5n + 3) {
+  --c: #7b4fe0;
+}
+.tile:nth-child(5n + 4),
+.row:nth-child(5n + 4) {
+  --c: #0b7f7a;
+}
+.tile:nth-child(5n + 5),
+.row:nth-child(5n + 5) {
+  --c: #c2267f;
+}
+.tiles.lead > :first-child {
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  column-gap: 12px;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--deep);
+}
+.tiles.lead > :first-child .badge {
+  grid-row: span 2;
+  width: 58px;
+  height: 58px;
+  margin: 0;
+  background: var(--sun);
+}
+.tiles.lead > :first-child .badge .i {
+  width: 34px;
+  height: 34px;
+  color: var(--sun-ink);
+}
+.tiles.lead > :first-child strong {
+  align-self: end;
+  font-size: 19px;
+}
+.tiles.lead > :first-child small {
+  align-self: start;
+  color: #eef7e4;
+}
+.meter {
+  height: 10px;
+  border-radius: 5px;
+}
+.meter i {
+  border-radius: 5px;
+  background: light-dark(#5fa844, #8cc45c);
+}
+#xProgress {
+  height: 6px;
+}
+.levels i {
+  width: 16px;
+  height: 9px;
+}
+.res {
+  border-radius: 9px;
+  font-weight: 900;
+}
+.res.win {
+  background: light-dark(#d5efcb, #2c4a24);
+}
+.res.loss {
+  background: light-dark(#ffdcd8, #5a2b27);
+}
+.nums b,
+.figure b,
+#qBar strong {
+  font-weight: 900;
+  color: var(--brand-ink);
+}
+.card .nums > div {
+  border-radius: 12px;
+}
+.chart polyline {
+  stroke-width: 4;
+}
+.chart circle {
+  fill: var(--sun);
+  stroke: var(--brand-ink);
+  stroke-width: 3;
+}
+.switch[aria-checked='true'] i {
+  background: var(--brand);
+}
+.dialog > * {
+  border-radius: 20px 20px 0 0;
+}
+/* Liste des erreurs d'une partie : du texte à lire, pas des boutons d'action */
+#errs button:not(.main, .big) {
+  text-align: start;
+  font-weight: 600;
+}
+
+/* ---------- Échiquier, d'un bord à l'autre ---------- */
+.split .bd {
+  overflow: hidden;
+}
+.mini {
+  border-radius: 6px;
+}
+.bd em {
+  color: var(--on-light);
+}
+.bd .d em {
+  color: var(--on-dark);
+}
+.bd .hl::before {
+  opacity: 0.6;
+}
+.chip svg {
+  background: var(--square-dark);
+}
+.chances .track {
+  border-radius: 8px;
+  background: #1f1d1a;
+}
+.chances i:first-child:not(.mute) {
+  color: #262421;
+}
+.chances .track::after {
+  background: #d9641e;
+}
+.tools [data-act='bestMove'] {
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+.seat time.run {
+  background: light-dark(#262421, #f3f1ec);
+  color: light-dark(#fff, #262421);
+}
