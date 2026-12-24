@@ -134,6 +134,7 @@ export async function startTraining(options) {
   // Depuis une leçon ou une partie, le bouton retour doit y ramener.
   location.hash = (options.fen && !options.rule) || options.book ? 'jouer-position' : 'jouer';
   show();
+  scrollTo(0, 0); // on a pu descendre dans les réglages
   opponentTurn();
 }
 
@@ -579,6 +580,9 @@ function show() {
   $('tabs').hidden = Boolean(table) || !isTab;
   $('back').hidden = !table && isTab;
   $('settings').hidden = Boolean(table) || !isTab;
+  // Une sorte de partie se lit dans le titre : une ligne de moins au-dessus de l'échiquier.
+  if (table && table.rule !== 'normale') $('title').textContent = table.name;
+  else if (isTab) $('title').textContent = t`Jouer`;
   if (!table) {
     drawHistory();
     drawSetup();
@@ -624,7 +628,8 @@ function drawSetup() {
   $('sRule').innerHTML = Object.entries(RULES)
     .map(([key, { name }]) => `<button data-rule="${key}" aria-pressed="${key === rule}">${name}</button>`)
     .join('');
-  $('sRuleText').textContent = [rival && CHARACTERS[rival].text, RULES[rule].text].filter(Boolean).join(' ');
+  $('sWhoText').textContent = CHARACTERS[rival]?.text || '';
+  $('sRuleText').textContent = RULES[rule].text;
   $('sLevel').innerHTML = stepper(level);
   $('sAuto').setAttribute('aria-checked', auto);
   $('sClock').innerHTML = CLOCKS.map(
@@ -659,7 +664,7 @@ function statusText() {
 
 function draw() {
   if (!table || state.view !== 'play') return;
-  const { chess, side, name, result, saved } = table;
+  const { chess, side, name, rule, result, saved } = table;
   const history = chess.history({ verbose: true });
   const last = history[history.length - back - 1];
   const fen = back ? history[history.length - back].before : chess.fen();
@@ -713,7 +718,8 @@ function draw() {
   $('pNote').textContent = note;
   $('pNote').hidden = !note;
   $('pInfo').textContent = name;
-  $('pInfo').hidden = !name;
+  $('pInfo').hidden = !name || rule !== 'normale';
+
   $('pMoves').innerHTML = history
     .map((move, i) => {
       const number = move.before.split(' ')[5];

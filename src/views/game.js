@@ -36,6 +36,7 @@ import {
   turnIn,
 } from './explorer.js';
 import { startTraining } from './play.js';
+import { CHARACTERS } from '../chess/characters.js';
 import { seatHtml } from './seats.js';
 import { KIND, moveLabel, spoken } from '../chess/words.js';
 
@@ -424,6 +425,7 @@ function drawPlayers() {
       name,
       rating,
       isComputer,
+      face: isComputer ? CHARACTERS[game.rival]?.face : '',
       start: fenAt(0),
       fen: shownFen(),
       seconds: clockOf(color),

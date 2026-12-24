@@ -214,10 +214,12 @@ textarea {
 .hero.plain::before {
   height: 84px;
 }
-#arcade .hero.plain {
+#arcade .hero.plain,
+#practice .hero.plain {
   padding-top: 20px;
 }
-#arcade .hero.plain::before {
+#arcade .hero.plain::before,
+#practice .hero.plain::before {
   display: none;
 }
 .hero p {

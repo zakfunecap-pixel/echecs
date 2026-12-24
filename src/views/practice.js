@@ -11,7 +11,7 @@ import { createSession } from '../chess/session.js';
 import { forgetSession, resumeSession, saveSession } from '../data/savedSession.js';
 import { isDone, recordReview, reviewOf } from '../data/progress.js';
 import { addPoint, SKILL_NAME, starsHtml } from '../data/skills.js';
-import { $, dockButton, esc, plural } from '../dom.js';
+import { $, dockButton, esc, icon, plural } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { drawSteps, initSteps, stepTo } from '../steps.js';
 import { analysisOf, knownAnalysis } from '../chess/evaluations.js';
@@ -77,6 +77,7 @@ export async function openPractice(source, redo = false) {
     $('xHead').innerHTML = `<h2>${t`Rien à travailler ici`}</h2>`;
     $('xText').innerHTML = `
       <p>${t`Il faut d'abord des parties analysées, ou une connexion pour charger les exercices.`}</p>`;
+    $('xButtons').innerHTML = button('problems', t`Faire des problèmes`, 'main');
     return created?.title || t`Entraînement`;
   }
   session = { index: 0, right: 0, saved: [], ...created, name: created.title, source };
@@ -190,6 +191,7 @@ function goToItem(index) {
   free.close();
   input.reset();
   session.index = index;
+  scrollTo(0, 0); // on a pu descendre lire l'explication du précédent
   if (saved[index]?.isDone && saved[index].chess) {
     Object.assign(session, saved[index], { mode: 'done', back: 0, why: null });
     draw();
@@ -945,18 +947,30 @@ function draw() {
     mode === 'done' && session.star
       ? `<p class="note won">${starsHtml(session.star)} ${t`Nouvelle étoile : ${SKILL_NAME[item().skill]}`}</p>`
       : '';
+  $('xBar').hidden = $('xBoard').hidden = $('xSteps').hidden = mode === 'end';
+  $('xButtons').innerHTML = buttonsFor().join('');
+  if (mode === 'end') {
+    // La séance est finie : le résultat seul, sans l'échiquier du dernier exercice.
+    $('xHead').innerHTML = `
+      <div class="hero plain">
+        <span class="badge big">${icon(session.right === items.length ? 'trophy' : 'check')}</span>
+        <small>${t`Séance terminée`}</small>
+        <h2>${esc(title)}</h2>
+        <p>${esc(text)}</p>
+      </div>`;
+    $('xText').innerHTML = '';
+    return;
+  }
   $('xHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>${won}`;
   $('xText').innerHTML = `
     ${radarHtml(radar, draw)}
     <p>${esc(text)}</p>
     ${arrowLegend(radar.arrows)}
-    <small>${mode === 'end' ? t`Séance terminée` : t`Tu as les ${sideOf(item()) === 'w' ? t`blancs` : t`noirs`}.`}</small>
-    ${session.isResumed && !doneNow() && mode !== 'end' ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
+    <small>${t`Tu as les ${sideOf(item()) === 'w' ? t`blancs` : t`noirs`}.`}</small>
+    ${session.isResumed && !doneNow() ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
     ${session.back ? '' : reasonText()}
     ${/spot|play|retry|done/.test(mode) && !pastMoves().length ? `<p class="hint">${t`L’exercice commence sur cette position : il n’y a pas de coup avant.`}</p>` : ''}`;
-  $('xBar').hidden = $('xSteps').hidden = mode === 'end';
   drawSteps($('xSteps'), stepsState());
-  $('xButtons').innerHTML = buttonsFor().join('');
 }
 
 /** « ‹ Exercice » et « Exercice › », sous les flèches des coups. */

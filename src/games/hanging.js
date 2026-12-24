@@ -64,6 +64,7 @@ function pickPosition(list, used) {
 export default {
   id: 'prise',
   icon: 'hunt',
+  isTimed: true,
   name: t`Pièces en prise`,
   short: t`Repère ce qui est gratuit, dans tes parties`,
   rule: t`Touche toutes les pièces qu’on peut prendre et gagner, blanches ou noires, sauf les pions. Tu as une minute. Une erreur coûte 3 secondes.`,
@@ -81,7 +82,7 @@ export default {
       ctx.draw({ fen: position.fen, flip: position.flip, arrows, marked: [...found] });
     const next = () => {
       position = list.length > 4 ? pickPosition(list, used) : nextExtra();
-      if (!position) return ctx.finish(score);
+      if (!position) return ctx.finish(score, '', `<p>${t`Bonnes réponses`}</p>`);
       found = new Set();
       isLocked = false;
       draw();
@@ -102,7 +103,7 @@ export default {
         t`Touche-la, blanche ou noire.`,
       );
     };
-    ctx.clock(SECONDS, () => ctx.finish(score));
+    ctx.clock(SECONDS, () => ctx.finish(score, '', `<p>${t`Bonnes réponses`}</p>`));
     ctx.score(0);
     next();
     return {

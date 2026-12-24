@@ -176,7 +176,7 @@ async function finish() {
     <div class="hero">
       <span class="tag">${isRecord ? t`Nouveau record !` : t`Record : ${previous.best}`}</span>
       <h2>${t`${score} tactique${plural(score)} trouvée${plural(score)}`}</h2>
-      <p>${recent.length ? t`Tes dernières séries : ${recent.join(', ')}.` : t`Reviens demain et bats ce score.`}</p>
+      <p>${recent.length ? t`Tes dernières séries : ${recent.join(', ')}.` : t`À toi de battre ce score.`}</p>
       <button class="big" data-act="start">${t`Recommencer`}</button>
     </div>
     ${missed.length ? `<h2>${t`À revoir`}</h2>` : ''}

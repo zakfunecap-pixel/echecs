@@ -9,6 +9,7 @@ const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1';
 export default {
   id: 'cases',
   icon: 'grid',
+  isTimed: true,
   name: t`Les cases`,
   short: t`Apprends le nom des cases en jouant`,
   rule: t`Une case s’affiche en grand, comme « e4 » : la lettre donne la colonne, le chiffre la rangée. Touche-la. Trente secondes. À partir de dix, les repères disparaissent.`,
@@ -27,7 +28,7 @@ export default {
         flip ? t`Tu regardes du côté des noirs.` : t`Tu regardes du côté des blancs.`,
       );
     };
-    ctx.clock(SECONDS, () => ctx.finish(score));
+    ctx.clock(SECONDS, () => ctx.finish(score, '', `<p>${t`Bonnes réponses`}</p>`));
     ctx.score(0);
     next();
     return {

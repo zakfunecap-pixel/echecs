@@ -1,7 +1,7 @@
 // Mini-jeux : le menu, et le cadre commun à tous (départ, pendule, score, record, fin).
 //
 // Un jeu est un objet de src/games/ :
-//   { id, icon, name, short (menu), rule (écran de départ), isEndless?, menu?(saved), start(ctx, option) }
+//   { id, icon, name, short (menu), rule (écran de départ), isEndless?, isTimed?, menu?(saved), start(ctx, option) }
 // start() rend { tap(case), act(bouton), position(), side(), move(coup) }, tous facultatifs. `ctx` : voir createContext.
 //
 // Records gardés sous la clé « jeux » : { <jeu>: { best, count, … } }.
@@ -109,7 +109,9 @@ export async function openArcade(key) {
   if (option) {
     if (id === 'legende' && !LEGENDS.some((candidate) => candidate.id === option)) return '';
     begin(game, option);
-  } else drawIntro(game, saved);
+  } else if ((saved.count || saved.best) && !game.isTimed && !game.menu)
+    begin(game); // la règle est connue
+  else drawIntro(game, saved);
   return game.name;
 }
 
@@ -234,11 +236,11 @@ function createContext(game, saved, my) {
         if (!isAlive()) return;
       }
       hideBoard();
-      react(isRecord ? 'record' : 'good');
+      if (result !== 0) react(isRecord ? 'record' : 'good');
       $('aPanel').innerHTML = `
         <div class="hero plain">
           <span class="badge big">${icon(isRecord ? 'trophy' : game.icon)}</span>
-          ${result == null ? '' : `<span class="tag">${isRecord ? t`Nouveau record !` : t`Record : ${best}`}</span>`}
+          ${result == null || !(result || best) ? '' : `<span class="tag">${isRecord ? t`Nouveau record !` : t`Record : ${best}`}</span>`}
           <h2${title ? '' : ' class="score"'}>${title || result}</h2>
           ${html}
         </div>`;

@@ -114,7 +114,7 @@ export default {
           isHidden = false;
           ctx.draw({ fen: fenWith(pieces), marked: [wanted.square] });
           ctx.say(t`Elle était là`, t`La case surlignée.`, 'bad');
-          ctx.later(() => ctx.finish(level), 1800);
+          ctx.later(() => ctx.finish(level, '', `<p>${t`Manches réussies`}</p>`), 1800);
           return;
         }
         [pieces[placed.length], pieces[same]] = [pieces[same], pieces[placed.length]];

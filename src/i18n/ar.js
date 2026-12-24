@@ -1496,7 +1496,7 @@ export default {
   'Nouveau record !': 'رقم قياسي جديد!',
   '{0} tactique{1} trouvée{2}': 'وجدت {0 تكتيكات}',
   'Tes dernières séries : {0}.': 'سلاسلك الأخيرة: {0}.',
-  'Reviens demain et bats ce score.': 'ارجع غدا واكسر هذا الرقم.',
+  'À toi de battre ce score.': 'حاول كسر هذا الرقم.',
   Recommencer: 'من جديد',
   'À revoir': 'للمراجعة',
   'Il fallait jouer {0}': 'كان يجب لعب {0}',
@@ -2334,4 +2334,6 @@ export default {
   Or: 'ذهب',
   'Prochain grade : {0}, au niveau {1}.': 'الرتبة القادمة: {0}، في المستوى {1}.',
   '{0} médailles sur {1}': 'الميداليات: {0} من {1}',
+  'Manches réussies': 'الجولات الناجحة',
+  'Bonnes réponses': 'الإجابات الصحيحة',
 };

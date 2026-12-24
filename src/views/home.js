@@ -241,7 +241,7 @@ const updateCard = () =>
 
 /** Nouveau joueur, ou compte sans partie récente. */
 const emptyCard = () => `
-  <div class="card">
+  <div class="card" style="margin-top:12px">
     <h3>${t`Bienvenue ${esc(player())}`}</h3>
     <p>${esc(state.syncMessage)}</p>
     <p class="hint">${
