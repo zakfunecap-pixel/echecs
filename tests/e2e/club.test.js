@@ -104,20 +104,25 @@ test('partie analysée : pièces prises, note du coup sur l’échiquier, et bou
   await app.close();
 });
 
-test('le style se change sur l’accueil et s’en souvient', async () => {
+test('l’apparence se change dans les réglages et s’en souvient', async () => {
   const app = await openApp();
   const { page } = app;
-  const dark = () =>
-    page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--square-dark').trim());
-  await app.waitText('#page', /Style/);
-  const club = await dark();
-  await page.click('[data-skin=recre]');
-  assert.notEqual(await dark(), club);
+  const style = (name) =>
+    page.evaluate((key) => getComputedStyle(document.body).getPropertyValue(key).trim(), name);
+  await page.click('#settings');
+  await app.waitText('#page', /Apparence/);
+  const green = await style('--square-dark');
+  const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.click('[data-skin=board][data-value=bois]');
+  await page.click('[data-skin=look][data-value=sombre]');
+  assert.notEqual(await style('--square-dark'), green);
   await page.reload();
-  await app.waitText('#page', /Style/);
-  assert.notEqual(await dark(), club);
-  await page.click('[data-skin=club]');
-  assert.equal(await dark(), club);
+  await app.waitText('#page', /Apparence/);
+  assert.notEqual(await style('--square-dark'), green);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), light);
+  await page.click('[data-skin=board][data-value=vert]');
+  assert.equal(await style('--square-dark'), green);
+  assert.deepEqual(app.errors, []);
   await app.close();
 });
 

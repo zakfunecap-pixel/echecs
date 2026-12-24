@@ -15,7 +15,7 @@ test('trouve toute la suite, gagne des points, puis tout est vu', async () => {
   await app.waitText('#page', /Problèmes/);
   await page.click('[data-go=problemes]');
   await app.waitText('#qPanel', /900/);
-  await page.click('.hero [data-theme]');
+  await page.click('.hero [data-go=problemes-suite]');
   await app.waitText('#qPanel', /À toi de jouer[\s\S]*roi.e8/);
   // ◀ remontre le coup de l'adversaire sans rien compter.
   await page.click('#qSteps [data-n=prev]');
@@ -43,6 +43,7 @@ test('un problème raté coûte des points et revient dans « à refaire »', as
   const app = await openApp({ problems: PROBLEMS });
   const { page } = app;
   await page.click('[data-go=problemes]');
+  await page.click('details:has([data-theme=mateIn2]) summary');
   await page.click('[data-theme=mateIn2]');
   await app.waitText('#qPanel', /À toi de jouer/);
   await app.tap('#qBoard', 'h5', 'h1');

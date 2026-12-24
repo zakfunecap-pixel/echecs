@@ -40,7 +40,7 @@ test('une traduction ne perd et n’invente aucune valeur', () => {
 
 test('il ne reste pas de français dans les textes arabes', () => {
   const allowed =
-    /chess\.com|Stockfish|GPLv3|Cburnett|CC BY-SA|CC0|PGN|Lichess|Safari|iPhone|…?[RDTFC][a-h][1-8]\+?/g;
+    /chess\.com|Stockfish|GPLv3|Cburnett|CC BY-SA|CC0|PGN|Lichess|Nunito|OFL|Safari|iPhone|…?[RDTFC][a-h][1-8]\+?/g;
   for (const text of Object.values(words))
     assert.doesNotMatch(text.replace(allowed, '').replace(/…?dxc4/, ''), /[a-zà-ÿ]{2,}/i, text);
 });

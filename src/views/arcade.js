@@ -251,7 +251,7 @@ function createContext(game, saved, my) {
   function drawClock() {
     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     ctx.bar(
-      `<strong>${score}</strong><time class="${left <= 10 ? 'bad' : ''}">0:${String(left).padStart(2, '0')}</time><span></span>`,
+      `<strong>${score}</strong><time class="${left <= 10 ? 'bad' : ''}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</time><span></span>`,
     );
   }
   return ctx;

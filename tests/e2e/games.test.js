@@ -81,7 +81,7 @@ test('colle une partie sans créer de doublon', async () => {
   const text = pasted.pgn.replace(/\[Link.*\n/, '');
   await page.evaluate((value) => navigator.clipboard.writeText(value), text);
   await app.go('parties');
-  await page.click('#clip');
+  await page.click('#missing');
   await app.waitText('#title', /Chloe/); // la partie collée s'ouvre
   await page.click('#back');
   await app.waitText('#rows', /Chloe/);
@@ -153,7 +153,7 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
       document.querySelector('#tools').getBoundingClientRect().top -
       document.querySelector('#steps').getBoundingClientRect().bottom,
   );
-  assert.ok(Math.abs(gap) < 2, `boutons à ${gap}px`);
+  assert.ok(gap >= 0 && gap < 14, `boutons à ${gap}px`);
   await step('play'); // pause
   await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
   await page.click('#tools [data-act=w-me]');

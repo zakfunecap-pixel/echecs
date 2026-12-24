@@ -69,7 +69,7 @@ export default {
       ctx.draw({ fen: fenWith(pieces) });
       bar();
       ctx.say(t`Regarde bien…`, t`${pieces.length} pièces à retenir.`);
-      ctx.buttons([['ready', t`Je suis prêt`, 'main']]);
+      ctx.buttons([['ready', t`C’est retenu`, 'main']]);
       ctx.later(hide, LOOK + PER_PIECE * pieces.length);
     };
     const hide = () => {

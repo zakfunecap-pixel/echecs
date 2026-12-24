@@ -6,7 +6,7 @@ import { makeGame, makeHistory, QUEEN_BLUNDER } from '../games.js';
 import { openApp } from './helpers.js';
 
 const NAMES =
-  /chess\.com|Stockfish|GPLv3|Cburnett|CC BY-SA|CC0|Lichess|PGN|Alice|Bruno|Chloe|David|BOB|Smarter_93|Safari|iPhone|Français/g;
+  /chess\.com|Stockfish|GPLv3|Nunito|OFL|Cburnett|CC BY-SA|CC0|Lichess|PGN|Alice|Bruno|Chloe|David|BOB|Smarter_93|Safari|iPhone|Français/g;
 
 /** Mots en lettres latines encore à l'écran, hors noms propres et cases. */
 const latinWords = async (page) => {
@@ -53,7 +53,7 @@ test('un ami choisit l’arabe au premier lancement, joue, puis revient au fran�
     LINES.blunder.map(([, arabic]) => arabic),
   );
 
-  await app.go('');
+  await app.go('reglages');
   await page.click('#page [data-language=fr]');
   await app.waitText('#page', /Partager l’appli/);
   assert.equal(await page.getAttribute('html', 'dir'), 'ltr');
@@ -67,7 +67,7 @@ test('aucun écran ne garde de français', async () => {
   const { page } = app;
   await app.waitText('#page', /Alice|Bruno|Chloe|David/);
   const screens =
-    'parties adversaires adversaire-Alice erreurs erreurs-pieces apprendre apprendre-ouvertures apprendre-tactique apprendre-strategie apprendre-finales apprendre-exercices ouvertures ouverture-gambit-dame defense gagner lecon-fourchette problemes eclair profil progres temps jouer libre';
+    'parties adversaires adversaire-Alice erreurs erreurs-pieces apprendre apprendre-ouvertures apprendre-tactique apprendre-strategie apprendre-finales apprendre-exercices ouvertures ouverture-gambit-dame defense gagner lecon-fourchette problemes eclair profil progres temps jouer libre reglages trophees jeux jeu-prise jeu-etoiles jeu-cases jeu-memoire jeu-avis jeu-legende legende-opera problemes-parcours problemes-jour problemes-etape-1';
   const left = {};
   for (const screen of screens.split(' ')) {
     await app.go(screen);

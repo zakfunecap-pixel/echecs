@@ -21,67 +21,60 @@ test('premier lancement : pseudo inconnu refusé, puis chacun ses parties et sa 
   await page.click('#whoGo');
   await app.waitText('#page', /Carole/);
   assert.doesNotMatch(await app.text('#page'), /Bruno/);
-  await app.waitText('#page', /Joueur\s+BOB/);
+  await app.waitText('#page', /Salut BOB/);
   assert.ok(app.requests.every((request) => request.startsWith('bob ')));
 
   await app.go('problemes');
   await app.waitText('#qPanel', /Ton score/);
-  await page.click('#back');
+  await page.click('#settings');
+  await app.waitText('#page', /Joueur\s+BOB/);
   await page.click('[data-act=change]');
   await page.fill('#whoName', OWNER);
   await page.evaluate((name) => {
-    localStorage.joueurs = JSON.stringify({
-      ...JSON.parse(localStorage.joueurs),
+    localStorage['v2.joueurs'] = JSON.stringify({
+      ...JSON.parse(localStorage['v2.joueurs']),
       [name.toLowerCase()]: { name },
     });
   }, OWNER);
   await page.click('#whoClose');
-  await page.click('#user'); // le même choix, en haut de l'écran
+  await page.click('[data-act=change]');
   await page.click(`#whoKnown [data-name=${OWNER}]`);
   await app.waitText('#page', /Bruno/);
   assert.doesNotMatch(await app.text('#page'), /Carole/);
+  await page.click('#settings');
   await page.click('[data-act=change]');
   await page.click('#whoKnown [data-name=BOB]');
   await app.waitText('#page', /Carole/);
   assert.doesNotMatch(await app.text('#page'), /Bruno/);
   const bases = await page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name).sort());
-  assert.deepEqual(bases, ['echecs', 'echecs-bob']);
+  assert.deepEqual(bases, ['echecs2', 'echecs2-bob']);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
 
-test('mise à jour : les données enregistrées avant le pseudo restent au propriétaire', async () => {
+test('la version 2 reprend les données de la première, sans y toucher', async () => {
   const app = await openApp({ months: { '2026/12': makeHistory() } });
   const { page } = app;
   await app.waitText('#page', /Bruno/);
-  await page.evaluate(() => {
+  const first = { rating: 1234, best: 1234, count: 9, solved: 5, streak: 0, bestStreak: 3, history: [], themes: {} };
+  await page.goto(`${app.url}src/config.js`); // même origine, sans l'appli
+  await page.evaluate(async (problemes) => {
     localStorage.clear();
-    return new Promise((resolve) => {
-      const request = indexedDB.open('echecs');
+    await new Promise((resolve) => (indexedDB.deleteDatabase('echecs2').onsuccess = resolve));
+    await new Promise((resolve) => {
+      const request = indexedDB.open('echecs', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('kv');
       request.onsuccess = () => {
-        const store = request.result.transaction('kv', 'readwrite').objectStore('kv');
-        store.put(
-          {
-            rating: 1234,
-            best: 1234,
-            count: 9,
-            solved: 5,
-            streak: 0,
-            bestStreak: 3,
-            history: [],
-            themes: {},
-            missed: [],
-            seen: [],
-          },
-          'problemes',
-        ).onsuccess = resolve;
+        const change = request.result.transaction('kv', 'readwrite');
+        change.objectStore('kv').put({ ...problemes, missed: [], seen: [] }, 'problemes');
+        change.oncomplete = () => resolve(request.result.close());
       };
     });
-  });
-  await page.addInitScript(() => localStorage.removeItem('joueur')); // comme avec l'ancienne version
-  await page.reload();
+  }, first);
+  await page.addInitScript(() => localStorage.removeItem('joueur')); // comme au tout début de la première version
+  await page.goto(app.url);
   await app.waitText('#page', /Bruno/);
-  await app.waitText('#page', new RegExp(`Joueur\\s+${OWNER}`));
+  await app.waitText('#page', new RegExp(`Salut ${OWNER}`));
   await app.go('problemes');
   await app.waitText('#qPanel', /1234/);
   assert.deepEqual(app.errors, []);

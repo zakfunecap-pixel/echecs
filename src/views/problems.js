@@ -531,7 +531,7 @@ function drawBar() {
       : '';
   if (run.kind === 'stage') {
     const dots = Array.from({ length: STAGE_SIZE }, (_, i) => `<i class="${i < stage.done ? 'on' : ''}"></i>`);
-    $('qBar').innerHTML = `<span class="levels wide">${dots.join('')}</span>${starsHtml(starsOf(stage.wrong))}`;
+    $('qBar').innerHTML = `<span class="levels steps6">${dots.join('')}</span>${starsHtml(starsOf(stage.wrong))}`;
     return;
   }
   $('qBar').innerHTML = isReplay

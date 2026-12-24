@@ -29,6 +29,7 @@ const countNotes = (page) =>
 
 const missProblem = async (app) => {
   await app.go('problemes');
+  await app.page.click('details:has([data-theme=mateIn2]) summary');
   await app.page.click('[data-theme=mateIn2]');
   await app.waitText('#qPanel', /À toi de jouer/);
   await app.tap('#qBoard', 'h5', 'h1');
@@ -57,11 +58,12 @@ test('une erreur fait réagir l’appli, le bouton du haut coupe tout et s’en 
   await app.close();
 });
 
-test('piques et sons se règlent séparément sur l’accueil', async () => {
+test('piques et sons se règlent séparément', async () => {
   const app = await openApp({ problems: PROBLEMS });
   const { page } = app;
   await countNotes(page);
   await page.reload();
+  await app.go('reglages');
   await page.click('[role=switch][data-fun=sounds]');
   assert.equal(await page.getAttribute('[data-fun=sounds]', 'aria-checked'), 'false');
   assert.equal(await page.getAttribute('[data-fun=jokes]', 'aria-checked'), 'true');
@@ -75,6 +77,7 @@ test('piques et sons se règlent séparément sur l’accueil', async () => {
 test('coupé d’office pour les autres joueurs', async () => {
   const app = await openApp({ player: 'BOB' });
   await app.page.waitForSelector('#fun[aria-pressed=false]');
+  await app.go('reglages');
   assert.equal(await app.page.getAttribute('[data-fun=jokes]', 'aria-checked'), 'false');
   await app.close();
 });

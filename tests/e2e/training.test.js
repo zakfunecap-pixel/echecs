@@ -16,13 +16,12 @@ test('l’accueil propose la séance, montre la dernière partie et mène partou
   await app.waitText('#page', /Ta séance du jour/);
   await app.waitText(
     '#page',
-    /Tes failles[\s\S]*Pièces laissées en prise[\s\S]*Encore 5 exercices réussis avant la prochaine étoile/,
+    /Ton programme du jour[\s\S]*Ta séance du jour[\s\S]*Ta faille n° 1[\s\S]*Pièces laissées en prise/,
   );
-  await app.waitText('#page', /Où tu en es/);
   for (const [tab, title] of [
+    ['problemes', /Problèmes/],
     ['parties', /Mes parties/],
     ['apprendre', /Apprendre/],
-    ['progres', /Mes progrès/],
     ['jouer', /Jouer/],
     ['accueil', /Échecs/],
   ]) {
@@ -52,7 +51,7 @@ test('« Coup sûr ou gaffe » juge la réponse et compte dans la journée', asy
   await page.click('[data-act=follow]');
   await page.waitForSelector('#xSteps [data-n=next]:not([disabled])');
   await app.go('');
-  await app.waitText('#page', /1 jour d'affilée[\s\S]*Encore 9 exercices/);
+  await app.waitText('#page', /1 jour d'affilée[\s\S]*1 \/ 10/);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -66,6 +65,8 @@ test('les exercices réussis donnent des étoiles, visibles sur l’accueil', as
     await storage.set('competences', { pieces: 4 });
   });
   await page.reload();
+  await page.waitForSelector('#lastGame');
+  await app.go('progres');
   await app.waitText('#page', /Encore 1 exercice réussi avant la prochaine étoile/);
   await app.go('seance-gaffe');
   // La réponse dépend du coup tiré au sort : on dit « gaffe » jusqu'à la première bonne réponse.
@@ -77,7 +78,7 @@ test('les exercices réussis donnent des étoiles, visibles sur l’accueil', as
     await page.click('[data-act=next]');
   }
   assert.match(await app.text('#xPanel'), /Nouvelle étoile : Pièces laissées en prise/);
-  await app.go('');
+  await app.go('progres');
   await app.waitText('#page', /Encore 15 exercices réussis avant la prochaine étoile/);
   assert.equal(await page.locator('#page h3 .stars .on').count(), 1);
   assert.deepEqual(app.errors, []);

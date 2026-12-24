@@ -234,7 +234,7 @@ const emptyCard = () => `
 const playTiles = () => `
   <h2>${t`Jouer`}</h2>
   <div class="tiles four">
-    ${tile('jouer', 'robot', t`Contre l’ordi`, t`Huit caractères, tous les niveaux`)}
+    ${tile('jouer', 'robot', t`Contre l’ordi`, t`Huit personnages, tous les niveaux`)}
     ${tile('jeux', 'gamepad', t`Mini-jeux`, t`Une à trois minutes chacun`)}
     ${tile('problemes-jour', 'calendar', t`Problème du jour`, t`Le même toute la journée`)}
     ${tile('libre', 'pawn', t`Échiquier libre`, t`Joue les deux camps, avec l’avis du moteur`)}

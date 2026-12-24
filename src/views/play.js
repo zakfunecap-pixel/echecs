@@ -708,6 +708,7 @@ function draw() {
     })
     .join(' ');
   $('pUndo').disabled = !history.some((move) => move.color === side);
+  $('pHint').hidden = Boolean(result);
   $('pHint').disabled = !isMyTurn();
   $('pResign').hidden = Boolean(result);
   $('pReview').hidden = !saved;

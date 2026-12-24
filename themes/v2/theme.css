@@ -211,6 +211,15 @@ textarea {
   margin: 0 calc(-1 * var(--gap)) 16px;
   background: url(hero.svg) center bottom / cover;
 }
+.hero.plain::before {
+  height: 84px;
+}
+#arcade .hero.plain {
+  padding-top: 20px;
+}
+#arcade .hero.plain::before {
+  display: none;
+}
 .hero p {
   color: var(--mut);
 }
