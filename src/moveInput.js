@@ -1,6 +1,6 @@
 // Jouer un coup sur l'échiquier : toucher une pièce puis sa case d'arrivée, ou faire glisser la pièce.
 // Le même pour tous les échiquiers.
-import { skipSlide } from './board.js';
+import { markOwnMove } from './board.js';
 import { t } from './i18n.js';
 
 const DRAG_START = 6; // px : en dessous, c'est un appui
@@ -92,7 +92,7 @@ export function createMoveInput(
       position()
         .moves({ square: name, verbose: true })
         .find(({ to }) => to === over);
-    if (move) skipSlide(element);
+    if (move) markOwnMove(element, true);
     if (move && !move.promotion) {
       reset();
       onMove({ from: name, to: over });
@@ -136,6 +136,7 @@ export function createMoveInput(
         redraw();
       } else {
         reset();
+        markOwnMove(element);
         onMove({ from, to });
       }
       return;
@@ -150,6 +151,7 @@ export function createMoveInput(
     if (choice) {
       const move = { ...promotion, promotion: choice.dataset.p };
       reset();
+      markOwnMove(element);
       onMove(move);
       return;
     }

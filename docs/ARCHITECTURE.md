@@ -49,17 +49,19 @@ tests/                unit (logique) et e2e (écrans)
 - En arabe, la page est en `dir="rtl"`. Dans les styles, écrire `margin-inline-end`, `text-align: start`, jamais gauche ou droite. L'échiquier, la barre des chances, les courbes et les commandes de lecture restent de gauche à droite (fin de `style.css`).
 - Les valeurs comparées dans le code (« mat », « Blitz », « ouverture ») restent en français : elles ne sont traduites qu'à l'affichage.
 
-## Vivre à côté de la première version
+## Venir de la première version, ou y revenir
 
-Les deux versions peuvent être installées sur le même téléphone. La deuxième n'écrit jamais dans ce qui appartient à la première :
+La deuxième a remplacé la première à la même adresse le 24 décembre 2026. La première reste entière dans la branche `v1`, et ses données restent sur chaque téléphone : pour y revenir, remettre ces fichiers dans `main` avec un numéro de version plus grand. La deuxième n'écrit jamais dans les données de la première :
 
-- **Base** : `echecs2` (ou `echecs2-<pseudo>`). À sa création, `data/storage.js` y recopie les parties, analyses et progrès de la première, une seule fois, sans rien y changer. Ensuite, chacune avance de son côté.
+- **Base** : `echecs2` (ou `echecs2-<pseudo>`). La première fois, `data/storage.js` y recopie les parties, analyses et progrès de la première, une seule fois, sans rien y changer. La clé `reprise` dit que c'est fait.
 - **Petits réglages** (`data/local.js`) : clés `localStorage` préfixées par `v2.`. Tant qu'une clé manque, on lit celle de la première version.
-- **Hors ligne** (`sw.js`) : toutes les réserves commencent par `v2-`. Le ménage et la lecture ne regardent que celles-là.
+- **Hors ligne** (`sw.js`) : toutes les réserves commencent par `v2-`. À la mise à jour, celles de la première sont effacées, sauf le moteur, repris sans être téléchargé une deuxième fois.
 
 ## Apparence
 
 `style.css` porte la mise en page, `themes/v2/theme.css` les couleurs, la police et les boutons en relief. `src/skin.js` pose `data-look` (`clair`, `sombre`, `auto`) et `data-board` (`vert`, `bois`, `bleu`) sur `<html>` ; `index.html` les lit avant le premier affichage pour éviter un éclair blanc. Tout nouvel élément se règle avec les variables de couleur, pour marcher partout. Les pièces restent celles de `vendor/pieces.svg` (préférence de l'utilisateur).
+
+**Les coups qui bougent.** `board.js` fait glisser la pièce : vite pour un coup que l'utilisateur vient de jouer, lentement (`slideTime`, réglé par « Vitesse des coups ») pour tous les autres. Un écran se redessine souvent pendant ce temps (avis du moteur, texte) : le glissement en cours reprend où il en était. `tests/e2e/slide.test.js` le vérifie.
 
 **Le bas de l'écran.** Sur téléphone, les boutons d'un échiquier (`.dock`) sont fixés en bas, à la place des onglets : toujours sous le pouce, sans défiler. L'explication vient dans la page. Au-delà de 820 px, ils se rangent à droite de l'échiquier. Un élément fixé n'a pas d'`offsetParent` : pour savoir s'il est visible, utiliser `getClientRects().length`.
 

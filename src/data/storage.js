@@ -23,13 +23,15 @@
 //   problemes      score, séries et problèmes déjà vus, voir problemRecord.js
 //   seance/<source>   séance laissée en cours, voir savedSession.js
 //   libre          position de l'échiquier libre
+//   reprise        true une fois les données de la première version recopiées
 //   pause          date avant laquelle ne plus interroger chess.com (aussi dans localStorage, pour tous les joueurs)
 import { isOwner, player } from './player.js';
 
-// Une base par joueur, différente de celle de la première version (« echecs », « echecs-<pseudo> ») : elles
-// peuvent partager le même téléphone. La première fois, on recopie ce que contient l'ancienne, sans y toucher.
+// Une base par joueur, différente de celle de la première version (« echecs », « echecs-<pseudo> ») : l'ancienne
+// reste intacte, pour pouvoir y revenir. La première fois, on recopie ce qu'elle contient.
 const suffix = () => (isOwner() ? '' : `-${player().toLowerCase()}`);
 const databaseName = () => `echecs2${suffix()}`;
+const COPIED = 'reprise';
 const oldDatabaseName = () => `echecs${suffix()}`;
 
 const open = (name) =>
@@ -47,22 +49,25 @@ const finished = (request) =>
   });
 const databaseNames = async () => ((await indexedDB.databases?.()) || []).map(({ name }) => name);
 
-/** Ouvre la base de la version 2. À sa création, elle reçoit les parties, analyses et progrès de la première. */
+/** Ouvre la base de la version 2. La première fois, elle reçoit les parties, analyses et progrès de la première. */
 async function openOwn() {
   const names = await databaseNames().catch(() => []);
-  const isNew = !names.includes(databaseName());
   const base = await open(databaseName());
-  if (isNew && names.includes(oldDatabaseName())) await copyOld(base).catch(() => {});
+  if (names.includes(oldDatabaseName())) await copyOld(base).catch(() => {}); // repris à la prochaine ouverture
   return base;
 }
 
+/** Tout ou rien : la marque est écrite avec les données. Ce que la version 2 a déjà enregistré n'est pas remplacé. */
 async function copyOld(base) {
+  const own = await finished(base.transaction('kv').objectStore('kv').getAllKeys());
+  if (own.includes(COPIED)) return;
   const old = await open(oldDatabaseName());
   const source = old.transaction('kv').objectStore('kv');
   const [keys, values] = await Promise.all([finished(source.getAllKeys()), finished(source.getAll())]);
   old.close();
   const target = base.transaction('kv', 'readwrite');
-  keys.forEach((key, i) => target.objectStore('kv').put(values[i], key));
+  keys.forEach((key, i) => own.includes(key) || target.objectStore('kv').put(values[i], key));
+  target.objectStore('kv').put(true, COPIED);
   await new Promise((resolve, reject) => {
     target.oncomplete = resolve;
     target.onerror = target.onabort = () => reject(target.error);

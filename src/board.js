@@ -1,6 +1,7 @@
 // Dessin de l'échiquier.
 import { $ } from './dom.js';
 import { t } from './i18n.js';
+import { slideTime } from './data/speed.js';
 import { moveSound } from './fun.js';
 import { KIND } from './chess/words.js';
 
@@ -70,43 +71,81 @@ export const arrowLegend = (arrows) =>
         .join('')}</p>`
     : '';
 
-const SLIDE = { calm: 500, quick: 220 }; // ms : pour suivre une explication, ou pour jouer
+const OWN_SLIDE = 220; // ms : l'utilisateur sait déjà où va le coup qu'il vient de jouer
+const QUICK_SLIDE = 350; // coups qui s'enchaînent vite, ou partie à la pendule
+const SLIDE_START = 120; // la pièce se soulève d'abord : l'œil la trouve avant qu'elle parte
+const LIFT = 1.18; // taille de la pièce au milieu du trajet
 
-const shown = new WeakMap(); // dernière position dessinée dans chaque conteneur
+const shown = new WeakMap(); // dernière position dessinée dans chaque conteneur, et le glissement en cours
 
-const dropped = new WeakSet(); // échiquiers où l'utilisateur vient de poser la pièce lui-même
+const played = new WeakMap(); // échiquiers où l'utilisateur vient de jouer : 'dropped' (pièce posée) ou 'tapped'
 
-/** Le prochain coup a été joué en faisant glisser la pièce : elle est déjà arrivée. */
-export const skipSlide = (element) => dropped.add(element);
+/** Le prochain coup dessiné est celui de l'utilisateur. Posée au doigt, la pièce est déjà arrivée. */
+export const markOwnMove = (element, isDropped = false) =>
+  played.set(element, isDropped ? 'dropped' : 'tapped');
 
-/** Fait glisser la pièce posée en `to`, depuis `from`. */
-function slide(element, { from, to }, flip, duration) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const square = element.querySelector(`[data-s="${to}"]`);
+/** Pièces qui bougent pendant un coup : une seule, sauf au roque, où la tour suit le roi. */
+function pathsOf({ from, to, flags = '' }) {
+  const rank = from[1];
+  if (flags.includes('k'))
+    return [
+      { from, to },
+      { from: `h${rank}`, to: `f${rank}` },
+    ];
+  if (flags.includes('q'))
+    return [
+      { from, to },
+      { from: `a${rank}`, to: `d${rank}` },
+    ];
+  return [{ from, to }];
+}
+
+/**
+ * Fait glisser les pièces déjà posées sur leur case d'arrivée.
+ * Le réglage « Réduire les animations » n'y change rien : sans ce déplacement, on ne sait plus ce qui a été joué.
+ */
+function slide(element, { paths, flip, duration, start }) {
   const sign = flip ? -1 : 1;
-  const x = sign * (FILES.indexOf(from[0]) - FILES.indexOf(to[0]));
-  const y = sign * (to[1] - from[1]);
-  square.style.zIndex = 2; // passe au-dessus des autres pièces
-  square
-    .querySelector('svg')
-    ?.animate([{ transform: `translate(${100 * x}%, ${100 * y}%)` }, { transform: 'none' }], {
-      duration,
-      easing: 'ease-in-out',
-    });
+  const isSlow = duration > QUICK_SLIDE;
+  for (const { from, to } of paths) {
+    const square = element.querySelector(`[data-s="${to}"]`);
+    const piece = square.querySelector('svg');
+    const x = sign * (FILES.indexOf(from[0]) - FILES.indexOf(to[0]));
+    const y = sign * (to[1] - from[1]);
+    square.style.zIndex = 2; // passe au-dessus des autres pièces
+    const timing = { duration, delay: isSlow ? SLIDE_START : 0, fill: 'backwards', easing: 'ease-in-out' };
+    const moves = [
+      piece?.animate([{ transform: `translate(${100 * x}%, ${100 * y}%)` }, { transform: 'none' }], timing),
+      isSlow && piece?.animate({ scale: [1, LIFT, 1] }, { duration: duration + SLIDE_START }),
+    ];
+    // Redessiné en route (avis du moteur, texte qui change) : le glissement reprend là où il en était.
+    for (const move of moves) if (move) move.currentTime = performance.now() - start;
+  }
 }
 
 /** Anime le passage d'une position à la suivante, ou à la précédente. */
 function animate(element, { fen, last, flip, isQuick }) {
   const before = shown.get(element);
-  shown.set(element, { fen, last });
+  const now = { fen, last, sliding: null };
+  shown.set(element, now);
   if (!before) return;
-  const duration = isQuick ? SLIDE.quick : SLIDE.calm;
-  if (last?.after === fen && last.before === before.fen) {
-    moveSound(last);
-    if (!dropped.delete(element)) slide(element, last, flip, duration);
-  } else if (before.last?.before === fen && before.last.after === before.fen) {
-    slide(element, { from: before.last.to, to: before.last.from }, flip, duration);
+  if (before.fen === fen) now.sliding = before.sliding;
+  else {
+    const own = played.get(element);
+    played.delete(element);
+    const duration = own ? OWN_SLIDE : isQuick ? QUICK_SLIDE : slideTime();
+    const start = performance.now();
+    if (last?.after === fen && last.before === before.fen) {
+      moveSound(last);
+      if (own !== 'dropped') now.sliding = { paths: pathsOf(last), duration, start };
+    } else if (before.last?.before === fen && before.last.after === before.fen) {
+      const paths = pathsOf(before.last).map(({ from, to }) => ({ from: to, to: from }));
+      now.sliding = { paths, duration: Math.min(duration, QUICK_SLIDE), start }; // en arrière : on connaît déjà
+    }
   }
+  const { sliding } = now;
+  if (sliding && performance.now() - sliding.start < sliding.duration + SLIDE_START)
+    slide(element, { ...sliding, flip });
 }
 
 /**
@@ -119,7 +158,7 @@ function animate(element, { fen, last, flip, isQuick }) {
  * @param {{from: string, to: string}} [options.arrow] flèche verte
  * @param {{from: string, to: string, role?: string, label?: string}[]} [options.arrows] flèches, voir ARROWS
  * @param {string} [options.grade] note du dernier coup, en pastille sur sa case, voir KIND
- * @param {boolean} [options.isQuick] pièces plus rapides, pendant une partie
+ * @param {boolean} [options.isQuick] pièces plus rapides, quand les coups s'enchaînent
  * @param {boolean} [options.flip] vue du côté des noirs
  */
 export function drawBoard({

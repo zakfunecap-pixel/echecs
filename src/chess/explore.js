@@ -2,7 +2,7 @@
 // meilleure suite. Les deux se passent la main à tout moment, toujours à partir de la position affichée, dans une
 // seule ligne de coups. Une ligne quittée pour une autre est gardée : on peut comparer ses essais.
 import { Chess } from '../../vendor/chess.js';
-import { pace as currentPace, readingTime } from '../data/speed.js';
+import { pace as currentPace, readingTime, slideTime } from '../data/speed.js';
 import { finalEvaluation, fromUci, gradeMove } from './analysis.js';
 import { analysisOf } from './evaluations.js';
 import { positionKey } from './openings.js';
@@ -209,7 +209,12 @@ export function createExploration(
     const my = begin('reply');
     onChange();
     try {
-      await playEngine(my, by, { delay: steps[index - 1]?.text ? ARROWS_DELAY : REPLY_DELAY });
+      const { by: author, text } = steps[index - 1] || {};
+      // « Meilleur coup » : la pièce a le temps d'arriver, et l'œil de se poser, avant que l'adversaire réponde.
+      const isSeen = !author || author === 'user';
+      await playEngine(my, by, {
+        delay: text ? ARROWS_DELAY : isSeen ? REPLY_DELAY : slideTime() + REPLY_DELAY,
+      });
       end(my);
     } catch (reason) {
       fail(my, reason);
@@ -232,9 +237,8 @@ export function createExploration(
     onChange();
     try {
       for (let count = 0; count < MAX_AUTO && my === token && canPlay(); count++) {
-        const pace = wait(currentPace());
         await playEngine(my, 'line', { isLong: computer.length === 2 });
-        await pace;
+        await wait(currentPace()); // compté depuis le coup affiché : la pièce a toujours le temps d'arriver
         const { note = '', isGiven } = steps[index - 1] || {};
         if (isGiven && note && my === token) await wait(readingTime(note) - currentPace());
       }

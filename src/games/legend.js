@@ -40,7 +40,8 @@ export default {
     let isAsking = false;
     let arrow = null;
 
-    const draw = () => ctx.draw({ fen: chess.fen(), last, flip: side === 'b', arrows: arrow ? [arrow] : [] });
+    const draw = (isQuick = false) =>
+      ctx.draw({ fen: chess.fen(), last, flip: side === 'b', arrows: arrow ? [arrow] : [], isQuick });
     const step = () => {
       const count = chess.history().length;
       if (count === moves.length) return end();
@@ -48,8 +49,8 @@ export default {
       if (chess.turn() === side && number >= from && number <= to) return ask();
       last = chess.move(moves[count]);
       ctx.bar(`<strong>${name}</strong><span>${t`Coup ${number}`}</span>`);
-      draw();
-      ctx.later(step, number < from ? QUICK : pace() * 0.8);
+      draw(number < from);
+      ctx.later(step, number < from ? QUICK : pace());
       return undefined;
     };
     const ask = () => {

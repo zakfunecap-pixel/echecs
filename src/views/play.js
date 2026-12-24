@@ -700,7 +700,7 @@ function draw() {
   drawClocks();
   drawBoard({
     element: $('pBoard'),
-    isQuick: true,
+    isQuick: Boolean(table.clock), // la pendule tourne pendant que la pièce glisse
     fen,
     last,
     arrows: isSecret ? hints : radar.arrows,

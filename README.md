@@ -2,9 +2,9 @@
 
 Appli web personnelle pour progresser aux échecs. Elle lit les parties publiques d'un joueur sur chess.com, les analyse avec Stockfish **dans le téléphone**, explique les erreurs en français ou en arabe, puis en tire des exercices, des ouvertures à apprendre et des conseils contre les adversaires les plus fréquents.
 
-La branche `v2` porte cette version ; `main` garde la première, celle qui est en ligne. Les deux ne partagent ni données ni cache (voir « Vivre à côté de la première version » dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+`main` porte cette version, celle qui est en ligne ; la branche `v1` garde la première telle qu'elle était (voir « Venir de la première version, ou y revenir » dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
-En ligne (première version) : https://zakfunecap-pixel.github.io/echecs/ (sur iPhone : Safari, Partager, « Sur l'écran d'accueil »).
+En ligne : https://zakfunecap-pixel.github.io/echecs/ (sur iPhone : Safari, Partager, « Sur l'écran d'accueil »).
 
 ## Démarrer
 

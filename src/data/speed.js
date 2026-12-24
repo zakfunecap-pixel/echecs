@@ -12,7 +12,10 @@ if (!FACTOR[speed]) speed = 'normal';
 /** ms entre deux coups. */
 export const pace = () => PACE * FACTOR[speed];
 
-/** Le même temps, allongé quand un texte à lire accompagne le coup. */
+/** ms qu'une pièce met à rejoindre sa case quand le coup n'est pas celui que l'utilisateur vient de jouer. */
+export const slideTime = () => 900 * FACTOR[speed];
+
+/** Le temps entre deux coups, allongé quand un texte à lire accompagne le coup. */
 export const readingTime = (text) =>
   Math.min(4500 * FACTOR[speed], Math.max(pace(), 40 * FACTOR[speed] * text.length));
 
