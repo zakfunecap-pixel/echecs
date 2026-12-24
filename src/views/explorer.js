@@ -33,6 +33,18 @@ export function openExploration(fen, side, onChange, options) {
 /** Cet essai est-il encore celui de l'écran ? */
 export const isCurrent = (exploration) => current === exploration;
 
+const trials = []; // essais ouverts par-dessus un écran : { tools, leave }
+
+/** Un écran où l'on peut essayer des coups : `leave` ramène à ce qu'on faisait, `tools` est visible pendant l'essai. */
+export const registerTrial = (tools, leave) => trials.push({ tools, leave });
+
+/** Le « ‹ » du haut ferme d'abord l'essai, au lieu de quitter la partie ou l'exercice qui attend dessous. */
+export function leaveTrial() {
+  const open = trials.find(({ tools }) => tools.offsetParent);
+  open?.leave();
+  return Boolean(open);
+}
+
 /** Quand l'appli passe à l'arrière-plan, le moteur s'arrête aussi. */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && current?.status === 'line') current.pause();
@@ -302,7 +314,7 @@ const tool = (act, name, text) => `<button data-act="${act}">${icon(name)}<span>
 
 /**
  * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue chaque couleur.
- * @param {{act: 'quit'|'home', text: string}} back retour à ce qu'on regardait : « quit » ferme l'essai (« Ma partie »),
+ * @param {{act: 'quit'|'home', text: string}} back retour à ce qu'on regardait : « quit » ferme l'essai (« Revenir jouer »),
  *   « home » revient sur la variante si on l'a quittée, sinon au début
  */
 const toolsHtml = (back) => `
@@ -327,6 +339,7 @@ export function drawTools(element, exploration, back) {
   find('undo').disabled = !index;
   find('bestMove').disabled = isOver;
   find('bestMove').hidden = element.querySelector('.who').hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
+  if (back.act === 'quit') find('quit').lastElementChild.textContent = back.text;
   if (back.act === 'home') {
     find('home').disabled = !index && !isAway;
     find('home').lastElementChild.textContent = isAway ? back.text : t`Au début`;
@@ -411,7 +424,7 @@ export function drawExploration(exploration, { board, bar, flip }) {
  * Échiquier libre ouvert par-dessus un exercice, un problème ou une partie : l'écran d'origine attend dessous.
  * @param {object} elements { board, bar, steps, panel, tools }
  * @param {object} options
- * @param {string} options.quit texte du bouton de retour
+ * @param {() => string} options.quit texte du bouton de retour
  * @param {() => void} options.redraw redessine l'écran
  */
 export function createOverlay({ board, bar, steps, panel, tools }, { quit, redraw }) {
@@ -426,6 +439,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
     close();
     redraw();
   };
+  registerTrial(tools, leave);
   tools.onclick = (event) => {
     const action = event.target.closest('button')?.dataset.act;
     if (action === 'quit') leave();
@@ -455,7 +469,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
       drawSteps(steps, stepsIn(exploration));
       panel.innerHTML = explorationPanel(exploration, redraw);
       tools.hidden = false;
-      drawTools(tools, exploration, { act: 'quit', text: quit });
+      drawTools(tools, exploration, { act: 'quit', text: quit() });
     },
     step: (direction) => moveIn(exploration, direction),
     /** Pour initSteps : ⏯ fait jouer ses couleurs à l'ordinateur. */

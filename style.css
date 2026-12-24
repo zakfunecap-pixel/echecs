@@ -1175,6 +1175,10 @@ p + .steps {
   font-size: 14px;
   line-height: 1.1;
 }
+.tools [data-act='quit'] {
+  background: var(--brand);
+  color: #fff;
+}
 .tools [data-act='bestMove'] {
   background: var(--mark);
   color: #14304a;

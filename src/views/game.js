@@ -27,6 +27,7 @@ import {
   ownIn,
   pauseOnTouch,
   playIn,
+  registerTrial,
   runTool,
   stepsIn,
   storyHtml,
@@ -285,7 +286,7 @@ function draw() {
   if (view.exploration) {
     drawExploration(view.exploration, { board: $('board'), bar: $('bar'), flip });
     $('verdict').innerHTML = explorationPanel(view.exploration, draw);
-    drawTools($('tools'), view.exploration, { act: 'quit', text: t`Ma partie` });
+    drawTools($('tools'), view.exploration, { act: 'quit', text: t`Revenir à la partie` });
   } else if (view.mode === 'errors') {
     const move = currentMove();
     const radar = radarOf(move.before, view.game.side, arrowsFor(move));
@@ -625,6 +626,7 @@ export const gameTitle = (game) => t`${OUTCOME[game.outcome]} contre ${game.opp}
 const showBoard = () => scrollTo({ top: 0, behavior: 'smooth' });
 
 export function initGameView() {
+  registerTrial($('tools'), () => ACTIONS.quit());
   $('verdict').onclick = ({ target }) => {
     if (view.exploration) return openFromPanel(view.exploration, target);
     const { story, at } = target.closest('[data-story]')?.dataset || {};

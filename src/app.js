@@ -45,6 +45,7 @@ import { initStepGestures } from './steps.js';
 import { findGame, games, newestGame, on, state } from './state.js';
 import { drawDefence } from './views/defence.js';
 import { drawErrorGroup, drawErrors } from './views/errors.js';
+import { leaveTrial } from './views/explorer.js';
 import { closeGame, gameTitle, initGameView, openGame } from './views/game.js';
 import { drawHome } from './views/home.js';
 import { initImportDialog } from './views/importDialog.js';
@@ -315,7 +316,7 @@ async function start() {
   initProblemsView();
   initCharts($('page'));
   initCharts($('qPanel'));
-  $('back').onclick = () => go(trail.at(-2) ?? '');
+  $('back').onclick = () => leaveTrial() || go(trail.at(-2) ?? '');
 
   await Promise.all([loadStored(), loadProgress(), loadActivity(), loadSkills()]);
   await loadRivals();

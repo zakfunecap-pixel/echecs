@@ -320,10 +320,10 @@ const canContinue = () => run.mode === 'done' && !run.chess.isGameOver();
 /** Tant que la réponse est attendue, l'échiquier ne sert qu'à répondre. Ensuite, on y essaie ce qu'on veut. */
 const canExplore = () => /done|retry/.test(run.mode);
 
-// Échiquier libre par-dessus le problème : « Le problème » le retrouve tel quel.
+// Échiquier libre par-dessus le problème : « Revenir au problème » le retrouve tel quel.
 const free = createOverlay(
   { board: $('qBoard'), bar: $('qChances'), steps: $('qSteps'), panel: $('qText'), tools: $('qTools') },
-  { quit: t`Le problème`, redraw: () => draw() },
+  { quit: () => t`Revenir au problème`, redraw: () => draw() },
 );
 
 /** Ouvre l'échiquier libre sur la position affichée, avec les coups qui y mènent. */

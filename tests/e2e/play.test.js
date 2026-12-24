@@ -132,3 +132,29 @@ test('une gaffe contre l’ordinateur est analysée toute seule et devient un ex
   assert.deepEqual(app.errors, []);
   await app.close();
 });
+
+test('une position quittée en cours de jeu se reprend où elle en était', async () => {
+  const app = await openApp();
+  const { page } = app;
+  await app.waitText('#info', /vérifié/);
+  const board = 'libre-4k3/8/8/8/8/8/4P3/4K3_w_-_-_0_1';
+  await app.go(board);
+  await page.click('[data-act=play]');
+  await app.tap('#pBoard', 'e2', 'e4');
+  await page.clock.runFor(600);
+  await app.waitText('#pState', /À toi/);
+  const moves = await app.text('#pMoves');
+  assert.match(moves, /e4/);
+  // Pendant un essai, le « ‹ » du haut ramène à la partie, sans la quitter.
+  await page.click('#pTry');
+  await app.waitText('#pTools', /Revenir jouer/);
+  await page.click('#back');
+  await page.waitForSelector('#pTools', { state: 'hidden' });
+  assert.equal(await app.text('#pMoves'), moves);
+  await page.click('#back');
+  await page.click('[data-act=play]');
+  await page.waitForSelector('#pBoard [data-s=e4] svg');
+  assert.equal(await app.text('#pMoves'), moves);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});

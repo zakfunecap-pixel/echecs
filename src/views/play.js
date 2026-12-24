@@ -105,9 +105,19 @@ function createTable({
   };
 }
 
+/** La partie en cours est-elle partie de cette même position, avec au moins un coup joué ? */
+async function isUnderWay({ fen, side }) {
+  const game = fen && (table ? unfinished() : await storage.get('jeu'));
+  return Boolean(game && game.fen === fen && game.side === side && game.ucis?.length);
+}
+
 /** Commence une partie et ouvre l'écran de jeu. Sans niveau imposé, le réglage de l'utilisateur sert. */
 export async function startTraining(options) {
   stopBackground();
+  if (await isUnderWay(options)) {
+    location.hash = 'jouer-position'; // la même position, commencée puis quittée : on la reprend où elle en était
+    return;
+  }
   await setAside();
   back = 0;
   table = createTable(options);
@@ -522,7 +532,7 @@ const input = createMoveInput($('pBoard'), {
 // Échiquier libre par-dessus la partie : elle attend, intacte.
 const free = createOverlay(
   { board: $('pBoard'), bar: $('pBar'), steps: $('pSteps'), panel: $('pFree'), tools: $('pTools') },
-  { quit: t`Ma partie`, redraw: () => draw() },
+  { quit: () => (table.result ? t`Revenir à la partie` : t`Revenir jouer`), redraw: () => draw() },
 );
 
 /** Ouvre l'échiquier libre sur la position affichée. Avec l'avis du moteur, la partie compte comme aidée. */

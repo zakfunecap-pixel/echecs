@@ -772,7 +772,7 @@ const canExplore = () => /done|retry|why/.test(session.mode);
 // Échiquier libre par-dessus l'exercice : « L'exercice » le retrouve tel quel.
 const free = createOverlay(
   { board: $('xBoard'), bar: $('xBar'), steps: $('xSteps'), panel: $('xText'), tools: $('xTools') },
-  { quit: t`L’exercice`, redraw: () => draw() },
+  { quit: () => t`Revenir à l’exercice`, redraw: () => draw() },
 );
 
 /**
