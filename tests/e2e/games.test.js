@@ -156,12 +156,14 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   assert.ok(Math.abs(gap) < 2, `boutons à ${gap}px`);
   await step('play'); // pause
   await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');
+  await page.click('#tools [data-act=w-me]');
   await page.click('#tools [data-act=b-me]');
   await step('first');
   await app.tap('#board', 'h5', 'f3'); // son propre coup, noté
   await app.waitText('#verdict', /Dame f3 (Très bon|Bon|Impr|Err|Gaf)/);
-  // ⏯ rend la main à l'ordinateur : il continue après ce coup, sans revenir en arrière.
-  await step('play');
+  // Les deux couleurs à l'ordinateur : il continue après ce coup, sans revenir en arrière.
+  await page.click('#tools [data-act=w-computer]');
+  await page.click('#tools [data-act=b-computer]');
   await app.waitText('#verdict', /^\s*4\. [\s\S]*le dernier en premier[\s\S]*3\. Dame f3/);
   await step('play');
   await page.waitForSelector('#steps [data-n=play][aria-pressed=false]');

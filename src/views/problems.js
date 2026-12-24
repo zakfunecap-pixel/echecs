@@ -475,7 +475,7 @@ export function initProblemsView() {
   initSteps($('qSteps'), walk, () => {
     if (free.isOpen) return free.togglePlay();
     if (!run || run.back || run.why || !canContinue()) return false;
-    explore().playLine();
+    explore().demonstrate();
     return true;
   });
   $('qButtons').onclick = (event) => actions[event.target.closest('button')?.dataset.act]?.();

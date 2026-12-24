@@ -259,7 +259,7 @@ function playedLine(move) {
  * @param {number} [at] coup touché dans l'explication : la suite s'y ouvre, sans se dérouler
  */
 function showLine({ title, fen, evaluation, others }, at = 0) {
-  explore(fen, { title, evaluation, others });
+  explore(fen, { title, evaluation, others, computer: 'wb' });
   if (at) view.exploration.goTo(at);
   else view.exploration.playLine();
 }
@@ -450,6 +450,9 @@ function arrowsFor(move) {
 const replay = (move) => move && playLine(move.before, [move.uci])[0];
 
 /** Avis sur le coup de la partie. */
+/** En revoyant la partie, ce sont les vrais coups : à ne pas confondre avec l'ordinateur qui joue. */
+const playedTag = (move) => (move ? `<span class="tag">${t`Coup joué dans la partie`}</span>` : '');
+
 function drawMovePanel(move, radar) {
   const before = view.report && move && view.evs[move.i];
   const isBest = before?.best === move?.uci;
@@ -462,7 +465,7 @@ function drawMovePanel(move, radar) {
   });
   if (!view.report) {
     $('verdict').innerHTML =
-      `${radarHtml(radar, draw)}${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
+      `${radarHtml(radar, draw)}${playedTag(move)}${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
     return;
   }
   if (!move) {
@@ -481,6 +484,7 @@ function drawMovePanel(move, radar) {
       ${pv.length ? `<h3>${t`La suite prévue par le moteur`}</h3>${storyHtml('punish', playLine(move.after, pv, STORY), view.game.side, replay(move))}` : ''}`;
   $('verdict').innerHTML = `
     ${radarHtml(radar, draw)}
+    ${playedTag(move)}
     <h2>${esc(moveLabel(move))} <span class="${color}">${text}</span></h2>
     <p>${esc(comment)} ${esc(deed)}</p>
     ${openingNote(move)}
@@ -641,6 +645,8 @@ export function initGameView() {
       const { index, count } = place();
       if (index < count || !canContinue()) return false;
       explore(shownFen()); // au bout de la partie, l'ordinateur montre la suite
+      view.exploration.demonstrate();
+      return true;
     }
     return togglePlayIn(view.exploration);
   });

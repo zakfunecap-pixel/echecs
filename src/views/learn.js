@@ -375,9 +375,9 @@ export function lineViewer({
   const knownIn = ({ known, isNeutral }) => (isNeutral ? 0 : known);
 
   function textOf(last, isTheirs, arrows) {
-    const { index, isOver, computer } = line;
+    const { index, isOver, isWaiting, computer } = line;
     const known = knownIn(line);
-    if (known && !last)
+    if (known && !last && computer.length === 2)
       return t`Touche ⏯ pour dérouler les coups, ▶ pour aller un par un, ou joue toi-même.`;
     const { title, mark, color, text, note } = describeExploration(line);
     const isBeyond = known && last?.by === 'line' && !last.isGiven;
@@ -392,7 +392,8 @@ export function lineViewer({
         index === known &&
         !isOver &&
         (computer ? t`Fin de la variante : la suite vient du moteur.` : t`Fin de la variante.`),
-      last && (last.by !== 'line' || isOver || !computer) && note && `<strong>${esc(note)}</strong>`,
+      (isWaiting || (last && (last.by !== 'line' || isOver || computer.length < 2))) &&
+        note && `<strong>${esc(note)}</strong>`,
       arrowLegend(arrows),
     ];
     return parts.filter(Boolean).join(' ');
@@ -423,7 +424,9 @@ export function lineViewer({
     draw();
   }
 
-  const line = openExploration(fen, side, () => draw(), { moves, ...setup });
+  // Une variante est une démonstration : l'ordinateur a les deux couleurs, jouer un coup reprend la sienne.
+  const computer = moves.length ? 'wb' : undefined;
+  const line = openExploration(fen, side, () => draw(), { moves, computer, ...setup });
   if (moves.length) loadRatings().then(draw);
   const html = `
     <div class="card demo">

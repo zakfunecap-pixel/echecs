@@ -44,7 +44,7 @@ function sharedLength(one, other) {
  * @param {{ucis: string[], by: string, evaluation?: object}[]} [options.others] autres lignes à comparer, depuis la
  *   position de départ, avec l'avis du moteur après leur premier coup s'il est connu
  * @param {''|'w'|'b'|'wb'} [options.computer] couleurs jouées par l'ordinateur, l'adversaire par défaut. '' :
- *   l'utilisateur joue les deux, l'ordinateur ne joue que si on le lui demande. 'wb' : la partie se déroule seule
+ *   l'utilisateur joue les deux, l'ordinateur ne joue que si on le lui demande. 'wb' : il déroule tout à la lecture
  * @param {boolean} [options.isGraded] false : ni note ni moteur, pour jouer à deux
  * @param {boolean} [options.isNeutral] personne n'a de camp attitré : « ton coup » est celui qu'on vient de jouer
  * @param {() => 'w'|'b'} [options.bottom] échiquier neutre : camp du bas, celui que l'utilisateur garde quand
@@ -74,6 +74,7 @@ export function createExploration(
   let tries = []; // lignes quittées pour une autre, la plus récente d'abord : listes de coups
   let status = ''; // '', 'grading' (note un coup), 'reply' (l'ordinateur répond), 'line' (la suite se déroule), 'step'
   let error = '';
+  let isWaiting = false; // ⏯ touché alors que c'est à l'utilisateur de jouer
   let computer = players;
   let token = 0; // change à chaque action : une réponse du moteur devenue inutile est ignorée
 
@@ -119,6 +120,7 @@ export function createExploration(
   function begin(next) {
     status = next;
     error = '';
+    isWaiting = false;
     return ++token;
   }
 
@@ -216,22 +218,22 @@ export function createExploration(
 
   /**
    * ⏯, toujours à partir de l'endroit affiché.
-   * L'ordinateur prend la main et déroule les meilleurs coups des deux camps, sans fin. Quand l'utilisateur joue
-   * les deux couleurs, les coups déjà prévus se déroulent d'abord, puis la main lui revient : un nouvel appui
-   * continue.
+   * L'ordinateur ne joue que ses couleurs. Avec les deux, il déroule la suite sans fin ; avec une seule, il joue
+   * son coup et attend ; avec aucune, il ne joue rien. Une couleur réglée sur « Moi » ne bouge jamais ici.
    */
   async function playLine() {
+    const canPlay = () => computer.includes(turn()) && !isOver();
+    if (!canPlay()) {
+      begin('');
+      isWaiting = !isOver();
+      return onChange();
+    }
     const my = begin('line');
     onChange();
     try {
-      const planned = computer ? 0 : steps.length - index;
-      const limit = planned || MAX_AUTO;
-      for (let count = 0; count < limit && my === token && !isOver(); count++) {
+      for (let count = 0; count < MAX_AUTO && my === token && canPlay(); count++) {
         const pace = wait(PACE);
-        if (planned) {
-          index++;
-          onChange();
-        } else await playEngine(my, 'line', { isLong: true });
+        await playEngine(my, 'line', { isLong: computer.length === 2 });
         await pace;
         const { note = '', isGiven } = steps[index - 1] || {};
         if (isGiven && note && my === token) await wait(readingTime(note) - PACE);
@@ -240,6 +242,12 @@ export function createExploration(
     } catch (reason) {
       fail(my, reason);
     }
+  }
+
+  /** Une démonstration demandée par l'utilisateur : les deux couleurs passent à l'ordinateur, et il déroule. */
+  function demonstrate() {
+    setPlayers('wb');
+    return playLine();
   }
 
   /** Un seul coup de l'ordinateur, le meilleur, pour le camp dont c'est le tour. */
@@ -273,8 +281,15 @@ export function createExploration(
     if (index === steps.length) reply('line');
   }
 
-  /** L'utilisateur veut jouer, mais c'est à l'adversaire : il joue d'abord, le coup déjà prévu s'il y en a un. */
+  /**
+   * L'utilisateur veut jouer, mais c'est à l'adversaire : il joue d'abord, le coup déjà prévu s'il y en a un.
+   * Pendant une démonstration, l'utilisateur reprend sa couleur.
+   */
   function takeHand() {
+    if (computer.length === 2) {
+      setPlayers(side === 'w' ? 'b' : 'w');
+      onChange();
+    }
     if (status || !isItsTurn()) return;
     if (index < steps.length) goTo(index + 1);
     else reply('line');
@@ -384,6 +399,10 @@ export function createExploration(
     get status() {
       return status;
     },
+    /** L'utilisateur a touché ⏯, mais c'est à lui de jouer. */
+    get isWaiting() {
+      return isWaiting;
+    },
     get error() {
       return error;
     },
@@ -412,6 +431,7 @@ export function createExploration(
     play,
     reply,
     playLine,
+    demonstrate,
     playBest: () => playOne('best'),
     pause,
     takeHand,

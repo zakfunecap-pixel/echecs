@@ -826,7 +826,7 @@ function step(direction) {
 function togglePlay() {
   if (free.isOpen) return free.togglePlay();
   if (!session || session.back || !canFollow()) return false;
-  explore().playLine();
+  explore().demonstrate();
   return true;
 }
 
@@ -979,7 +979,7 @@ export function initPracticeView(openAt) {
     threat: giveThreat,
     now: () => browse(0),
     skip: skipLead,
-    follow: () => explore().playLine(),
+    follow: () => explore().demonstrate(),
     why: openWhy,
     whyClose: closeWhy,
     rival: openRival,

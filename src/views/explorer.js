@@ -13,7 +13,7 @@ import { esc, icon } from '../dom.js';
 import { react, reactToGrade } from '../fun.js';
 import { t } from '../i18n.js';
 import { radarHtml, radarOf } from '../radar.js';
-import { drawSteps, stepTo } from '../steps.js';
+import { drawSteps, stepTo, stopAutoplay } from '../steps.js';
 
 const SHOWN_TRIES = 4;
 
@@ -22,6 +22,7 @@ let current = null; // dernier essai ouvert : un seul déroule sa suite à la fo
 /** Commence un essai de coups. Paramètres : voir createExploration. */
 export function openExploration(fen, side, onChange, options) {
   stopBackground();
+  stopAutoplay(); // sinon elle avancerait dans cet échiquier
   current?.stop();
   // Un essai remplacé par un autre ne dessine plus rien, même si le moteur lui répond en retard.
   const opened = createExploration(fen, side, () => current === opened && onChange(), options);
@@ -54,8 +55,10 @@ export function turnIn({ status, turn, computer }) {
 export const positionIn = (exploration) => new Chess(exploration.fen);
 
 /** Pour createMoveInput : camp dont on peut toucher une pièce même si c'est à l'ordinateur de jouer. */
-export const ownIn = ({ computer, isOver }) =>
-  computer.length === 1 && !isOver ? (computer === 'w' ? 'b' : 'w') : null;
+export function ownIn({ computer, side, isOver }) {
+  if (!computer || isOver) return null;
+  return computer.length === 2 ? side : computer === 'w' ? 'b' : 'w';
+}
 
 /**
  * Toucher l'échiquier pendant que la suite se déroule l'arrête : le même appui choisit la pièce à jouer.
@@ -98,6 +101,12 @@ function endText({ fen, turn, side, isNeutral }) {
   return turn === side ? t`Tu es mat.` : t`Échec et mat, bravo !`;
 }
 
+/** ⏯ ne joue jamais une couleur réglée sur « Moi » : dire comment avancer. */
+const waitText = (turn) =>
+  turn === 'w'
+    ? t`À toi : les Blancs sont sur « Moi ». Joue, ou mets-les sur « L'ordi ».`
+    : t`À toi : les Noirs sont sur « Moi ». Joue, ou mets-les sur « L'ordi ».`;
+
 /** Quand l'utilisateur joue les deux camps : quelles pièces il doit déplacer maintenant. */
 function whoPlays({ turn, side, isNeutral }) {
   if (isNeutral) return turn === 'w' ? t`Aux Blancs de jouer.` : t`Aux Noirs de jouer.`;
@@ -122,6 +131,7 @@ export function describeExploration(exploration) {
     isNeutral,
     turn,
     computer,
+    isWaiting,
   } = exploration;
   const isItsTurn = computer === turn; // jamais quand il joue seul : l'utilisateur peut prendre la main
   const step = steps[index - 1];
@@ -158,13 +168,16 @@ export function describeExploration(exploration) {
   else if (isOver) view.note = endText(exploration);
   else if (status === 'reply') view.note = t`L'ordinateur répond…`;
   else if (status === 'step') view.note = t`Je cherche le meilleur coup…`;
+  else if (isWaiting) view.note = waitText(turn);
   else if (!computer) view.note = status || !step || !isGraded ? '' : whoPlays(exploration);
   else if (step?.by === 'user' && !isItsTurn && !status) view.note = t`À toi. L'ordi répondra à ton coup.`;
   else if (step?.by === 'reply') view.note = t`L'ordinateur répond ${spoken(step.san)}. À toi.`;
   else if (['line', 'past'].includes(step?.by) && !status)
     view.note = isItsTurn
       ? t`Au tour de l'ordinateur : ▶ le fait jouer.`
-      : t`Continue avec ▶, ou joue ton propre coup.`;
+      : computer.length === 2
+        ? t`Continue avec ▶, ou joue ton propre coup.`
+        : t`À toi de jouer.`;
   return view;
 }
 
@@ -331,7 +344,7 @@ export function drawTools(element, exploration, back) {
 export function stepsIn({ index, steps, isOver, status, isGraded }) {
   const isAtEnd = index === steps.length;
   const isSearching = status === 'step';
-  // Au bout, ▶ continue : le moteur joue le meilleur coup. Et ⏯ lui donne la main.
+  // Au bout, ▶ continue : le moteur joue le meilleur coup. Et ⏯ lui fait jouer ses couleurs.
   return {
     noBack: !index,
     noForward: isSearching || (isAtEnd && (isOver || !isGraded)),
@@ -347,7 +360,7 @@ export function moveIn(exploration, direction) {
   else exploration.goTo(stepTo(direction, exploration.index, exploration.steps.length));
 }
 
-/** ⏯ : donne la main à l'ordinateur, ou la reprend. */
+/** ⏯ : l'ordinateur joue ses couleurs, ou s'arrête. */
 export function togglePlayIn(exploration) {
   if (exploration.status === 'line') exploration.pause();
   else exploration.playLine();
@@ -445,7 +458,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
       drawTools(tools, exploration, { act: 'quit', text: quit });
     },
     step: (direction) => moveIn(exploration, direction),
-    /** Pour initSteps : ⏯ donne la main à l'ordinateur. */
+    /** Pour initSteps : ⏯ fait jouer ses couleurs à l'ordinateur. */
     togglePlay() {
       return Boolean(exploration) && togglePlayIn(exploration);
     },

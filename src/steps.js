@@ -20,7 +20,6 @@ const stepButtons = () =>
 
 // ---------- Lecture automatique ----------
 
-const MAX_FOUND = 16; // coups cherchés par le moteur d'affilée ; un nouvel appui continue
 const POLL = 80;
 
 let playing = null; // barre dont les coups se déroulent, ou null
@@ -65,9 +64,8 @@ export async function startAutoplay(bar) {
   const isStopped = () => my !== token || !bar.isConnected || !bar.offsetParent;
   const next = () => buttonOf(bar, 'next');
 
-  let found = 0;
-  while (!isStopped() && !next().disabled) {
-    if (buttonOf(bar, 'last').disabled && ++found > MAX_FOUND) break;
+  // Au dernier coup connu, ▶ demanderait un coup au moteur : la lecture ne le fait pas à la place de l'utilisateur.
+  while (!isStopped() && !next().disabled && !buttonOf(bar, 'last').disabled) {
     next().click();
     while (!isStopped() && states.get(bar).isBusy) await wait(POLL);
     if (isStopped() || states.get(bar).isPausePoint) break;

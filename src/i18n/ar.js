@@ -1018,6 +1018,11 @@ export default {
   Ordi: 'الحاسوب',
   Moi: 'أنا',
   "L'ordi": 'الحاسوب',
+  "À toi : les Blancs sont sur « Moi ». Joue, ou mets-les sur « L'ordi ».":
+    'دورك: الأبيض على «أنا». العب، أو حوّله إلى «الحاسوب».',
+  "À toi : les Noirs sont sur « Moi ». Joue, ou mets-les sur « L'ordi ».":
+    'دورك: الأسود على «أنا». العب، أو حوّله إلى «الحاسوب».',
+  'Coup joué dans la partie': 'نقلة لُعبت في المباراة',
   'Qui joue les Blancs': 'من يلعب بالأبيض',
   'Qui joue les Noirs': 'من يلعب بالأسود',
   'À la place, {0} {1}.': 'بدلاً منها، {0}: {1}.',

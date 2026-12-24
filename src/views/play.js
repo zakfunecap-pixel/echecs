@@ -732,7 +732,7 @@ export async function initPlayView() {
   initSteps($('pSteps'), browse, () => {
     if (free.isOpen) return free.togglePlay();
     if (back || !canContinue()) return false;
-    explore().playLine(); // l'ordinateur continue pour les deux camps, sans toucher à la partie
+    explore().demonstrate(); // l'ordinateur continue pour les deux camps, sans toucher à la partie
     return true;
   });
   $('pTry').onclick = () => {
