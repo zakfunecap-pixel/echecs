@@ -11,6 +11,7 @@
 //   force          niveau de l'ordinateur : { level, auto, losses }, voir chess/opponent.js
 //   pendule        minutes par joueur contre l'ordinateur, 0 sans pendule
 //   adversaire     personnage et sorte de partie choisis : { rival, rule }
+//   fautes         grosses erreurs par partie, voir chess/stats.js
 //   conseil        dernier groupe d'erreurs conseillé
 //   rev/<exercice> révision espacée, voir progress.js
 //   activite       exercices par jour, voir activity.js

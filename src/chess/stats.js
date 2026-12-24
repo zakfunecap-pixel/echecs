@@ -1,13 +1,42 @@
 // Bilan des grosses erreurs sur les dernières parties de la cadence étudiée, voir pace.js.
 import { PRECOMPUTED_STATS_URL, STATS } from '../config.js';
 import { isOwner } from '../data/player.js';
+import { storage } from '../data/storage.js';
 import { byDate } from '../state.js';
 import { isMainPace, mainPace } from './pace.js';
-import { plies, review } from './analysis.js';
+import { measure, plies } from './analysis.js';
 import { adviceFor, classify, GROUP_OF } from './mistakes.js';
 
 let precomputed = null; // { empreinte de la partie : [[demi-coup, type], …] }
 const errorsByGame = new Map();
+
+// Gardées sur l'appareil : relire 200 parties à chaque ouverture prendrait plusieurs secondes sur un téléphone.
+const STORED = 'fautes'; // { partie : [[demi-coup, type], …] }
+const SLICE = 12; // ms de calcul d'affilée avant de laisser l'écran répondre
+let isRestored = false;
+let isChanged = false;
+
+async function restore() {
+  if (isRestored) return;
+  isRestored = true;
+  for (const [id, errors] of Object.entries((await storage.get(STORED)) || {})) errorsByGame.set(id, errors);
+}
+
+/** Enregistre ce qui vient d'être calculé, pour les seules parties encore utiles. */
+function keep(list) {
+  if (!isChanged) return;
+  isChanged = false;
+  const useful = list.filter(({ id }) => errorsByGame.has(id));
+  storage.set(STORED, Object.fromEntries(useful.map(({ id }) => [id, errorsByGame.get(id)])));
+}
+
+let sliceEnd = 0;
+/** Rend la main à l'écran de temps en temps. */
+async function breathe() {
+  if (performance.now() < sliceEnd) return;
+  await new Promise((resolve) => setTimeout(resolve));
+  sliceEnd = performance.now() + SLICE;
+}
 
 /** Le fichier précalculé est public : il désigne les parties par une empreinte, pas par leur identifiant. */
 async function fingerprint(id) {
@@ -30,9 +59,11 @@ async function loadPrecomputed() {
 
 /** Grosses erreurs de l'utilisateur dans une partie analysée : [[demi-coup, type], …] */
 export function blundersOf(game, evs) {
-  return review(game, plies(game), evs)
-    .moves.filter((move) => move.mine && move.kind === 'blunder')
-    .map((move) => [move.i + 1, classify(move, evs[move.i], evs[move.i + 1])]);
+  return plies(game).flatMap((move, i) =>
+    move.color === game.side && measure(move, evs[i], evs[i + 1]).kind === 'blunder'
+      ? [[i + 1, classify(move, evs[i], evs[i + 1])]]
+      : [],
+  );
 }
 
 async function errorsOf(game, analyses) {
@@ -41,6 +72,8 @@ async function errorsOf(game, analyses) {
     const errors = analysis ? blundersOf(game, analysis.evs) : precomputed[await fingerprint(game.id)];
     if (!errors) return null;
     errorsByGame.set(game.id, errors);
+    isChanged = true;
+    await breathe();
   }
   return errorsByGame.get(game.id);
 }
@@ -65,6 +98,7 @@ export async function trainingErrors(trainingGames, analyses) {
  */
 export async function computeStats(games, analyses, previousAdvice) {
   precomputed ||= await loadPrecomputed();
+  await restore();
   const pace = mainPace([...games.values()]);
   const recent = [...games.values()]
     .filter((game) => isMainPace(game, pace))
@@ -78,6 +112,7 @@ export async function computeStats(games, analyses, previousAdvice) {
     if (!found) pending.push(game);
     else for (const [ply, type] of found) errors.push({ game, ply, type, group: GROUP_OF[type] });
   }
+  keep(recent);
   const counts = {};
   for (const { group } of errors) counts[group] = (counts[group] || 0) + 1;
 

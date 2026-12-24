@@ -264,14 +264,12 @@ export default {
           open();
           isLocked = true;
           draw(
-            path
-              .slice(1)
-              .map((to, i) => ({
-                from: nameOf(path[i]),
-                to: nameOf(to),
-                role: 'plan',
-                label: t`Le plus court chemin`,
-              })),
+            path.slice(1).map((to, i) => ({
+              from: nameOf(path[i]),
+              to: nameOf(to),
+              role: 'plan',
+              label: t`Le plus court chemin`,
+            })),
           );
           ctx.say(t`Le plus court chemin`, t`Suis les flèches bleues, puis essaie à ton tour.`);
           ctx.buttons([['clear', t`À moi`, 'main']]);

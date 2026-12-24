@@ -295,6 +295,14 @@ export function kindOf(drop, isBest) {
   return 'blunder';
 }
 
+/** Ce que coûte un coup, sans l'expliquer : bien plus rapide quand il faut parcourir des centaines de parties. */
+export function measure({ color, uci }, before, after) {
+  const w0 = chancesFor(before, color);
+  const w1 = chancesFor(after, color);
+  const drop = Math.max(0, w0 - w1);
+  return { w0, w1, drop, kind: kindOf(drop, before.best === uci) };
+}
+
 /**
  * Note un coup d'après l'avis du moteur avant et après.
  * @param {Ply & {mine: boolean}} move
@@ -302,11 +310,8 @@ export function kindOf(drop, isBest) {
  *   text (explication), blame (la même sans le meilleur coup) et hint (sans rien qui donne la solution)
  */
 export function gradeMove(move, before, after) {
-  const w0 = chancesFor(before, move.color);
-  const w1 = chancesFor(after, move.color);
-  const drop = Math.max(0, w0 - w1);
-  const kind = kindOf(drop, before.best === move.uci);
-  const graded = { ...move, w0, w1, drop, kind };
+  const graded = { ...move, ...measure(move, before, after) };
+  const { kind } = graded;
   if (kind === 'inacc' || isError(graded)) Object.assign(graded, explain(graded, before, after));
   return graded;
 }
