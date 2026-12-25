@@ -14,6 +14,7 @@ import { t } from '../i18n.js';
 
 let lastRequest = 0;
 let retries = 0;
+let failures = 0; // échecs de suite, faute de réseau
 let timer = 0;
 let running = false;
 
@@ -33,7 +34,7 @@ export function setSyncMessage(message) {
 
 /** Lance une recherche, ou la programme si la dernière date de moins d'une minute. */
 export async function refresh({ isRetry = false } = {}) {
-  if (!isRetry) retries = 0;
+  if (!isRetry) retries = failures = 0;
   clearTimeout(timer);
   if (running) return;
   if (!navigator.onLine) {
@@ -68,16 +69,29 @@ export async function refresh({ isRetry = false } = {}) {
   // Délai réel de chess.com, essais compris : utile pour savoir à quoi s'attendre.
   const wait = known.size && fresh.length ? Math.round((Date.now() - fresh[0].end) / 60_000) : 0;
   const lag = wait > 0 && wait < 120 ? t`, reçue ${wait} min après la fin` : '';
-  const count = fresh.length ? t`${fresh.length} nouvelle${plural(fresh.length)}` : t`Rien de nouveau`;
-  setSyncMessage(error ? error.message : t`${count}${lag}, vérifié à ${formatTime(Date.now())}.`);
+  const at = formatTime(Date.now());
+  setSyncMessage(
+    error
+      ? error.message
+      : fresh.length
+        ? t`${fresh.length} nouvelle${plural(fresh.length)}${lag}, vérifié à ${at}.`
+        : t`Rien de nouveau chez chess.com, vérifié à ${at}. Je continue de chercher.`,
+  );
   if (fresh.length) {
     emit('games');
     if (known.size) emit('newGame', fresh[0]); // pas d'avis au tout premier chargement
   }
   if (!error) fillHistory();
-  if (!error && !document.hidden && retries < SYNC.retryMinutes.length) {
-    schedule(SYNC.retryMinutes[retries++] * 60_000);
+  if (document.hidden) return; // le retour dans l'appli relancera la recherche
+  if (error?.isNetwork) {
+    // Rien n'est arrivé à chess.com : pas besoin d'attendre la minute. Les essais s'espacent si la coupure dure.
+    lastRequest = 0;
+    schedule(SYNC.retryOffline * ++failures);
+    return;
   }
+  failures = 0;
+  // Refus : la requête suivante n'est tentée qu'après la pause, voir chesscom.js.
+  schedule((SYNC.retryMinutes[retries++] ?? SYNC.retryMinutes.at(-1)) * 60_000);
 }
 
 function schedule(delay) {
@@ -94,5 +108,6 @@ export function startSync() {
   document.addEventListener('visibilitychange', onVisibility);
   addEventListener('pageshow', (event) => event.persisted && onVisibility());
   addEventListener('online', () => refresh());
+  addEventListener('focus', () => refresh()); // iOS n'annonce pas toujours le retour autrement
   refresh();
 }

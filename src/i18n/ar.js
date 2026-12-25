@@ -919,7 +919,8 @@ export default {
   // data/chesscom.js
   'chess.com demande de patienter. Nouvel essai à partir de {0}.':
     'موقع chess.com يطلب الانتظار. محاولة جديدة ابتداء من {0}.',
-  'chess.com est injoignable. Vérifie ta connexion.': 'لا يمكن الوصول إلى chess.com. تحقّق من اتصالك.',
+  'chess.com est injoignable. Nouvel essai automatique.':
+    'لا يمكن الوصول إلى chess.com. سأحاول مرة أخرى تلقائيا.',
   'chess.com a répondu par une erreur ({0}).': 'أجاب chess.com بخطأ ({0}).',
 
   // data/sync.js
@@ -928,9 +929,9 @@ export default {
     'بدون إنترنت. مبارياتك الجديدة ستصل عند عودة الاتصال.',
   'Recherche de nouvelles parties…': 'جاري البحث عن مباريات جديدة…',
   ', reçue {0} min après la fin': '، وصلت بعد {0} د من نهايتها',
-  '{0} nouvelle{1}': 'جديد: {0 مباريات}',
-  'Rien de nouveau': 'لا جديد',
-  '{0}{1}, vérifié à {2}.': '{0}{1}، آخر تحقّق {2}.',
+  '{0} nouvelle{1}{2}, vérifié à {3}.': 'جديد: {0 مباريات}{2}، آخر تحقّق {3}.',
+  'Rien de nouveau chez chess.com, vérifié à {0}. Je continue de chercher.':
+    'لا جديد في chess.com، آخر تحقّق {0}. ما زلت أبحث.',
 
   // views/defence.js
   '{0} partie{1}, {2} des points pour toi': '{0 مباريات}، {2} من النقاط لك',

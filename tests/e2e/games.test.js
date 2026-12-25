@@ -17,6 +17,15 @@ test('charge le mois en cours, puis la nouvelle partie au retour dans l’appli'
   await app.leaveAndReturn(5);
   await app.waitText('#lastGame', /Perdu.*Alice|Alice/);
   await app.waitText('#lastGame', /tournant, au coup 3 : dame prend f7/); // analysée sans rien toucher
+  // L'écran reste allumé : une partie publiée bien plus tard arrive aussi, sans rien toucher.
+  for (let i = 0; i < 30; i++) {
+    await page.clock.fastForward(5 * 60_000 + 1000);
+    await page.waitForTimeout(30);
+  }
+  const count = app.requests.length;
+  await page.clock.fastForward(5 * 60_000 + 1000);
+  await app.waitText('#info', /Je continue de chercher/);
+  while (app.requests.length === count) await page.waitForTimeout(20);
   assert.deepEqual(app.errors, []);
   await page.click('#lastGame');
   await app.waitText('#why', /Pourquoi tu as perdu/);
@@ -50,7 +59,7 @@ test('une requête figée n’empêche pas la vérification suivante', async () 
   await app.page.waitForFunction(() => /injoignable/.test(document.querySelector('#info').innerText), null, {
     timeout: 60_000,
   });
-  await app.leaveAndReturn(5);
+  await app.page.clock.fastForward(15_000); // sans aucun geste : l'appli réessaie d'elle-même
   await app.waitText('#lastGame', /Bruno/);
   await app.page.click('#missing');
   await app.waitText('#msg', /jusqu'à 12 heures.*Dernière partie reçue : .* à \d\d:\d\d/);

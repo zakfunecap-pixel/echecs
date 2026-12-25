@@ -49,7 +49,9 @@ async function request(url) {
       signal: AbortSignal.timeout(SYNC.timeout), // sinon, une requête figée par iOS bloquerait les suivantes
     });
   } catch {
-    throw new Error(t`chess.com est injoignable. Vérifie ta connexion.`);
+    throw Object.assign(new Error(t`chess.com est injoignable. Nouvel essai automatique.`), {
+      isNetwork: true,
+    });
   }
   if (response.status === 403 || response.status === 429) {
     const until = Date.now() + SYNC.pauseAfterRefusal;
