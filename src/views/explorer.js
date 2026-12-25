@@ -87,6 +87,24 @@ export function pauseOnTouch(board, find) {
   );
 }
 
+/**
+ * « Continuer la partie » après un exercice : le coup conseillé est joué s'il ne l'était pas encore, puis
+ * l'adversaire répond. Ensuite, l'utilisateur joue sa couleur.
+ */
+export function continueIn(exploration) {
+  if (exploration.turn === exploration.side) exploration.playBest();
+  else exploration.reply();
+}
+
+/** Pourquoi on ne peut pas continuer : la partie est finie. '' tant qu'elle ne l'est pas. */
+export function overText(chess) {
+  if (!chess.isGameOver()) return '';
+  return chess.isCheckmate() ? t`Échec et mat : la partie s'arrête là.` : t`Partie nulle : elle s'arrête là.`;
+}
+
+/** Au-dessus du résultat : l'exercice est fini, quoi qu'on joue ensuite. */
+export const doneTag = (text) => `<span class="tag done">${icon('check')} ${text}</span>`;
+
 // ---------- Dessin ----------
 
 /** Chances de l'utilisateur avant ('w0') ou après ('w1') un coup, quel que soit le camp qui joue. */
@@ -316,11 +334,13 @@ const tool = (act, name, text) => `<button data-act="${act}">${icon(name)}<span>
  * Boutons d'un essai, les mêmes sous chaque échiquier : revenir, annuler, meilleur coup, puis qui joue chaque couleur.
  * @param {{act: 'quit'|'home', text: string}} back retour à ce qu'on regardait : « quit » ferme l'essai (« Revenir jouer »),
  *   « home » revient sur la variante si on l'a quittée, sinon au début
+ *   `next`, s'il est là : texte du bouton qui passe à l'exercice suivant, '' pour le cacher
  */
 const toolsHtml = (back) => `
   ${tool(back.act, 'back', back.text)}
   ${tool('undo', 'undo', t`Annuler`)}
   ${tool('bestMove', 'bulb', t`Meilleur coup`)}
+  ${'next' in back ? tool('next', 'next', '') : ''}
   <div class="who">${playerHtml('w', t`Qui joue les Blancs`)}${playerHtml('b', t`Qui joue les Noirs`)}</div>`;
 
 /** « Moi / L'ordi » pour une couleur, à côté de son roi. */
@@ -340,6 +360,10 @@ export function drawTools(element, exploration, back) {
   find('bestMove').disabled = isOver;
   find('bestMove').hidden = element.querySelector('.who').hidden = !isGraded; // à deux, le moteur ne s'en mêle pas
   if (back.act === 'quit') find('quit').lastElementChild.textContent = back.text;
+  if (find('next')) {
+    find('next').hidden = !back.next;
+    find('next').lastElementChild.textContent = back.next;
+  }
   if (back.act === 'home') {
     find('home').disabled = !index && !isAway;
     find('home').lastElementChild.textContent = isAway ? back.text : t`Au début`;
@@ -426,8 +450,10 @@ export function drawExploration(exploration, { board, bar, flip }) {
  * @param {object} options
  * @param {() => string} options.quit texte du bouton de retour
  * @param {() => void} options.redraw redessine l'écran
+ * @param {() => string} [options.done] rappel que l'exercice est fini, '' s'il ne l'est pas
+ * @param {{text: () => string, run: () => void}} [options.next] passe à la suite sans repasser par l'exercice
  */
-export function createOverlay({ board, bar, steps, panel, tools }, { quit, redraw }) {
+export function createOverlay({ board, bar, steps, panel, tools }, { quit, redraw, done, next }) {
   let exploration = null;
   let isFlipped = false;
   const close = () => {
@@ -443,6 +469,7 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
   tools.onclick = (event) => {
     const action = event.target.closest('button')?.dataset.act;
     if (action === 'quit') leave();
+    else if (action === 'next') next.run();
     else if (action) runTool(exploration, action);
   };
   panel.addEventListener('click', (event) => {
@@ -467,9 +494,14 @@ export function createOverlay({ board, bar, steps, panel, tools }, { quit, redra
     draw() {
       drawExploration(exploration, { board, bar, flip: isFlipped });
       drawSteps(steps, stepsIn(exploration));
-      panel.innerHTML = explorationPanel(exploration, redraw);
+      const text = done?.();
+      panel.innerHTML = `${text ? doneTag(text) : ''}${explorationPanel(exploration, redraw)}`;
       tools.hidden = false;
-      drawTools(tools, exploration, { act: 'quit', text: quit() });
+      drawTools(tools, exploration, {
+        act: 'quit',
+        text: quit(),
+        ...(next && { next: done() && next.text() }),
+      });
     },
     step: (direction) => moveIn(exploration, direction),
     /** Pour initSteps : ⏯ fait jouer ses couleurs à l'ordinateur. */

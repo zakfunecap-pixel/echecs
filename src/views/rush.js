@@ -17,6 +17,7 @@ import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { capital, spoken } from '../chess/words.js';
 import { t } from '../i18n.js';
+import { continueIn, createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
 
 /** duration : ms, 0 sans pendule ; lives : erreurs permises ; themes : thèmes imposés, voir rushPuzzles. */
 const MODES = {
@@ -41,6 +42,7 @@ const KEPT_SEEN = 5000;
 
 /** Série en cours : { puzzles, index, score, missed, end, chess, last, arrow, isBad, locked, result } */
 let run = null;
+let results = null; // fin de la dernière série : { html, missed }, pour y revenir après avoir continué une position
 let mode = FIRST_MODE;
 let timer = 0;
 let token = 0;
@@ -59,7 +61,8 @@ export function openRush(key) {
 export function closeRush() {
   token++;
   clearInterval(timer);
-  run = null;
+  free.close();
+  run = results = null;
 }
 
 const modeButtons = () => `
@@ -70,6 +73,7 @@ const modeButtons = () => `
     .join('')}</div>`;
 
 async function drawStart() {
+  results = null;
   const best = await bestScore(mode);
   if (run || state.view !== 'rush') return;
   $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = true;
@@ -93,6 +97,7 @@ async function start() {
     return;
   }
   const { duration, lives } = MODES[mode];
+  results = null;
   run = { puzzles, index: -1, score: 0, missed: [], lives, end: duration ? Date.now() + duration : Infinity };
   if (duration) timer = setInterval(tick, 200);
   $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = false;
@@ -168,10 +173,9 @@ async function finish() {
     seen: [...(saved.seen || []), ...puzzles.slice(0, index + 1).map(({ id }) => id)].slice(-KEPT_SEEN),
   });
   if (state.view !== 'rush') return;
-  $('rBoard').hidden = $('rBar').hidden = $('rSteps').hidden = true;
   if (isRecord) react('record');
   const recent = previous.runs.slice(0, 5).map((entry) => entry.score);
-  $('rPanel').innerHTML = `
+  const html = `
     ${modeButtons()}
     <div class="hero">
       <span class="tag">${isRecord ? t`Nouveau record !` : t`Record : ${previous.best}`}</span>
@@ -184,12 +188,21 @@ async function finish() {
       .map(({ fen, line, theme }, i) => {
         const move = new Chess(fen).move(fromUci(line[0]));
         return `
-          <div class="row">
+          <button class="row" data-missed="${i}">
             <span class="bd mini" data-board="${i}"></span>
-            <span><strong>${t`Il fallait jouer ${esc(spoken(move.san))}`}</strong><small>${esc(PROMPTS[theme] || `${capital(describeMove(move))}.`)}</small></span>
-          </div>`;
+            <span><strong>${t`Il fallait jouer ${esc(spoken(move.san))}`}</strong><small>${esc(PROMPTS[theme] || `${capital(describeMove(move))}.`)}</small><span class="tag">${move.san.endsWith('#') ? t`Voir sur l'échiquier` : t`Continuer la partie`}</span></span>
+          </button>`;
       })
       .join('')}</div>`;
+  results = { html, missed };
+  drawResults();
+}
+
+function drawResults() {
+  if (!results || state.view !== 'rush') return;
+  const { html, missed } = results;
+  $('rBoard').hidden = $('rChances').hidden = $('rBar').hidden = $('rSteps').hidden = true;
+  $('rPanel').innerHTML = html;
   for (const element of $('rPanel').querySelectorAll('[data-board]')) {
     const { fen, line } = missed[element.dataset.board];
     drawBoard({ element, fen, arrow: fromUci(line[0]), flip: fen.split(' ')[1] === 'b' });
@@ -197,11 +210,38 @@ async function finish() {
 }
 
 const input = createMoveInput($('rBoard'), {
-  position: () => run.chess,
-  side: () => (run && !run.locked && !run.isBack ? run.chess.turn() : null),
-  onMove: play,
-  redraw: () => draw(),
+  position: () => (free.isOpen ? positionIn(free.current) : run.chess),
+  side: () => {
+    if (free.isOpen) return turnIn(free.current);
+    return run && !run.locked && !run.isBack ? run.chess.turn() : null;
+  },
+  own: () => (free.isOpen ? ownIn(free.current) : null),
+  onWait: () => free.current.takeHand(),
+  onMove: (move) => (free.isOpen ? playIn(free.current, move) : play(move)),
+  redraw: () => (free.isOpen ? drawFree() : draw()),
 });
+
+// Une fois la série finie, chaque position ratée se continue sur un échiquier libre.
+const free = createOverlay(
+  { board: $('rBoard'), bar: $('rChances'), steps: $('rSteps'), panel: $('rPanel'), tools: $('rTools') },
+  { quit: () => t`Revenir à mes résultats`, redraw: () => (free.isOpen ? drawFree() : drawResults()) },
+);
+
+function drawFree() {
+  if (state.view !== 'rush') return;
+  $('rBoard').hidden = $('rSteps').hidden = false;
+  free.draw();
+  input.decorate();
+}
+
+/** Joue le coup qu'il fallait trouver, puis laisse continuer la partie. */
+function continueMissed({ fen, line }) {
+  const chess = new Chess(fen);
+  const move = chess.move(fromUci(line[0]));
+  input.reset();
+  continueIn(free.open({ fen, side: move.color, moves: [move] }));
+  scrollTo(0, 0);
+}
 
 /** ◀ montre la position avant le coup de l'adversaire, ▶ rejoue ce coup. */
 function browse(isBack) {
@@ -246,12 +286,20 @@ function draw() {
 
 export function initRushView() {
   $('rPanel').onclick = (event) => {
-    const { act, mode: chosen } = event.target.closest('button')?.dataset || {};
+    const { act, mode: chosen, missed } = event.target.closest('button')?.dataset || {};
     if (act === 'start') start();
+    else if (missed) continueMissed(results.missed[missed]);
     else if (chosen) {
       mode = chosen;
       drawStart();
     }
   };
-  initSteps($('rSteps'), (step) => browse(step === 'first' || step === 'prev'));
+  initSteps(
+    $('rSteps'),
+    (step) => {
+      if (free.isOpen) free.step(step);
+      else browse(step === 'first' || step === 'prev');
+    },
+    () => free.togglePlay(),
+  );
 }

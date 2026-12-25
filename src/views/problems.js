@@ -29,7 +29,16 @@ import { t } from '../i18n.js';
 import { createMoveInput } from '../moveInput.js';
 import { state } from '../state.js';
 import { subnav } from './subnav.js';
-import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
+import {
+  continueIn,
+  createOverlay,
+  doneTag,
+  overText,
+  ownIn,
+  playIn,
+  positionIn,
+  turnIn,
+} from './explorer.js';
 
 const START_DELAY = 600;
 const REPLY_DELAY = 650;
@@ -464,7 +473,12 @@ const canExplore = () => /done|retry/.test(run.mode);
 // Échiquier libre par-dessus le problème : « Revenir au problème » le retrouve tel quel.
 const free = createOverlay(
   { board: $('qBoard'), bar: $('qChances'), steps: $('qSteps'), panel: $('qText'), tools: $('qTools') },
-  { quit: () => t`Revenir au problème`, redraw: () => draw() },
+  {
+    quit: () => t`Revenir au problème`,
+    redraw: () => draw(),
+    done: () => (run.mode === 'done' ? t`Problème terminé` : ''),
+    next: { text: () => nextText(), run: () => goNext() },
+  },
 );
 
 /** Ouvre l'échiquier libre sur la position affichée, avec les coups qui y mènent. */
@@ -474,6 +488,16 @@ function explore() {
   const index = why ? 0 : moves.findIndex(({ after }) => after === shown) + 1;
   if (!index && shown !== problem.fen) return free.open({ fen: shown, side });
   return free.open({ fen: problem.fen, side, moves, index });
+}
+
+/** « Continuer la partie » après le problème : d'abord ce qu'il reste de la solution, puis sa propre partie. */
+function continueGame() {
+  if (run.why) {
+    Object.assign(run, { why: null, back: 0 });
+    draw();
+  }
+  continueIn(explore());
+  draw();
 }
 
 const button = dockButton;
@@ -492,12 +516,15 @@ function goNext() {
   else startProblem(theme, kind);
 }
 
+const goButton = () => button('go', t`Continuer la partie`);
+
 function buttonsFor(length) {
-  const { mode, back, why } = run;
+  const { mode, back, why, chess } = run;
+  const isOver = chess.isGameOver();
   if (why) {
     drawSteps($('qSteps'), { noBack: why.isFirst, noForward: why.isLast, text: why.step.text });
     return mode === 'done'
-      ? button('whyClose', t`Fermer`) + button('next', nextText(), 'main')
+      ? button('whyClose', t`Fermer`) + (isOver ? '' : goButton()) + button('next', nextText(), 'main')
       : button('whyClose', t`Fermer l’explication`, 'wide');
   }
   const isBusy = mode === 'wait';
@@ -511,7 +538,9 @@ function buttonsFor(length) {
   if (isBusy) return '';
   if (mode === 'done')
     return (
-      button('why', t`Pourquoi ?`) + button('free', t`Essayer mes coups`) + button('next', nextText(), 'main')
+      button('why', t`À quoi sert ce coup ?`) +
+      (isOver ? button('free', t`Essayer mes coups`) : button('follow', t`Voir la suite`) + goButton()) +
+      button('next', nextText(), 'main')
     );
   if (back) return button('now', t`Revenir à la position`, 'wide');
   const solution = button('solution', t`Voir la solution`);
@@ -594,9 +623,11 @@ function draw() {
   const names = problem.themes.map(nameOf).filter(Boolean);
   const tags =
     mode === 'done' ? `<p>${names.map((name) => `<span class="tag">${name}</span>`).join(' ')}</p>` : '';
-  $('qHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>`;
+  const finished = mode === 'done' ? doneTag(t`Problème terminé`) : '';
+  $('qHead').innerHTML = `${finished}<h2 class="${color}">${esc(title)}</h2>`;
   $('qText').innerHTML = `
     <p>${esc(text)}</p>
+    ${mode === 'done' && !back && chess.isGameOver() ? `<p><strong>${overText(chess)}</strong></p>` : ''}
     ${arrowLegend(arrows)}
     <small>${t`Tu as les ${side === 'w' ? t`blancs` : t`noirs`}.${mode === 'done' ? t` Difficulté : ${problem.rating}.` : ''}`}</small>
     ${tags}`;
@@ -613,6 +644,8 @@ export function initProblemsView() {
     whyClose: closeWhy,
     whyNot: openWhyNot,
     next: goNext,
+    go: continueGame,
+    follow: () => explore().demonstrate(),
     path: () => (location.hash = 'problemes-parcours'),
     stageAgain: () => startStage(+$('qButtons').dataset.stage),
     stageNext: () => (location.hash = `problemes-etape-${+$('qButtons').dataset.stage + 1}`),

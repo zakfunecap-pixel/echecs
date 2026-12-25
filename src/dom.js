@@ -30,6 +30,7 @@ const ACT_ICON = {
   now: 'last',
   free: 'pawn',
   follow: 'play',
+  go: 'pawn',
   game: 'list',
   rival: 'shield',
   play: 'robot',

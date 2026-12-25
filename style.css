@@ -1353,6 +1353,15 @@ p + .steps {
   font-size: 12px;
   font-weight: 700;
 }
+.tag.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tag.done .i {
+  width: 14px;
+  height: 14px;
+}
 .cta .tag {
   background: var(--card);
 }

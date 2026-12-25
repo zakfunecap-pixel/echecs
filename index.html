@@ -18,13 +18,16 @@
       try {
         const read = (key) => localStorage['v2.' + key] ?? localStorage[key];
         if (read('langue') === 'ar') Object.assign(document.documentElement, { lang: 'ar', dir: 'rtl' });
-        Object.assign(document.documentElement.dataset, { look: read('look') || 'clair', board: read('board') || 'vert' });
+        Object.assign(document.documentElement.dataset, {
+          look: read('look') || 'clair',
+          board: read('board') || 'vert',
+        });
       } catch {}
     </script>
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" href="icon.png" />
-    <link rel="stylesheet" href="style.css?v=43" />
-    <link rel="stylesheet" href="themes/v2/theme.css?v=43" />
+    <link rel="stylesheet" href="style.css?v=44" />
+    <link rel="stylesheet" href="themes/v2/theme.css?v=44" />
   </head>
   <body>
     <!-- Icônes, utilisées par <use href="#i-…"> et par icon() dans src/dom.js -->
@@ -61,34 +64,106 @@
         <circle cx="12" cy="7" r="3.2" />
         <path d="M9 11.5h6M10.5 11.5c0 3-1.5 4.5-3 6h9c-1.5-1.5-3-3-3-6M6 20.5h12" />
       </symbol>
-      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.5-4 3.5-6 7.5-6s7 2 7.5 6" /></symbol>
-      <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V20H4z" /></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4.5 20c.5-4 3.5-6 7.5-6s7 2 7.5 6" />
+      </symbol>
+      <symbol id="i-puzzle" viewBox="0 0 24 24">
+        <path d="M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V20H4z" />
+      </symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" /></symbol>
       <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l4-5 3 3 5-7" /></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.5 10" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.5 10" />
+      </symbol>
       <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5.5 13.5H11L10 21l8-11h-5.5z" /></symbol>
-      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 14v4M8 20h8" /></symbol>
-      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" /></symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></symbol>
-      <symbol id="i-laugh" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M7.5 13h9c-.4 2.7-2.2 4.2-4.5 4.2S7.9 15.7 7.5 13zM8 9.5l1.2-1 1.2 1M13.6 9.5l1.2-1 1.2 1" /></symbol>
-      <symbol id="i-robot" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11.5" rx="3.5" /><path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9.5 16h5" /><circle cx="12" cy="3.7" r=".9" /><circle cx="9" cy="12.5" r=".9" /><circle cx="15" cy="12.5" r=".9" /></symbol>
-      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 16.5c0-2-2.8-3.2-2.8-7a5.8 5.8 0 0 1 11.6 0c0 3.8-2.8 5-2.8 7zM9.5 20.5h5" /></symbol>
-      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H15a5 5 0 0 1 0 10h-4" /></symbol>
-      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></symbol>
-      <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></symbol>
-      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" /></symbol>
-      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M12 4v16M4 12h16" /></symbol>
-      <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="11" height="13.5" rx="2" /><path d="M8 4h10.5a2 2 0 0 1 2 2v11M9 11.5v4.5M6.8 13.8h4.4" /></symbol>
-      <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 8l4 4 4-7 4 7 4-4-1.8 10H5.8zM5.8 21h12.4" /></symbol>
-      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></symbol>
-      <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5.5" /><path d="M8 3l3 6M16 3l-3 6M12 12.4v4.2" /></symbol>
-      <symbol id="i-hunt" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5" /></symbol>
-      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.7v.1" /></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24">
+        <path
+          d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 14v4M8 20h8"
+        />
+      </symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24">
+        <path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7v5l3.5 2" />
+      </symbol>
+      <symbol id="i-laugh" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M7.5 13h9c-.4 2.7-2.2 4.2-4.5 4.2S7.9 15.7 7.5 13zM8 9.5l1.2-1 1.2 1M13.6 9.5l1.2-1 1.2 1" />
+      </symbol>
+      <symbol id="i-robot" viewBox="0 0 24 24">
+        <rect x="4.5" y="8" width="15" height="11.5" rx="3.5" />
+        <path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9.5 16h5" />
+        <circle cx="12" cy="3.7" r=".9" />
+        <circle cx="9" cy="12.5" r=".9" />
+        <circle cx="15" cy="12.5" r=".9" />
+      </symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24">
+        <path d="M9 16.5c0-2-2.8-3.2-2.8-7a5.8 5.8 0 0 1 11.6 0c0 3.8-2.8 5-2.8 7zM9.5 20.5h5" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H15a5 5 0 0 1 0 10h-4" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24">
+        <path d="M4 7h9M18 7h2M4 17h2M11 17h9" />
+        <circle cx="15.5" cy="7" r="2.5" />
+        <circle cx="8.5" cy="17" r="2.5" />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2.5" />
+        <path d="M12 4v16M4 12h16" />
+      </symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24">
+        <rect x="3.5" y="7" width="11" height="13.5" rx="2" />
+        <path d="M8 4h10.5a2 2 0 0 1 2 2v11M9 11.5v4.5M6.8 13.8h4.4" />
+      </symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24">
+        <path d="M4 8l4 4 4-7 4 7 4-4-1.8 10H5.8zM5.8 21h12.4" />
+      </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="4" y="5.5" width="16" height="15" rx="2.5" />
+        <path d="M4 10h16M8.5 3v4M15.5 3v4" />
+      </symbol>
+      <symbol id="i-medal" viewBox="0 0 24 24">
+        <circle cx="12" cy="14.5" r="5.5" />
+        <path d="M8 3l3 6M16 3l-3 6M12 12.4v4.2" />
+      </symbol>
+      <symbol id="i-hunt" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5" />
+      </symbol>
+      <symbol id="i-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M9.5 9.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.7v.1" />
+      </symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
-      <symbol id="i-path" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" /></symbol>
-      <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 5 5.5c-.3 3-1 5-2.8 5-1.9 0-2.2-2.5-4.2-2.5h-5c-2 0-2.3 2.5-4.2 2.5-1.8 0-2.5-2-2.8-5a5 5 0 0 1 5-5.5zM8 9.5v4M6 11.5h4M15.5 10.2v.1M17.5 12.700v.1" /></symbol>
-      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.8 0 3-1.2 4-2.9M13 9.9C14 8.2 15.2 7 17 7h3M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5" /></symbol>
-      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3.5 15 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z" /></symbol>
+      <symbol id="i-path" viewBox="0 0 24 24">
+        <circle cx="6" cy="18" r="2.5" />
+        <circle cx="18" cy="6" r="2.5" />
+        <path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
+      </symbol>
+      <symbol id="i-gamepad" viewBox="0 0 24 24">
+        <path
+          d="M7.5 7h9a5 5 0 0 1 5 5.5c-.3 3-1 5-2.8 5-1.9 0-2.2-2.5-4.2-2.5h-5c-2 0-2.3 2.5-4.2 2.5-1.8 0-2.5-2-2.8-5a5 5 0 0 1 5-5.5zM8 9.5v4M6 11.5h4M15.5 10.2v.1M17.5 12.700v.1"
+        />
+      </symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24">
+        <path
+          d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.8 0 3-1.2 4-2.9M13 9.9C14 8.2 15.2 7 17 7h3M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"
+        />
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M12 20S3.5 15 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z" />
+      </symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
     </svg>
 
@@ -158,8 +233,10 @@
       <section id="rush" class="split" hidden>
         <div class="left">
           <div id="rBar" hidden></div>
+          <div id="rChances" class="chances" role="img" aria-label="Chances de gagner" hidden></div>
           <div id="rBoard" class="bd" hidden></div>
           <div id="rSteps" class="movebar" role="group" aria-label="Parcourir les coups"></div>
+          <div id="rTools" class="tools dock" hidden></div>
         </div>
         <div id="rPanel" class="right" aria-live="polite"></div>
       </section>
@@ -204,7 +281,12 @@
           <div id="sMine">
             <div id="sLevel" class="stepper"></div>
             <button id="sAuto" class="switch" role="switch" aria-checked="true">
-              <span><strong>S'adapte à mes résultats</strong><small>Un niveau de plus quand tu gagnes, un de moins après deux défaites de suite.</small></span>
+              <span
+                ><strong>S'adapte à mes résultats</strong
+                ><small
+                  >Un niveau de plus quand tu gagnes, un de moins après deux défaites de suite.</small
+                ></span
+              >
               <i aria-hidden="true"></i>
             </button>
           </div>
@@ -245,14 +327,30 @@
             <div id="pDanger" hidden></div>
             <p id="pNote" class="note" role="status" hidden></p>
             <div id="pButtons" class="dock">
-              <button id="pAgain" class="main" hidden><svg><use href="#i-refresh" /></svg><span>Rejouer cette position</span></button>
-              <button id="pRematch" class="main" hidden><svg><use href="#i-refresh" /></svg><span>Revanche</span></button>
-              <button id="pReview" hidden><svg><use href="#i-target" /></svg><span>Analyser cette partie</span></button>
-              <button id="pNow" class="main" hidden><svg><use href="#i-last" /></svg><span>Revenir à la position</span></button>
-              <button id="pUndo"><svg><use href="#i-undo" /></svg><span>Annuler le coup</span></button>
-              <button id="pHint"><svg><use href="#i-bulb" /></svg><span>Indice</span></button>
-              <button id="pTry"><svg><use href="#i-pawn" /></svg><span>Essayer mes coups</span></button>
-              <button id="pResign"><svg><use href="#i-flag" /></svg><span>Abandonner</span></button>
+              <button id="pAgain" class="main" hidden>
+                <svg><use href="#i-refresh" /></svg><span>Rejouer cette position</span>
+              </button>
+              <button id="pRematch" class="main" hidden>
+                <svg><use href="#i-refresh" /></svg><span>Revanche</span>
+              </button>
+              <button id="pReview" hidden>
+                <svg><use href="#i-target" /></svg><span>Analyser cette partie</span>
+              </button>
+              <button id="pNow" class="main" hidden>
+                <svg><use href="#i-last" /></svg><span>Revenir à la position</span>
+              </button>
+              <button id="pUndo">
+                <svg><use href="#i-undo" /></svg><span>Annuler le coup</span>
+              </button>
+              <button id="pHint">
+                <svg><use href="#i-bulb" /></svg><span>Indice</span>
+              </button>
+              <button id="pTry">
+                <svg><use href="#i-pawn" /></svg><span>Essayer mes coups</span>
+              </button>
+              <button id="pResign">
+                <svg><use href="#i-flag" /></svg><span>Abandonner</span>
+              </button>
             </div>
             <div id="pLevel" class="stepper"></div>
             <p id="pMoves" class="line"></p>
@@ -347,13 +445,27 @@
       <form id="whoForm">
         <div id="whoLanguage"></div>
         <h2 id="whoT">Quel est ton pseudo chess.com ?</h2>
-        <p>Je lis tes parties publiques pour t'aider à progresser. Aucun mot de passe : tes analyses et ta progression restent sur ton téléphone.</p>
-        <input id="whoName" aria-label="Pseudo chess.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <p>
+          Je lis tes parties publiques pour t'aider à progresser. Aucun mot de passe : tes analyses et ta
+          progression restent sur ton téléphone.
+        </p>
+        <input
+          id="whoName"
+          aria-label="Pseudo chess.com"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="go"
+        />
         <p id="whoMsg" role="status"></p>
         <button id="whoGo" class="main big">C'est moi</button>
         <div id="whoKnown" class="two"></div>
         <div id="whoJokes"></div>
-        <p id="whoInstall" class="hint">Sur iPhone, installe d'abord l'appli : dans Safari, touche Partager, puis « Sur l'écran d'accueil ». Ouvre-la ensuite depuis son icône.</p>
+        <p id="whoInstall" class="hint">
+          Sur iPhone, installe d'abord l'appli : dans Safari, touche Partager, puis « Sur l'écran d'accueil ».
+          Ouvre-la ensuite depuis son icône.
+        </p>
         <button id="whoClose" type="button" class="wide">Annuler</button>
       </form>
     </div>
@@ -362,104 +474,104 @@
 <script type="importmap">
 {
   "imports": {
-    "./src/app.js": "./src/app.js?v=43",
-    "./src/background.js": "./src/background.js?v=43",
-    "./src/bar.js": "./src/bar.js?v=43",
-    "./src/board.js": "./src/board.js?v=43",
-    "./src/chart.js": "./src/chart.js?v=43",
-    "./src/chess/analysis.js": "./src/chess/analysis.js?v=43",
-    "./src/chess/book.js": "./src/chess/book.js?v=43",
-    "./src/chess/characters.js": "./src/chess/characters.js?v=43",
-    "./src/chess/clock.js": "./src/chess/clock.js?v=43",
-    "./src/chess/conversion.js": "./src/chess/conversion.js?v=43",
-    "./src/chess/dangers.js": "./src/chess/dangers.js?v=43",
-    "./src/chess/defence.js": "./src/chess/defence.js?v=43",
-    "./src/chess/engine.js": "./src/chess/engine.js?v=43",
-    "./src/chess/evaluations.js": "./src/chess/evaluations.js?v=43",
-    "./src/chess/explore.js": "./src/chess/explore.js?v=43",
-    "./src/chess/habits.js": "./src/chess/habits.js?v=43",
-    "./src/chess/lines.js": "./src/chess/lines.js?v=43",
-    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=43",
-    "./src/chess/openings.js": "./src/chess/openings.js?v=43",
-    "./src/chess/opponent.js": "./src/chess/opponent.js?v=43",
-    "./src/chess/pace.js": "./src/chess/pace.js?v=43",
-    "./src/chess/problems.js": "./src/chess/problems.js?v=43",
-    "./src/chess/repertoire.js": "./src/chess/repertoire.js?v=43",
-    "./src/chess/rival.js": "./src/chess/rival.js?v=43",
-    "./src/chess/scouting.js": "./src/chess/scouting.js?v=43",
-    "./src/chess/session.js": "./src/chess/session.js?v=43",
-    "./src/chess/stats.js": "./src/chess/stats.js?v=43",
-    "./src/chess/suites.js": "./src/chess/suites.js?v=43",
-    "./src/chess/themes.js": "./src/chess/themes.js?v=43",
-    "./src/chess/trends.js": "./src/chess/trends.js?v=43",
-    "./src/chess/why.js": "./src/chess/why.js?v=43",
-    "./src/chess/words.js": "./src/chess/words.js?v=43",
-    "./src/config.js": "./src/config.js?v=43",
-    "./src/data/activity.js": "./src/data/activity.js?v=43",
-    "./src/data/chesscom.js": "./src/data/chesscom.js?v=43",
-    "./src/data/collection.js": "./src/data/collection.js?v=43",
-    "./src/data/compact.js": "./src/data/compact.js?v=43",
-    "./src/data/history.js": "./src/data/history.js?v=43",
-    "./src/data/level.js": "./src/data/level.js?v=43",
-    "./src/data/local.js": "./src/data/local.js?v=43",
-    "./src/data/offline.js": "./src/data/offline.js?v=43",
-    "./src/data/player.js": "./src/data/player.js?v=43",
-    "./src/data/problemRecord.js": "./src/data/problemRecord.js?v=43",
-    "./src/data/progress.js": "./src/data/progress.js?v=43",
-    "./src/data/savedSession.js": "./src/data/savedSession.js?v=43",
-    "./src/data/skills.js": "./src/data/skills.js?v=43",
-    "./src/data/speed.js": "./src/data/speed.js?v=43",
-    "./src/data/storage.js": "./src/data/storage.js?v=43",
-    "./src/data/sync.js": "./src/data/sync.js?v=43",
-    "./src/data/trophies.js": "./src/data/trophies.js?v=43",
-    "./src/dom.js": "./src/dom.js?v=43",
-    "./src/fun.js": "./src/fun.js?v=43",
-    "./src/games/hanging.js": "./src/games/hanging.js?v=43",
-    "./src/games/legend.js": "./src/games/legend.js?v=43",
-    "./src/games/legendGames.js": "./src/games/legendGames.js?v=43",
-    "./src/games/memory.js": "./src/games/memory.js?v=43",
-    "./src/games/squares.js": "./src/games/squares.js?v=43",
-    "./src/games/stars.js": "./src/games/stars.js?v=43",
-    "./src/games/verdict.js": "./src/games/verdict.js?v=43",
-    "./src/i18n.js": "./src/i18n.js?v=43",
-    "./src/i18n/ar.js": "./src/i18n/ar.js?v=43",
-    "./src/insights.js": "./src/insights.js?v=43",
-    "./src/moveInput.js": "./src/moveInput.js?v=43",
-    "./src/period.js": "./src/period.js?v=43",
-    "./src/radar.js": "./src/radar.js?v=43",
-    "./src/skin.js": "./src/skin.js?v=43",
-    "./src/state.js": "./src/state.js?v=43",
-    "./src/staticText.js": "./src/staticText.js?v=43",
-    "./src/steps.js": "./src/steps.js?v=43",
-    "./src/views/arcade.js": "./src/views/arcade.js?v=43",
-    "./src/views/defence.js": "./src/views/defence.js?v=43",
-    "./src/views/errors.js": "./src/views/errors.js?v=43",
-    "./src/views/explorer.js": "./src/views/explorer.js?v=43",
-    "./src/views/free.js": "./src/views/free.js?v=43",
-    "./src/views/game.js": "./src/views/game.js?v=43",
-    "./src/views/home.js": "./src/views/home.js?v=43",
-    "./src/views/importDialog.js": "./src/views/importDialog.js?v=43",
-    "./src/views/language.js": "./src/views/language.js?v=43",
-    "./src/views/learn.js": "./src/views/learn.js?v=43",
-    "./src/views/list.js": "./src/views/list.js?v=43",
-    "./src/views/opponents.js": "./src/views/opponents.js?v=43",
-    "./src/views/play.js": "./src/views/play.js?v=43",
-    "./src/views/player.js": "./src/views/player.js?v=43",
-    "./src/views/practice.js": "./src/views/practice.js?v=43",
-    "./src/views/problems.js": "./src/views/problems.js?v=43",
-    "./src/views/profile.js": "./src/views/profile.js?v=43",
-    "./src/views/progress.js": "./src/views/progress.js?v=43",
-    "./src/views/rush.js": "./src/views/rush.js?v=43",
-    "./src/views/seats.js": "./src/views/seats.js?v=43",
-    "./src/views/settings.js": "./src/views/settings.js?v=43",
-    "./src/views/subnav.js": "./src/views/subnav.js?v=43",
-    "./src/views/trophies.js": "./src/views/trophies.js?v=43",
-    "./src/views/winning.js": "./src/views/winning.js?v=43",
-    "./vendor/chess.js": "./vendor/chess.js?v=43"
+    "./src/app.js": "./src/app.js?v=44",
+    "./src/background.js": "./src/background.js?v=44",
+    "./src/bar.js": "./src/bar.js?v=44",
+    "./src/board.js": "./src/board.js?v=44",
+    "./src/chart.js": "./src/chart.js?v=44",
+    "./src/chess/analysis.js": "./src/chess/analysis.js?v=44",
+    "./src/chess/book.js": "./src/chess/book.js?v=44",
+    "./src/chess/characters.js": "./src/chess/characters.js?v=44",
+    "./src/chess/clock.js": "./src/chess/clock.js?v=44",
+    "./src/chess/conversion.js": "./src/chess/conversion.js?v=44",
+    "./src/chess/dangers.js": "./src/chess/dangers.js?v=44",
+    "./src/chess/defence.js": "./src/chess/defence.js?v=44",
+    "./src/chess/engine.js": "./src/chess/engine.js?v=44",
+    "./src/chess/evaluations.js": "./src/chess/evaluations.js?v=44",
+    "./src/chess/explore.js": "./src/chess/explore.js?v=44",
+    "./src/chess/habits.js": "./src/chess/habits.js?v=44",
+    "./src/chess/lines.js": "./src/chess/lines.js?v=44",
+    "./src/chess/mistakes.js": "./src/chess/mistakes.js?v=44",
+    "./src/chess/openings.js": "./src/chess/openings.js?v=44",
+    "./src/chess/opponent.js": "./src/chess/opponent.js?v=44",
+    "./src/chess/pace.js": "./src/chess/pace.js?v=44",
+    "./src/chess/problems.js": "./src/chess/problems.js?v=44",
+    "./src/chess/repertoire.js": "./src/chess/repertoire.js?v=44",
+    "./src/chess/rival.js": "./src/chess/rival.js?v=44",
+    "./src/chess/scouting.js": "./src/chess/scouting.js?v=44",
+    "./src/chess/session.js": "./src/chess/session.js?v=44",
+    "./src/chess/stats.js": "./src/chess/stats.js?v=44",
+    "./src/chess/suites.js": "./src/chess/suites.js?v=44",
+    "./src/chess/themes.js": "./src/chess/themes.js?v=44",
+    "./src/chess/trends.js": "./src/chess/trends.js?v=44",
+    "./src/chess/why.js": "./src/chess/why.js?v=44",
+    "./src/chess/words.js": "./src/chess/words.js?v=44",
+    "./src/config.js": "./src/config.js?v=44",
+    "./src/data/activity.js": "./src/data/activity.js?v=44",
+    "./src/data/chesscom.js": "./src/data/chesscom.js?v=44",
+    "./src/data/collection.js": "./src/data/collection.js?v=44",
+    "./src/data/compact.js": "./src/data/compact.js?v=44",
+    "./src/data/history.js": "./src/data/history.js?v=44",
+    "./src/data/level.js": "./src/data/level.js?v=44",
+    "./src/data/local.js": "./src/data/local.js?v=44",
+    "./src/data/offline.js": "./src/data/offline.js?v=44",
+    "./src/data/player.js": "./src/data/player.js?v=44",
+    "./src/data/problemRecord.js": "./src/data/problemRecord.js?v=44",
+    "./src/data/progress.js": "./src/data/progress.js?v=44",
+    "./src/data/savedSession.js": "./src/data/savedSession.js?v=44",
+    "./src/data/skills.js": "./src/data/skills.js?v=44",
+    "./src/data/speed.js": "./src/data/speed.js?v=44",
+    "./src/data/storage.js": "./src/data/storage.js?v=44",
+    "./src/data/sync.js": "./src/data/sync.js?v=44",
+    "./src/data/trophies.js": "./src/data/trophies.js?v=44",
+    "./src/dom.js": "./src/dom.js?v=44",
+    "./src/fun.js": "./src/fun.js?v=44",
+    "./src/games/hanging.js": "./src/games/hanging.js?v=44",
+    "./src/games/legend.js": "./src/games/legend.js?v=44",
+    "./src/games/legendGames.js": "./src/games/legendGames.js?v=44",
+    "./src/games/memory.js": "./src/games/memory.js?v=44",
+    "./src/games/squares.js": "./src/games/squares.js?v=44",
+    "./src/games/stars.js": "./src/games/stars.js?v=44",
+    "./src/games/verdict.js": "./src/games/verdict.js?v=44",
+    "./src/i18n.js": "./src/i18n.js?v=44",
+    "./src/i18n/ar.js": "./src/i18n/ar.js?v=44",
+    "./src/insights.js": "./src/insights.js?v=44",
+    "./src/moveInput.js": "./src/moveInput.js?v=44",
+    "./src/period.js": "./src/period.js?v=44",
+    "./src/radar.js": "./src/radar.js?v=44",
+    "./src/skin.js": "./src/skin.js?v=44",
+    "./src/state.js": "./src/state.js?v=44",
+    "./src/staticText.js": "./src/staticText.js?v=44",
+    "./src/steps.js": "./src/steps.js?v=44",
+    "./src/views/arcade.js": "./src/views/arcade.js?v=44",
+    "./src/views/defence.js": "./src/views/defence.js?v=44",
+    "./src/views/errors.js": "./src/views/errors.js?v=44",
+    "./src/views/explorer.js": "./src/views/explorer.js?v=44",
+    "./src/views/free.js": "./src/views/free.js?v=44",
+    "./src/views/game.js": "./src/views/game.js?v=44",
+    "./src/views/home.js": "./src/views/home.js?v=44",
+    "./src/views/importDialog.js": "./src/views/importDialog.js?v=44",
+    "./src/views/language.js": "./src/views/language.js?v=44",
+    "./src/views/learn.js": "./src/views/learn.js?v=44",
+    "./src/views/list.js": "./src/views/list.js?v=44",
+    "./src/views/opponents.js": "./src/views/opponents.js?v=44",
+    "./src/views/play.js": "./src/views/play.js?v=44",
+    "./src/views/player.js": "./src/views/player.js?v=44",
+    "./src/views/practice.js": "./src/views/practice.js?v=44",
+    "./src/views/problems.js": "./src/views/problems.js?v=44",
+    "./src/views/profile.js": "./src/views/profile.js?v=44",
+    "./src/views/progress.js": "./src/views/progress.js?v=44",
+    "./src/views/rush.js": "./src/views/rush.js?v=44",
+    "./src/views/seats.js": "./src/views/seats.js?v=44",
+    "./src/views/settings.js": "./src/views/settings.js?v=44",
+    "./src/views/subnav.js": "./src/views/subnav.js?v=44",
+    "./src/views/trophies.js": "./src/views/trophies.js?v=44",
+    "./src/views/winning.js": "./src/views/winning.js?v=44",
+    "./vendor/chess.js": "./vendor/chess.js?v=44"
   }
 }
 </script>
 <!-- versions:end -->
-    <script type="module" src="src/app.js?v=43"></script>
+    <script type="module" src="src/app.js?v=44"></script>
   </body>
 </html>

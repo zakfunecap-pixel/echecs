@@ -131,6 +131,7 @@ Tout texte venu de l'extérieur (pseudos, ouvertures) passe par `esc()` avant d'
 - **Parties de légende** (`games/legendGames.js`) : onze parties célèbres. Un test rejoue chaque coup.
 - **Parcours et problème du jour** (`views/problems.js`) : 36 étapes de six problèmes, de plus en plus dures ; celles sous le score de l'utilisateur sont ouvertes d'office. Le problème du jour est choisi par la date, sans serveur.
 - **Me défendre** (`chess/defence.js`) : on regroupe les positions d'ouverture qui reviennent dans les 400 dernières parties. Celles qui coûtent le plus de points passent devant, une seule par branche. Les parties des adversaires suivis contre d'autres joueurs comptent aussi, tant que le camp de l'utilisateur y joue comme lui.
+- **Continuer la partie** : un exercice, un problème ou une position ratée en série éclair, une fois fini, se continue contre l'ordinateur sur l'échiquier libre (`continueIn`, `views/explorer.js`). Le coup conseillé est joué d'abord. Le résultat est déjà gardé et ne change plus ; « Exercice suivant » reste sous l'échiquier.
 - **Voir la suite** : après une variante, un exemple ou un exercice, l'échiquier libre déroule les meilleurs coups. Les suites des variantes sont calculées d'avance dans `data/suites.json` (`chess/suites.js`) ; au-delà, le moteur du téléphone cherche à la demande.
 - **Révisions** (`data/progress.js`) : 1, 3, 7, 16 puis 35 jours. C'est su après trois réussites espacées.
 - **Plan contre un adversaire** (`chess/scouting.js`) : chaque phrase demande au moins 5 cas et cite le nombre de parties.

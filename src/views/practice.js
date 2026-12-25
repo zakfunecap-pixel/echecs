@@ -21,7 +21,16 @@ import { repliesSeen } from '../insights.js';
 import { createMoveInput } from '../moveInput.js';
 import { radarHtml, radarOf } from '../radar.js';
 import { state } from '../state.js';
-import { createOverlay, ownIn, playIn, positionIn, turnIn } from './explorer.js';
+import {
+  continueIn,
+  createOverlay,
+  doneTag,
+  overText,
+  ownIn,
+  playIn,
+  positionIn,
+  turnIn,
+} from './explorer.js';
 import { startTraining } from './play.js';
 import { capital, spoken } from '../chess/words.js';
 import { t } from '../i18n.js';
@@ -774,7 +783,12 @@ const canExplore = () => /done|retry|why/.test(session.mode);
 // Échiquier libre par-dessus l'exercice : « L'exercice » le retrouve tel quel.
 const free = createOverlay(
   { board: $('xBoard'), bar: $('xBar'), steps: $('xSteps'), panel: $('xText'), tools: $('xTools') },
-  { quit: () => t`Revenir à l’exercice`, redraw: () => draw() },
+  {
+    quit: () => t`Revenir à l’exercice`,
+    redraw: () => draw(),
+    done: () => (isFinished() ? t`Exercice terminé` : ''),
+    next: { text: () => nextText(), run: () => next() },
+  },
 );
 
 /**
@@ -790,6 +804,20 @@ function explore(rest = []) {
   const index = moves.findLastIndex(({ after }) => after === shown) + 1;
   if (!index && moves[0]?.before !== shown) return free.open({ fen: shown, side });
   return free.open({ fen: moves[0].before, side, moves, past: past.length, index });
+}
+
+/** « Continuer la partie », depuis la fin de l'exercice. Son résultat est déjà gardé : il ne bouge plus. */
+function continueGame() {
+  if (session.mode === 'why') {
+    Object.assign(session, { mode: 'done', back: 0, why: null });
+    draw();
+  }
+  const isLine = item().kind === 'line';
+  const exploration = explore();
+  // Au bout d'une variante, le coup suivant n'est pas dans la leçon : c'est à l'utilisateur de le trouver.
+  if (isLine) exploration.reply();
+  else continueIn(exploration);
+  draw();
 }
 
 const sideOf = ({ kind, openingId, side }) => (kind === 'line' ? OPENINGS[openingId].side : side);
@@ -811,6 +839,12 @@ function stepsState() {
     isPausePoint: mode === 'done' && !back,
   };
 }
+
+/** La réponse est connue, même si l'on en regarde l'explication. */
+const isFinished = () => (session.mode === 'why' ? session.modeBefore : session.mode) === 'done';
+
+const nextText = () =>
+  session.index + 1 === session.items.length ? t`Voir mon résultat` : t`Exercice suivant`;
 
 const canFollow = () => session.mode === 'done' && !session.chess.isGameOver();
 
@@ -839,11 +873,10 @@ function pastButtons() {
     : [button('now', t`Revenir à la position`, 'wide')];
 }
 
+const goButton = () => button('go', t`Continuer la partie`);
+
 function buttonsFor() {
-  const { mode, index, items, back, guided, arrow } = session;
-  const isLast = index + 1 === items.length;
-  const nextButton = (className) =>
-    button('next', isLast ? t`Voir mon résultat` : t`Exercice suivant`, className);
+  const { mode, back, guided, arrow, chess } = session;
   const current = item();
   const isLine = current.kind === 'line';
   if (mode === 'end') {
@@ -853,18 +886,23 @@ function buttonsFor() {
     return [first, button('leave', t`Terminer`)];
   }
   if (mode === 'lead') return [button('skip', t`Aller à la position`, 'wide')];
-  if (mode === 'why') return [button('whyClose', t`Fermer l’explication`, 'wide')];
+  if (mode === 'why') {
+    const close = button('whyClose', t`Fermer l’explication`, 'wide');
+    return isFinished() && !chess.isGameOver() ? [close, goButton()] : [close];
+  }
   const past = pastButtons();
   if (back || mode === 'wait') return past;
   if (mode === 'spot') return [...past, button('hint', t`Indice`), button('threat', t`Montrer la menace`)];
   if (mode === 'done') {
     const extra = [];
-    if (!isLine) extra.push(button('why', t`Pourquoi ?`));
-    if (canFollow()) extra.push(button('follow', t`Voir la suite`), button('free', t`Essayer mes coups`));
-    if (current.error || current.game) extra.push(button('game', t`Voir la partie`));
+    // « Coup sûr ou gaffe » juge un coup de la partie ; ailleurs, on demande à quoi sert le coup conseillé.
+    if (!isLine)
+      extra.push(button('why', current.kind === 'judge' ? t`Pourquoi ?` : t`À quoi sert ce coup ?`));
+    if (canFollow()) extra.push(button('follow', t`Voir la suite`), goButton());
+    if (current.error || current.game) extra.push(button('game', t`Revoir ma partie`));
     if (shownRivalMove()) extra.push(button('rival', t`Et son coup ?`));
     if (isLine) extra.push(button('play', t`Jouer contre l'ordinateur`));
-    return [...past, ...extra, nextButton(extra.length % 2 ? 'main' : 'main wide')];
+    return [...past, ...extra, button('next', nextText(), extra.length % 2 ? 'main' : 'main wide')];
   }
   if (mode === 'retry') {
     return [
@@ -961,10 +999,13 @@ function draw() {
     $('xText').innerHTML = '';
     return;
   }
-  $('xHead').innerHTML = `<h2 class="${color}">${esc(title)}</h2>${won}`;
+  const finished = isFinished() ? doneTag(t`Exercice terminé`) : '';
+  $('xHead').innerHTML = `${finished}<h2 class="${color}">${esc(title)}</h2>${won}`;
   $('xText').innerHTML = `
-    ${radarHtml(radar, draw)}
+    ${mode === 'done' ? '' : radarHtml(radar, draw)}
     <p>${esc(text)}</p>
+    ${mode === 'done' ? radarHtml(radar, draw) : '' /* d'abord à quoi sert le coup, puis les menaces */}
+    ${mode === 'done' && !session.back && chess.isGameOver() ? `<p><strong>${overText(chess)}</strong></p>` : ''}
     ${arrowLegend(radar.arrows)}
     <small>${t`Tu as les ${sideOf(item()) === 'w' ? t`blancs` : t`noirs`}.`}</small>
     ${session.isResumed && !doneNow() ? `<p class="hint">${t`Tu reprends là où tu t’étais arrêté.`}</p>` : ''}
@@ -993,6 +1034,7 @@ export function initPracticeView(openAt) {
     now: () => browse(0),
     skip: skipLead,
     follow: () => explore().demonstrate(),
+    go: continueGame,
     why: openWhy,
     whyClose: closeWhy,
     rival: openRival,
