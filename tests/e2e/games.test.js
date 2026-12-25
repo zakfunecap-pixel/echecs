@@ -215,3 +215,43 @@ test('depuis une faute : suite expliquée, puis essai de ses propres coups', asy
   assert.deepEqual(app.errors, []);
   await app.close();
 });
+
+test('revoir une partie : pas de boutons en double, et « Essayer mes coups » fait tout', async () => {
+  const game = makeGame({ id: 'revue', moves: QUEEN_BLUNDER, date: '2026.12.22' });
+  const app = await openApp({ months: { '2026/12': [game] } });
+  const { page } = app;
+  await app.waitText('#lastGame', /tournant/);
+  await page.click('#lastGame');
+  const buttons = () => page.locator('#acts button').allInnerTexts();
+  const fault = ['Voir le bon coup', 'Ce que je risque', 'Essayer mes coups', "Jouer contre l'ordi"];
+  await app.waitText('#acts', /Ce que je risque/);
+  assert.deepEqual(await buttons(), fault, 'une faute');
+  await page.click('[data-mode=moves]'); // coup par coup : on part de la position d'avant la faute
+  await page.click('#steps [data-n=next]');
+  await app.waitText('#acts', /Ce que je risque/);
+  assert.deepEqual(await buttons(), fault);
+
+  await page.click('#moves [data-i="1"]'); // le premier coup de la partie
+  await app.waitText('#verdict', /1\. Pion e4/);
+  const [first, ...others] = await buttons();
+  assert.equal(first, 'Essayer mes coups');
+  assert.ok(others.every((name) => name === 'Voir le bon coup'));
+
+  await page.click('[data-act=explore]');
+  await app.waitText('#verdict', /^\s*1\. (?!Pion e4)/); // l'ordinateur répond au coup de la partie
+  await page.click('#tools [data-act=bestMove]');
+  await app.waitText('#verdict', /L'ordinateur répond[\s\S]*À toi\./);
+  const play = '#steps [data-n=play]';
+  await page.click('#tools [data-act=w-computer]'); // les deux couleurs à l'ordinateur : il déroule la suite
+  await page.waitForSelector(`${play}[aria-pressed=true]`);
+  await app.waitText('#verdict', /^\s*[4-9]\. /);
+  await page.click(play);
+  await page.waitForSelector(`${play}[aria-pressed=false]`);
+  const paused = await app.text('#verdict h2');
+  await page.click('#steps [data-n=prev]');
+  await page.waitForFunction((text) => document.querySelector('#verdict h2').innerText !== text, paused);
+  await page.click('#tools [data-act=quit]');
+  await app.waitText('#verdict', /1\. Pion e4/);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});

@@ -459,13 +459,15 @@ const playedTag = (move) => (move ? `<span class="tag">${t`Coup joué dans la pa
 function drawMovePanel(move, radar) {
   const before = view.report && move && view.evs[move.i];
   const isBest = before?.best === move?.uci;
-  drawActions({
-    ...(view.report && { explore: t`Essayer mes coups` }),
-    ...(before &&
-      view.evs[move.i + 1].pv.length && { punish: move.text ? punishText(move) : t`Voir la suite` }),
-    ...(before?.pv.length && !isBest && { best: t`Voir le bon coup` }),
-    ...(before && move.text && move.mine && { train: t`Jouer contre l'ordi` }),
-  });
+  const names = {
+    explore: view.report && t`Essayer mes coups`,
+    best: before?.pv.length && !isBest && t`Voir le bon coup`,
+    punish: before && move.text && view.evs[move.i + 1].pv.length && punishText(move),
+    train: before && move.text && move.mine && t`Jouer contre l'ordi`,
+  };
+  // Un coup faible s'explique d'abord ; ailleurs, l'essai suffit : on y joue, ou l'ordinateur déroule la suite.
+  const order = move?.text ? ['best', 'punish', 'explore', 'train'] : ['explore', 'best'];
+  drawActions(Object.fromEntries(order.filter((act) => names[act]).map((act) => [act, names[act]])));
   if (!view.report) {
     $('verdict').innerHTML =
       `${radarHtml(radar, draw)}${playedTag(move)}${openingNote(move)}<h2>${move ? esc(moveLabel(move)) : t`Position de départ`}</h2>`;
