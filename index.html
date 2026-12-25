@@ -18,10 +18,7 @@
       try {
         const read = (key) => localStorage['v2.' + key] ?? localStorage[key];
         if (read('langue') === 'ar') Object.assign(document.documentElement, { lang: 'ar', dir: 'rtl' });
-        Object.assign(document.documentElement.dataset, {
-          look: read('look') || 'clair',
-          board: read('board') || 'vert',
-        });
+        Object.assign(document.documentElement.dataset, { look: read('look') || 'clair', board: read('board') || 'vert' });
       } catch {}
     </script>
     <link rel="apple-touch-icon" href="icon.png" />
@@ -64,106 +61,34 @@
         <circle cx="12" cy="7" r="3.2" />
         <path d="M9 11.5h6M10.5 11.5c0 3-1.5 4.5-3 6h9c-1.5-1.5-3-3-3-6M6 20.5h12" />
       </symbol>
-      <symbol id="i-person" viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4.5 20c.5-4 3.5-6 7.5-6s7 2 7.5 6" />
-      </symbol>
-      <symbol id="i-puzzle" viewBox="0 0 24 24">
-        <path d="M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V20H4z" />
-      </symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.5-4 3.5-6 7.5-6s7 2 7.5 6" /></symbol>
+      <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V20H4z" /></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" /></symbol>
       <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l4-5 3 3 5-7" /></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24">
-        <path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.5 10" />
-      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.5 10" /></symbol>
       <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5.5 13.5H11L10 21l8-11h-5.5z" /></symbol>
-      <symbol id="i-trophy" viewBox="0 0 24 24">
-        <path
-          d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 14v4M8 20h8"
-        />
-      </symbol>
-      <symbol id="i-flag" viewBox="0 0 24 24">
-        <path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" />
-      </symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M12 7v5l3.5 2" />
-      </symbol>
-      <symbol id="i-laugh" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M7.5 13h9c-.4 2.7-2.2 4.2-4.5 4.2S7.9 15.7 7.5 13zM8 9.5l1.2-1 1.2 1M13.6 9.5l1.2-1 1.2 1" />
-      </symbol>
-      <symbol id="i-robot" viewBox="0 0 24 24">
-        <rect x="4.5" y="8" width="15" height="11.5" rx="3.5" />
-        <path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9.5 16h5" />
-        <circle cx="12" cy="3.7" r=".9" />
-        <circle cx="9" cy="12.5" r=".9" />
-        <circle cx="15" cy="12.5" r=".9" />
-      </symbol>
-      <symbol id="i-bulb" viewBox="0 0 24 24">
-        <path d="M9 16.5c0-2-2.8-3.2-2.8-7a5.8 5.8 0 0 1 11.6 0c0 3.8-2.8 5-2.8 7zM9.5 20.5h5" />
-      </symbol>
-      <symbol id="i-undo" viewBox="0 0 24 24">
-        <path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H15a5 5 0 0 1 0 10h-4" />
-      </symbol>
-      <symbol id="i-eye" viewBox="0 0 24 24">
-        <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" />
-        <circle cx="12" cy="12" r="3" />
-      </symbol>
-      <symbol id="i-gear" viewBox="0 0 24 24">
-        <path d="M4 7h9M18 7h2M4 17h2M11 17h9" />
-        <circle cx="15.5" cy="7" r="2.5" />
-        <circle cx="8.5" cy="17" r="2.5" />
-      </symbol>
-      <symbol id="i-star" viewBox="0 0 24 24">
-        <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" />
-      </symbol>
-      <symbol id="i-grid" viewBox="0 0 24 24">
-        <rect x="4" y="4" width="16" height="16" rx="2.5" />
-        <path d="M12 4v16M4 12h16" />
-      </symbol>
-      <symbol id="i-memory" viewBox="0 0 24 24">
-        <rect x="3.5" y="7" width="11" height="13.5" rx="2" />
-        <path d="M8 4h10.5a2 2 0 0 1 2 2v11M9 11.5v4.5M6.8 13.8h4.4" />
-      </symbol>
-      <symbol id="i-crown" viewBox="0 0 24 24">
-        <path d="M4 8l4 4 4-7 4 7 4-4-1.8 10H5.8zM5.8 21h12.4" />
-      </symbol>
-      <symbol id="i-calendar" viewBox="0 0 24 24">
-        <rect x="4" y="5.5" width="16" height="15" rx="2.5" />
-        <path d="M4 10h16M8.5 3v4M15.5 3v4" />
-      </symbol>
-      <symbol id="i-medal" viewBox="0 0 24 24">
-        <circle cx="12" cy="14.5" r="5.5" />
-        <path d="M8 3l3 6M16 3l-3 6M12 12.4v4.2" />
-      </symbol>
-      <symbol id="i-hunt" viewBox="0 0 24 24">
-        <circle cx="10.5" cy="10.5" r="6.5" />
-        <path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5" />
-      </symbol>
-      <symbol id="i-help" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M9.5 9.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.7v.1" />
-      </symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 14v4M8 20h8" /></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></symbol>
+      <symbol id="i-laugh" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M7.5 13h9c-.4 2.7-2.2 4.2-4.5 4.2S7.9 15.7 7.5 13zM8 9.5l1.2-1 1.2 1M13.6 9.5l1.2-1 1.2 1" /></symbol>
+      <symbol id="i-robot" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11.5" rx="3.5" /><path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9.5 16h5" /><circle cx="12" cy="3.7" r=".9" /><circle cx="9" cy="12.5" r=".9" /><circle cx="15" cy="12.5" r=".9" /></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 16.5c0-2-2.8-3.2-2.8-7a5.8 5.8 0 0 1 11.6 0c0 3.8-2.8 5-2.8 7zM9.5 20.5h5" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H15a5 5 0 0 1 0 10h-4" /></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" /></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M12 4v16M4 12h16" /></symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="11" height="13.5" rx="2" /><path d="M8 4h10.5a2 2 0 0 1 2 2v11M9 11.5v4.5M6.8 13.8h4.4" /></symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 8l4 4 4-7 4 7 4-4-1.8 10H5.8zM5.8 21h12.4" /></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></symbol>
+      <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5.5" /><path d="M8 3l3 6M16 3l-3 6M12 12.4v4.2" /></symbol>
+      <symbol id="i-hunt" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5" /></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.7a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.7v.1" /></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
-      <symbol id="i-path" viewBox="0 0 24 24">
-        <circle cx="6" cy="18" r="2.5" />
-        <circle cx="18" cy="6" r="2.5" />
-        <path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
-      </symbol>
-      <symbol id="i-gamepad" viewBox="0 0 24 24">
-        <path
-          d="M7.5 7h9a5 5 0 0 1 5 5.5c-.3 3-1 5-2.8 5-1.9 0-2.2-2.5-4.2-2.5h-5c-2 0-2.3 2.5-4.2 2.5-1.8 0-2.5-2-2.8-5a5 5 0 0 1 5-5.5zM8 9.5v4M6 11.5h4M15.5 10.2v.1M17.5 12.700v.1"
-        />
-      </symbol>
-      <symbol id="i-shuffle" viewBox="0 0 24 24">
-        <path
-          d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.8 0 3-1.2 4-2.9M13 9.9C14 8.2 15.2 7 17 7h3M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"
-        />
-      </symbol>
-      <symbol id="i-heart" viewBox="0 0 24 24">
-        <path d="M12 20S3.5 15 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z" />
-      </symbol>
+      <symbol id="i-path" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" /></symbol>
+      <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 5 5.5c-.3 3-1 5-2.8 5-1.9 0-2.2-2.5-4.2-2.5h-5c-2 0-2.3 2.5-4.2 2.5-1.8 0-2.5-2-2.8-5a5 5 0 0 1 5-5.5zM8 9.5v4M6 11.5h4M15.5 10.2v.1M17.5 12.700v.1" /></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.8 0 3-1.2 4-2.9M13 9.9C14 8.2 15.2 7 17 7h3M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5" /></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3.5 15 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
     </svg>
 
@@ -281,12 +206,7 @@
           <div id="sMine">
             <div id="sLevel" class="stepper"></div>
             <button id="sAuto" class="switch" role="switch" aria-checked="true">
-              <span
-                ><strong>S'adapte à mes résultats</strong
-                ><small
-                  >Un niveau de plus quand tu gagnes, un de moins après deux défaites de suite.</small
-                ></span
-              >
+              <span><strong>S'adapte à mes résultats</strong><small>Un niveau de plus quand tu gagnes, un de moins après deux défaites de suite.</small></span>
               <i aria-hidden="true"></i>
             </button>
           </div>
@@ -327,30 +247,14 @@
             <div id="pDanger" hidden></div>
             <p id="pNote" class="note" role="status" hidden></p>
             <div id="pButtons" class="dock">
-              <button id="pAgain" class="main" hidden>
-                <svg><use href="#i-refresh" /></svg><span>Rejouer cette position</span>
-              </button>
-              <button id="pRematch" class="main" hidden>
-                <svg><use href="#i-refresh" /></svg><span>Revanche</span>
-              </button>
-              <button id="pReview" hidden>
-                <svg><use href="#i-target" /></svg><span>Analyser cette partie</span>
-              </button>
-              <button id="pNow" class="main" hidden>
-                <svg><use href="#i-last" /></svg><span>Revenir à la position</span>
-              </button>
-              <button id="pUndo">
-                <svg><use href="#i-undo" /></svg><span>Annuler le coup</span>
-              </button>
-              <button id="pHint">
-                <svg><use href="#i-bulb" /></svg><span>Indice</span>
-              </button>
-              <button id="pTry">
-                <svg><use href="#i-pawn" /></svg><span>Essayer mes coups</span>
-              </button>
-              <button id="pResign">
-                <svg><use href="#i-flag" /></svg><span>Abandonner</span>
-              </button>
+              <button id="pAgain" class="main" hidden><svg><use href="#i-refresh" /></svg><span>Rejouer cette position</span></button>
+              <button id="pRematch" class="main" hidden><svg><use href="#i-refresh" /></svg><span>Revanche</span></button>
+              <button id="pReview" hidden><svg><use href="#i-target" /></svg><span>Analyser cette partie</span></button>
+              <button id="pNow" class="main" hidden><svg><use href="#i-last" /></svg><span>Revenir à la position</span></button>
+              <button id="pUndo"><svg><use href="#i-undo" /></svg><span>Annuler le coup</span></button>
+              <button id="pHint"><svg><use href="#i-bulb" /></svg><span>Indice</span></button>
+              <button id="pTry"><svg><use href="#i-pawn" /></svg><span>Essayer mes coups</span></button>
+              <button id="pResign"><svg><use href="#i-flag" /></svg><span>Abandonner</span></button>
             </div>
             <div id="pLevel" class="stepper"></div>
             <p id="pMoves" class="line"></p>
@@ -445,27 +349,13 @@
       <form id="whoForm">
         <div id="whoLanguage"></div>
         <h2 id="whoT">Quel est ton pseudo chess.com ?</h2>
-        <p>
-          Je lis tes parties publiques pour t'aider à progresser. Aucun mot de passe : tes analyses et ta
-          progression restent sur ton téléphone.
-        </p>
-        <input
-          id="whoName"
-          aria-label="Pseudo chess.com"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="go"
-        />
+        <p>Je lis tes parties publiques pour t'aider à progresser. Aucun mot de passe : tes analyses et ta progression restent sur ton téléphone.</p>
+        <input id="whoName" aria-label="Pseudo chess.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <p id="whoMsg" role="status"></p>
         <button id="whoGo" class="main big">C'est moi</button>
         <div id="whoKnown" class="two"></div>
         <div id="whoJokes"></div>
-        <p id="whoInstall" class="hint">
-          Sur iPhone, installe d'abord l'appli : dans Safari, touche Partager, puis « Sur l'écran d'accueil ».
-          Ouvre-la ensuite depuis son icône.
-        </p>
+        <p id="whoInstall" class="hint">Sur iPhone, installe d'abord l'appli : dans Safari, touche Partager, puis « Sur l'écran d'accueil ». Ouvre-la ensuite depuis son icône.</p>
         <button id="whoClose" type="button" class="wide">Annuler</button>
       </form>
     </div>
